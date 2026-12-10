@@ -1,20 +1,19 @@
-import { DIAS, deIso, gerarMes, juntarPalavras, mesmosLocais, MESES, novoId, numeroDia, ordenar, regraVale, somarDias } from './calendario'
+import { acertarDatas, DIAS, deIso, gerarMes, juntarPalavras, mesmosLocais, MESES, noFeriado, novoId, numeroDia, ordenar, regraVale, somarDias } from './calendario'
 import { textoNome, vazio } from './distribuir'
+import { feriadosEntre, gruposDepois, locaisDe, localDe, regrasDoDia, regrasEntre, trocarNoTempo, type Prazo } from './horario'
 import { igual } from './registos'
-import type { Dia, Estado, Regra } from './tipos'
+import type { Datado, Dia, Estado, Regra } from './tipos'
 
 /*
  * O que se repete todas as semanas também muda. Uma casa passa para outra família, de duas fica só uma, a hora é outra.
- * Aqui muda-se a semana-tipo a partir de uma data e acertam-se os dias que já estavam criados. O que passou não se toca, e
+ * Aqui muda-se o horário a partir de uma data e acertam-se os dias que já estavam criados. O que passou não se toca, e
  * quem já estava escolhido fica, desde que o lugar continue a existir.
  */
 
-/** Quando começa a valer. Com `ate` é só por uns tempos, e no dia seguinte volta tudo ao que era. */
-export interface Prazo { desde: string; ate?: string }
 /** A posição que cada local e cada hora de agora tinha antes. Sem número é novo. */
 export interface Origem { locais: (number | undefined)[]; horas: (number | undefined)[] }
 export interface Mudanca {
-  /** A saída da semana-tipo que muda. Sem ela, é uma saída nova. */
+  /** A saída do horário que muda. Sem ela, é uma saída nova. */
   regra?: string
   /** Como passa a ser. Sem isto, deixa de haver. */
   agora?: Regra
@@ -22,37 +21,32 @@ export interface Mudanca {
 }
 export const tudoIgual = (r: Regra): Origem => ({ locais: r.locais.map((_, i) => i), horas: r.horas.map((_, i) => i) })
 
-const locaisDe = (r: Regra) => (r.locais.length ? r.locais : [''])
-
-/** Quanto este dia tem desta regra. O local conta mais do que a hora, porque há dias em que a hora muda só dessa vez. */
-const pontos = (r: Regra, d: Dia) => (regraVale(r, d.data) ? 2 * Number(locaisDe(r).some((l) => d.locais.includes(l))) + Number(d.saidas.some((s) => r.horas.includes(s.hora))) : 0)
-/** As saídas da semana-tipo a que este dia pertence. Um sábado com manhã e tarde no mesmo sítio pode ser de duas. */
-export function regrasDoDia(e: Estado, d: Dia): Regra[] {
-  const maior = Math.max(0, ...e.regras.map((r) => pontos(r, d)))
-  return maior ? e.regras.filter((r) => pontos(r, d) === maior) : []
+/**
+ * Muda uma saída da semana. Os feriados têm regras próprias, por isso essas datas acertam-se à parte, pelo que o horário
+ * passa a dizer delas.
+ */
+export function mudarSaida(e: Estado, mudanca: Mudanca, prazo: Prazo) {
+  const especial = (data: string) => !!noFeriado(e, data)
+  acertarDatas(e, prazo.desde, () => mudarNaSemana(e, mudanca, prazo, especial), especial)
 }
 
-export function mudarSaida(e: Estado, { regra, agora, de }: Mudanca, { desde, ate }: Prazo) {
+function mudarNaSemana(e: Estado, { regra, agora, de }: Mudanca, { desde, ate }: Prazo, especial: (data: string) => boolean) {
   const i = e.regras.findIndex((r) => r.id === regra), velha = i < 0 ? undefined : structuredClone(e.regras[i])
   const inicio = velha?.de && velha.de > desde ? velha.de : desde
   const fim = [ate, velha?.ate].filter((x) => x !== undefined).sort()[0]
   if (fim && fim < inicio) return
   const dentro = (data: string) => data >= inicio && (!fim || data <= fim)
-  // Antes de mexer na semana-tipo, vê que dias já criados são desta saída.
+  // Antes de mexer no horário, vê que dias já criados são desta saída.
   const meus = new Map<string, { chave: string; dia: Dia; outros: Regra[] }>()
   if (velha) for (const m of Object.values(e.meses)) for (const dia of m.dias) {
-    if (!dentro(dia.data) || meus.has(dia.data)) continue
+    if (!dentro(dia.data) || meus.has(dia.data) || especial(dia.data)) continue
     const donos = regrasDoDia(e, dia)
     if (donos.some((r) => r.id === velha.id)) meus.set(dia.data, { chave: m.chave, dia, outros: donos.filter((r) => r.id !== velha.id) })
   }
 
-  // A semana-tipo. O que valia até aqui acaba na véspera, e o que é só por uns tempos dá lugar ao que era.
-  const fica = velha && (!velha.de || velha.de < inicio), nova: Regra | undefined = agora && { ...structuredClone(agora), id: velha && !fica ? velha.id : regra ? novoId() : agora.id, de: inicio, ate: fim }
-  const lista: Regra[] = []
-  if (velha && fica) lista.push({ ...velha, ate: somarDias(inicio, -1) })
-  if (nova) lista.push(nova)
-  if (velha && ate && (!velha.ate || velha.ate > ate)) lista.push({ ...velha, id: novoId(), de: somarDias(ate, 1) })
-  e.regras.splice(i < 0 ? e.regras.length : i, velha ? 1 : 0, ...lista)
+  // O que valia até aqui acaba na véspera, e o que é só por uns tempos dá lugar ao que era.
+  const tinha = new Set(e.regras.map((r) => r.id)), onde = { inicio: '', fim: undefined as string | undefined, ...trocarNoTempo(e.regras, regra, agora, { desde, ate }, novoId) }
+  const nova = agora && (e.regras.find((r) => r.de === onde.inicio && r.ate === onde.fim && (!tinha.has(r.id) || r.id === regra)))
 
   // Os dias já criados. Quando muda o dia da semana, cada um passa para o mais próximo, três dias para trás ou para a frente.
   const salto = velha && nova ? ((nova.dia - velha.dia + 10) % 7) - 3 : 0
@@ -64,9 +58,10 @@ export function mudarSaida(e: Estado, { regra, agora, de }: Mudanca, { desde, at
     else m.dias = m.dias.filter((d) => d !== dia)
   }
   for (const m of nova ? Object.values(e.meses) : []) {
-    for (const n of gerarMes(m.chave, [nova!]).dias) {
+    for (const n of gerarMes(m.chave, [nova!], { ...e, feriados: [] }).dias) {
+      if (especial(n.data)) continue
       const irmao = velha && somarDias(n.data, -salto)
-      if (velha && irmao && regraVale(velha, irmao) && dentro(irmao) && e.meses[irmao.slice(0, 7)]) {
+      if (velha && irmao && !especial(irmao) && regraVale(velha, irmao) && dentro(irmao) && e.meses[irmao.slice(0, 7)]) {
         const meu = meus.get(irmao)
         // Se alguém já tinha tirado este dia do programa, não volta a aparecer.
         if (!meu || feitos.has(irmao)) continue
@@ -110,11 +105,15 @@ function acertar(d: Dia, velha: Regra, nova: Regra, de: Origem) {
   d.saidas.sort((a, b) => a.hora.localeCompare(b.hora))
 }
 
-/** Os locais que a semana-tipo usa de `hoje` em diante. */
-export function locaisEmUso(e: Estado, hoje: string): { nome: string; regras: Regra[] }[] {
-  const r = new Map<string, Regra[]>()
-  for (const x of e.regras) if (x.ativa && (!x.ate || x.ate >= hoje)) for (const l of new Set(x.locais)) if (l.trim()) r.set(l, [...(r.get(l) ?? []), x])
-  return [...r].map(([nome, regras]) => ({ nome, regras })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
+/** Os locais do horário, entre duas datas, e aqueles de que só se guardou o mapa. */
+export function locaisEmUso(e: Estado, hoje: string, ate?: string): { nome: string; regras: Regra[]; feriados: boolean; reunioes: boolean }[] {
+  const r = new Map<string, { regras: Regra[]; feriados: boolean; reunioes: boolean }>()
+  const de = (l: string) => { if (!r.has(l)) r.set(l, { regras: [], feriados: false, reunioes: false }); return r.get(l)! }
+  for (const x of regrasEntre(e, hoje, ate)) for (const l of new Set(x.locais)) if (l.trim()) de(l).regras.push(x)
+  for (const f of feriadosEntre(e, hoje, ate)) if (f.local.trim()) de(f.local).feriados = true
+  for (const x of e.reunioes) if (x.local.trim() && (!x.ate || x.ate >= hoje) && (!ate || !x.de || x.de <= ate)) de(x.local).reunioes = true
+  for (const l of e.locais) if (![...r.keys()].some((n) => localDe(e, n) === l)) de(l.nome)
+  return [...r].map(([nome, x]) => ({ nome, ...x })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
 }
 
 /**
@@ -122,13 +121,19 @@ export function locaisEmUso(e: Estado, hoje: string): { nome: string; regras: Re
  * `novo` deixa de se sair dali. Onde havia dois locais ficam os outros, e onde só havia este deixa de haver saída.
  */
 export function mudarLocal(e: Estado, local: string, novo: string | undefined, prazo: Prazo) {
-  const alvo = e.regras.filter((r) => r.locais.includes(local) && (!r.ate || r.ate >= prazo.desde) && (!r.de || !prazo.ate || r.de <= prazo.ate))
+  const toca = (x: Datado, p: Prazo) => (!x.ate || x.ate >= p.desde) && (!x.de || !p.ate || x.de <= p.ate)
+  const alvo = e.regras.filter((r) => r.locais.includes(local) && toca(r, prazo))
   for (const r of alvo) {
-    const troca = !!novo && !r.locais.includes(novo)
+    const troca = !!novo && !r.locais.includes(novo), destino = novo ? r.locais.indexOf(novo) : -1
     const ficam = r.locais.flatMap((l, i) => (l !== local ? [{ l, i }] : troca ? [{ l: novo, i }] : []))
-    mudarSaida(e, { regra: r.id, agora: ficam.length ? { ...structuredClone(r), locais: ficam.map((x) => x.l) } : undefined, de: { locais: ficam.map((x) => x.i), horas: r.horas.map((_, i) => i) } }, prazo)
+    const grupos = gruposDepois(r, ficam.map((x) => x.i))
+    // Quem saía desta casa passa a sair da outra, se essa já lá estava.
+    if (grupos && !troca && destino >= 0) grupos[ficam.findIndex((x) => x.i === destino)] = [...new Set([...(r.grupos?.[destino] ?? []), ...(r.grupos?.[r.locais.indexOf(local)] ?? [])])]
+    mudarSaida(e, { regra: r.id, agora: ficam.length ? { ...structuredClone(r), locais: ficam.map((x) => x.l), grupos } : undefined, de: { locais: ficam.map((x) => x.i), horas: r.horas.map((_, i) => i) } }, prazo)
   }
-  // Os dias acrescentados à mão não são de nenhuma saída da semana-tipo.
+  for (const f of e.feriados.filter((x) => x.local === local && toca(x, prazo))) if (novo) acertarDatas(e, prazo.desde, () => { trocarNoTempo(e.feriados, f.id, { ...f, local: novo }, prazo, novoId) }); else acertarDatas(e, prazo.desde, () => { trocarNoTempo(e.feriados, f.id, undefined, prazo, novoId) })
+  for (const r of e.reunioes.filter((x) => x.local === local && toca(x, prazo))) trocarNoTempo(e.reunioes, r.id, { ...r, local: novo ?? '' }, prazo, novoId)
+  // Os dias acrescentados à mão não são de nenhuma saída do horário.
   for (const m of Object.values(e.meses)) for (const d of m.dias) {
     if (d.data < prazo.desde || (prazo.ate && d.data > prazo.ate)) continue
     const k = d.locais.indexOf(local)
@@ -139,14 +144,14 @@ export function mudarLocal(e: Estado, local: string, novo: string | undefined, p
 }
 
 /**
- * Alguém mudou um dia e quer o mesmo daí para a frente. Devolve as mudanças a fazer à semana-tipo, ou nada se esse dia não
+ * Alguém mudou um dia e quer o mesmo daí para a frente. Devolve as mudanças a fazer ao horário, ou nada se esse dia não
  * vinha de lá. `locais` diz a posição que cada local tinha quando se abriu o dia.
  */
 export function mudancasDoDia(e: Estado, antes: Dia, agora: Dia, locais: (number | undefined)[]): Mudanca[] {
   const horaDe = new Map(antes.saidas.map((s) => [s.id, s.hora]))
   return regrasDoDia({ ...e, meses: {} }, antes).filter((r) => mesmosLocais(locaisDe(r), antes.locais)).map((r, n) => {
     const horas = agora.saidas.flatMap((s) => { const h = horaDe.get(s.id), k = h === undefined ? -1 : r.horas.indexOf(h); return k >= 0 ? [{ h: s.hora, k: k as number | undefined }] : h === undefined && n === 0 ? [{ h: s.hora, k: undefined }] : [] })
-    const nova = { ...structuredClone(r), locais: [...agora.locais], horas: horas.map((x) => x.h) }
+    const nova = { ...structuredClone(r), locais: [...agora.locais], horas: horas.map((x) => x.h), grupos: gruposDepois(r, locais) }
     return { regra: r.id, agora: horas.length ? nova : undefined, de: { locais, horas: horas.map((x) => x.k) } }
   }).filter((m) => !m.agora || !igual({ ...m.agora, horas: [...m.agora.horas].sort() }, { ...e.regras.find((r) => r.id === m.regra)!, horas: [...e.regras.find((r) => r.id === m.regra)!.horas].sort() }))
 }

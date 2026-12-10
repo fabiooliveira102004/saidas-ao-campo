@@ -95,6 +95,55 @@ public class RegistosTestes(Servidor s)
     }
 
     [Fact]
+    public async Task Quem_administra_as_contas_so_recebe_os_nomes()
+    {
+        var pai = s.NovoAparelho();
+        await pai.Criar();
+        await pai.Trocar(
+            ("pessoa", "rui", 0, new { nome = "Rui Dias", cargos = new[] { "anciao" }, maxMes = 2 }), ("mes", "2026-12", 0, Mes("rui")), ("cargo", "c", 0, new { nome = "Cargo" }),
+            ("grupo", "g", 0, new { nome = "Grupo", responsavel = "rui" }), ("geral", "regras", 0, new[] { new { locais = new[] { "Casa do Rui" } } }), ("local", "l", 0, new { nome = "Casa do Rui", mapa = "https://maps.example/x" }),
+            ("reuniao", "m", 0, new { hora = "20:00" }), ("feriado", "f", 0, new { local = "Salão" }), ("pausa", "q", 0, new { dia = 6 }), ("ausencia", "a", 0, new { pessoa = "rui", de = "2026-12-01", ate = "2026-12-02" }));
+        var adm = await pai.ComConta(s, "adm", "contas");
+        var r = await adm.Trocar();
+        Assert.Equal(["pessoa/adm", "pessoa/rui"], Tipos(r));
+        foreach (var x in r["novos"]!.AsArray()) Assert.Equal(["nome"], x!["dados"]!.AsObject().Select(k => k.Key));
+        Assert.Contains("Rui Dias", r.ToJsonString(), StringComparison.Ordinal);
+
+        // Nem mexe no que não vê, nem apaga o trabalho dos outros.
+        await adm.Recusa(HttpStatusCode.Forbidden, Post, "/sincronizar", adm.Pedido(("pessoa", "rui", 1, new { nome = "Outro" })));
+        await adm.Recusa(HttpStatusCode.Forbidden, Get, "/antigos/pessoa/rui");
+        await adm.Recusa(HttpStatusCode.Forbidden, Post, "/apagar-tudo", new { atual = "outra senha boa" });
+
+        // Continua a dar e a tirar acessos, e quem tem outro acesso continua a receber a ficha inteira.
+        await adm.Bem(Put, "/contas/rui", new { email = Aparelho.NovoEmail(), pode = new[] { "programa" } });
+        Assert.Contains("anciao", (await Novo(pai)).ToJsonString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_fotografia_de_um_sitio_so_se_ve_se_ele_estiver_num_programa_publicado()
+    {
+        var pai = s.NovoAparelho();
+        await pai.Criar();
+        const string Foto = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+        object Publicado(string local) => new { chave = "2026-12", dias = Array.Empty<object>(), publicado = new { quando = "2026-11-28", dias = new[] { new { id = "d1", data = "2026-12-05", locais = new[] { local }, saidas = Array.Empty<object>() } } } };
+        await pai.Trocar(("mes", "2026-12", 0, Publicado("Salão")), ("local", "s", 0, new { nome = "salão ", fotos = new[] { Foto, "data:text/html;base64,PGI+" } }), ("local", "casa", 0, new { nome = "Casa 9", mapa = "https://maps.example/x", fotos = new[] { Foto } }));
+        var ana = await pai.ComConta(s, "ana");
+        var l = (await ana.Bem(Get, "/meu"))["locais"]!.AsArray().Single()!;
+        Assert.Equal(("s", 2), ((string)l["id"]!, (int)l["fotos"]!));
+        Assert.DoesNotContain("base64", l.ToJsonString(), StringComparison.Ordinal);
+
+        using var r = await ana.Http.GetAsync(new Uri("/api/meu/foto/s/0", UriKind.Relative), TestContext.Current.CancellationToken);
+        Assert.Equal(("image/jpeg", "private, max-age=31536000, immutable"), (r.Content.Headers.ContentType!.MediaType, $"{r.Headers.CacheControl}".Replace("max-age=31536000, private, immutable", "private, max-age=31536000, immutable", StringComparison.Ordinal)));
+        Assert.Equal(Convert.FromBase64String(Foto[23..]), await r.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+        // O que não é imagem, o que não existe e o que não está publicado dão todos a mesma resposta.
+        foreach (var c in new[] { "s/1", "s/2", "casa/0", "nada/0" }) await ana.Recusa(HttpStatusCode.NotFound, Get, $"/meu/foto/{c}");
+        var fora = s.NovoAparelho();
+        await fora.Recusa(HttpStatusCode.Unauthorized, Get, "/meu/foto/s/0");
+        await fora.Criar("outro");
+        await fora.Recusa(HttpStatusCode.NotFound, Get, "/meu/foto/s/0");
+    }
+
+    [Fact]
     public async Task Quem_so_ve_recebe_o_publicado_e_nada_dos_outros()
     {
         var pai = s.NovoAparelho();

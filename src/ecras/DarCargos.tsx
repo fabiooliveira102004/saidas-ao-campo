@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { cargosDe, corDoCargo, ordenarCargos, TIPOS_CARGO } from '../dados/cargos'
+import { cargosDe, corDoCargo, ordenarCargos, porAssunto, TIPOS_CARGO } from '../dados/cargos'
 import type { Cor } from '../dados/cores'
 import { trocarCargo } from '../dados/grupos'
 import { mudar, useEstado } from '../dados/loja'
@@ -13,10 +13,13 @@ type Marca = { t: 'cargo' | 'entra'; id: string }
 /** Os que quase toda a gente precisa. Os outros ficam a um toque. */
 const FREQUENTES = ['anciao', 'servo', 'publicador', 'pioneiro-regular']
 
-/** Os cargos de uma pessoa, cada um com a sua cor. */
-export function EtiquetasCargos({ pessoa }: { pessoa: Pessoa }) {
+/** Os cargos de uma pessoa. A nomeação e a situação vêm numa etiqueta, e as responsabilidades escritas a seguir, para se lerem bem quando são muitas. */
+export function EtiquetasCargos({ pessoa, sem }: { pessoa: Pessoa; /** O que já está dito no título da lista. */ sem?: string }) {
   const e = useEstado()
-  return <span className="etiquetas">{cargosDe(pessoa, e.cargos).map((c) => <i key={c.id} data-cor={corDoCargo(c)}>{c.nome}</i>)}</span>
+  // Quem é ancião ou servo já se sabe que é publicador, e dizê-lo em todas as linhas só enche.
+  const todos = cargosDe(pessoa, e.cargos), nomeado = todos.some((c) => c.tipo === 'nomeacao')
+  const l = todos.filter((c) => c.id !== sem && !(nomeado && c.id === 'publicador'))
+  return l.length ? <span className="etiquetas">{l.map((c) => <i key={c.id} className={c.tipo === 'funcao' ? 'responsabilidade' : ''} data-cor={corDoCargo(c)}>{c.nome}</i>)}</span> : null
 }
 
 /** Toda a gente à vista, para marcar uma atrás da outra. */
@@ -59,7 +62,7 @@ export function DarCargos({ fechar, lista }: { fechar: () => void; lista: () => 
           {avista.map((c) => chip({ t: 'cargo', id: c.id }, c.nome))}
           {resto.length > 0 && <button type="button" className="outro" aria-expanded={mais} onClick={() => setMais(!mais)}>{mais ? 'Menos' : 'Outros cargos'}<Icone n="baixo" t={18} /></button>}
         </div>
-        {mais && TIPOS_CARGO.filter((t) => resto.some((c) => c.tipo === t.v)).map((t) => <Grupo key={t.v} rotulo={t.t}><div className="opcoes miudas" role="group" aria-label={t.t}>{resto.filter((c) => c.tipo === t.v).map((c) => chip({ t: 'cargo', id: c.id }, c.nome))}</div></Grupo>)}
+        {mais && [...TIPOS_CARGO.filter((t) => t.v !== 'funcao').map((t) => ({ t: t.t, cargos: resto.filter((c) => c.tipo === t.v) })), ...porAssunto(resto.filter((c) => c.tipo === 'funcao'))].filter((a) => a.cargos.length).map((a) => <Grupo key={a.t} rotulo={a.t}><div className="opcoes miudas" role="group" aria-label={a.t}>{a.cargos.map((c) => chip({ t: 'cargo', id: c.id }, c.nome))}</div></Grupo>)}
         <Grupo rotulo="Ou aquilo em que entra"><div className="opcoes miudas" role="group" aria-label="Entra em">{entradas.map((x) => chip({ t: 'entra', id: x.id }, x.nome))}</div></Grupo>
       </div>
       <TocarEmQuem titulo={marca.t === 'cargo' ? nome : `Entra em ${nome}`} cor={cor(marca)} tem={(p) => tem(p.id, marca)} tocar={tocar}

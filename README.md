@@ -5,7 +5,8 @@ App para quem faz o programa mensal das saídas ao campo. Serve no telemóvel, n
 - **Início** diz o que há para tratar, a começar pelo mês seguinte e pelo que correu mal no mês já entregue.
 - **Programa** mostra o mês ao lado da folha. Distribui quem dirige, faz outra proposta, publica e diz o que mudou desde então. Sai em PDF, imagem, texto e Excel.
 - **Pessoas** criam-se uma vez e usam-se em todo o lado. Têm cargos, que se podem inventar e dar a várias de uma vez, aquilo em que entram, o grupo, as manhãs e as tardes em que podem e as ausências. Juntar o email cria a conta.
-- **Semana-tipo** é o que se repete. Quando uma casa, uma hora ou um dia muda, a app pergunta a partir de quando e acerta os dias já criados. O que passou fica como foi.
+- **Horário** tem as reuniões, as saídas, os feriados e os locais, ano a ano. Quando uma casa, uma hora ou um dia muda, a app pergunta a partir de quando e acerta os dias já criados. O que passou fica como foi. Também se marcam pausas, como as tardes de sábado no verão.
+- **Locais** podem ter o link do mapa, até três fotografias e os grupos que saem de lá. A proposta só leva a uma casa quem é de um desses grupos.
 - **Grupos** tem quem está em cada grupo da congregação, o superintendente, o ajudante se houver, e as visitas.
 - **Serviço** tem territórios, testemunho público, lembretes e escalas (som, indicadores, limpeza ou outra que se crie).
 - **Meses anteriores** lê PDFs e ficheiros do Excel antigos, para a distribuição contar com eles.
@@ -24,11 +25,11 @@ Está tudo em [COMO-EXPANDIR.md](COMO-EXPANDIR.md), com um exemplo do princípio
 - `src/dados` tem o calendário, a distribuição, as verificações e o estado. `registos.ts` parte o estado em registos pequenos e junta o que vem de dois lados. `nuvem.ts` fala com o servidor.
 - `src/folha/compor.ts` desenha a folha numa lista de formas. O ecrã, o PDF e a imagem usam essa lista, por isso saem iguais.
 - `src/folha/lerAntigo.ts` lê programas feitos à mão. `excel.ts` lê e escreve `.xlsx` sem bibliotecas.
-- `servidor/` é ASP.NET Core 10 com Identity e Postgres. Cada acesso é uma claim `pode`, e `acessos.json` diz quais existem e quem lê e escreve cada registo. O cargo só sugere os acessos, quem gere as contas é que os dá.
+- `servidor/` é ASP.NET Core 10 com Identity e Postgres. Cada acesso é uma claim `pode`, e `acessos.json` diz quais existem e quem lê e escreve cada registo. O cargo só sugere os acessos, quem administra as contas é que os dá. Um administrador que não trate de mais nada só recebe os nomes.
 
 ## Regras
 
-- **Nunca pôr nomes reais no git.** As cópias (`*.saidas.json`) estão no `.gitignore`.
+- **Nunca pôr nomes reais no git.** Nem moradas, links de mapas ou fotografias dos locais, que vivem só na conta da congregação. As cópias (`*.saidas.json`) estão no `.gitignore`.
 - Os textos da app não levam ";" nem ":" (só nas horas).
 - Não se guardam horas de serviço, motivos de ausência nem dados de moradores.
 

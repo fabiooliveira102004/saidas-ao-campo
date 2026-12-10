@@ -2,9 +2,11 @@ import { useEffect, useState, type ComponentType } from 'react'
 import { abrirFicheiro, Copias } from './ecras/Copias'
 import { AspetoFolha } from './ecras/AspetoFolha'
 import { ContaEu } from './ecras/ContaEu'
+import { PaginaContas } from './ecras/Contas'
 import { AceitarConvite, CriarCongregacao, Entrar } from './ecras/Entrar'
 import { Escalas } from './ecras/Escalas'
 import { Grupos } from './ecras/Grupos'
+import { Horario } from './ecras/Horario'
 import { Inicio, Porta } from './ecras/Inicio'
 import { Lembretes } from './ecras/Lembretes'
 import { Meses } from './ecras/Meses'
@@ -12,13 +14,12 @@ import { Meu } from './ecras/Meu'
 import { Pessoas } from './ecras/Pessoas'
 import { Programa } from './ecras/Programa'
 import { Publico } from './ecras/Publico'
-import { Semana } from './ecras/Semana'
 import { Territorios } from './ecras/Territorios'
-import { chaveMes, gerarMes } from './dados/calendario'
+import { chaveMes, mesDe } from './dados/calendario'
 import { distribuir } from './dados/distribuir'
-import { estadoExemplo, regrasPadrao, tarefasPadrao } from './dados/inicial'
+import { eExemplo, estadoExemplo, estadoVazio, regrasPadrao, tarefasPadrao } from './dados/inicial'
 import { desfazer, mudar, refazer, useLoja } from './dados/loja'
-import { editor, podeTudo, sincronizar, useNuvem, verSessao } from './dados/nuvem'
+import { editor, podeTudo, sincronizar, soContas, useNuvem, verSessao } from './dados/nuvem'
 import { ir, podeVer, ROTAS, useEcra, type Ecra } from './rotas'
 import { Botao, BotaoIcone, dizer, EscolherFicheiro, Recado } from './ui/base'
 import { Icone, type NomeIcone } from './ui/Icone'
@@ -27,8 +28,9 @@ import { Marca } from './ui/Marca'
 interface DoEcra { chave: string; setChave: (c: string) => void; abrirMes: (c?: string) => void }
 /** O que cada rota mostra. O TypeScript não deixa nenhuma de fora. */
 const ECRAS: Record<Ecra, ComponentType<DoEcra>> = {
-  inicio: Inicio, programa: Programa, pessoas: Pessoas, semana: Semana, folha: AspetoFolha, grupos: Grupos, territorios: Territorios, publico: Publico, lembretes: Lembretes, escalas: Escalas,
+  inicio: Inicio, programa: Programa, pessoas: Pessoas, semana: Horario, folha: AspetoFolha, grupos: Grupos, territorios: Territorios, publico: Publico, lembretes: Lembretes, escalas: Escalas,
   conta: () => <ContaEu />,
+  contas: () => <PaginaContas />,
   meses: ({ abrirMes }) => <Meses abrir={abrirMes} />,
   copias: ({ abrirMes }) => <Copias abriu={abrirMes} />,
   servico: () => <Porta titulo="Serviço" zonas={['servico']} />,
@@ -98,7 +100,7 @@ function Trabalho() {
           <Botao tipo="forte" onClick={() => { mudar((x) => { x.regras = regrasPadrao(); x.tarefas = tarefasPadrao() }); ir('semana') }}>Começar</Botao>
           {podeTudo(n) && <EscolherFicheiro icone="copias" aceita=".json,.pdf,application/json,application/pdf" escolher={(f) => abrirFicheiro(f).then(abrirMes)}>Abrir uma cópia</EscolherFicheiro>}
         </div>
-        {!ligada && <button type="button" className="ligacao" onClick={() => { mudar((x) => { Object.assign(x, estadoExemplo()); x.meses[chave] = gerarMes(chave, x.regras); x.meses[chave] = distribuir(x, chave).mes }); ir('inicio') }}>Ver com um exemplo</button>}
+        {!ligada && <button type="button" className="ligacao" onClick={() => { mudar((x) => { Object.assign(x, estadoExemplo()); x.meses[chave] = mesDe(x, chave); x.meses[chave] = distribuir(x, chave).mes }); ir('inicio') }}>Ver com um exemplo</button>}
         <small>{ligada ? `${n.sessao?.congregacao}. Tudo fica guardado na tua conta.` : 'Tudo fica guardado só neste aparelho.'}</small>
         <Recado />
       </main>
@@ -119,11 +121,12 @@ function Trabalho() {
         {[servico, resto].map((l, i) => l.length > 0 && <div className="so-largo" key={i}>{l.map((r) => item(r.v, r.t, r.i, ve === r.v))}</div>)}
         <div className="voltas">
           {ligada && <EstadoNuvem />}
-          <BotaoIcone icone="desfazer" rotulo="Desfazer" disabled={!loja.passado.length} onClick={desfazer} />
-          <BotaoIcone icone="refazer" rotulo="Refazer" disabled={!loja.futuro.length} onClick={refazer} />
+          {!soContas(n) && <BotaoIcone icone="desfazer" rotulo="Desfazer" disabled={!loja.passado.length} onClick={desfazer} />}
+          {!soContas(n) && <BotaoIcone icone="refazer" rotulo="Refazer" disabled={!loja.futuro.length} onClick={refazer} />}
         </div>
       </nav>
       <main key={ve}>
+        {!ligada && eExemplo(e) && <div className="faixa exemplo" role="status"><Icone n="aviso" t={20} /><span><strong>Isto é um exemplo.</strong> As pessoas são inventadas e nada disto é a sério.</span><Botao onClick={() => { mudar((x) => { Object.assign(x, estadoVazio()) }); dizer('Saíste do exemplo.', true) }}>Sair do exemplo</Botao></div>}
         {loja.falhaGuardar && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />O aparelho não deixou guardar a última mudança. Guarda uma cópia já, em Cópias.</p>}
         {ligada && n.estado === 'sem-rede' && <p className="faixa falta em-cima" role="status"><Icone n="semrede" t={20} />Sem ligação. Podes continuar, e segue tudo quando voltar a internet.</p>}
         {ligada && n.estado === 'erro' && <div className="faixa erro em-cima" role="alert"><Icone n="aviso" t={20} /><span>O servidor não aceitou a última mudança. {n.erro}</span><Botao onClick={() => void sincronizar()}>Tentar outra vez</Botao></div>}

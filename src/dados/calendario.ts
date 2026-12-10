@@ -1,4 +1,4 @@
-import type { Dia, DiaSemana, Mes, Regra } from './tipos'
+import type { Datado, Dia, DiaSemana, Estado, Mes, Nome, Parte, Regra, Saida } from './tipos'
 
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 export const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado']
@@ -25,6 +25,9 @@ export const somarDias = (iso: string, n: number) => {
   d.setDate(d.getDate() + n)
   return paraIso(d)
 }
+export const parteDoDia = (hora: string): Parte => (hora < '13:00' ? 'manhas' : 'tardes')
+/** Se este dia está entre as duas datas. */
+export const valeEm = (x: Pick<Datado, 'de' | 'ate'>, iso: string) => (!x.de || iso >= x.de) && (!x.ate || iso <= x.ate)
 export const diasEntre = (a: string, b: string) => Math.round((deIso(b).getTime() - deIso(a).getTime()) / 86400000)
 
 export const chaveMes = (d: Date) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}`
@@ -60,7 +63,7 @@ export function porSemanas(dias: Dia[]): Dia[][] {
 }
 
 export function regraVale(r: Regra, iso: string): boolean {
-  if (!r.ativa || diaSemana(iso) !== r.dia || (r.de && iso < r.de) || (r.ate && iso > r.ate)) return false
+  if (!r.ativa || diaSemana(iso) !== r.dia || !valeEm(r, iso)) return false
   const n = numeroDia(iso)
   if (r.meses.length && !r.meses.includes(Number(iso.slice(5, 7)))) return false
   if (!r.ocorrencias.length) return true
@@ -71,24 +74,45 @@ export function regraVale(r: Regra, iso: string): boolean {
 
 export const mesmosLocais = (a: string[], b: string[]) => a.length === b.length && a.every((l, i) => l === b[i])
 
-export function gerarMes(chave: string, regras: Regra[]): Mes {
+/** O que, além da semana, decide se há saída num dia. O Estado serve. */
+export type Excecoes = Pick<Estado, 'feriados' | 'pausas' | 'opcoes'>
+
+/** O que está combinado para este dia, se for feriado e a congregação tiver dito como faz nos feriados. */
+export function noFeriado(h: Excecoes, iso: string) {
+  const f = qualFeriado(iso, h.opcoes.feriado), como = f && h.feriados.find((x) => valeEm(x, iso))
+  return como && { ...f, como, ha: !como.fora.includes(f.id) }
+}
+const emPausa = (h: Excecoes, iso: string, hora: string) => h.pausas.some((p) => p.dia === diaSemana(iso) && p.parte === parteDoDia(hora) && valeEm(p, iso))
+
+/**
+ * Os dias de um mês, pelo horário. Nos feriados a saída é de toda a congregação, por isso a essa hora não há outra noutro
+ * sítio. Se num feriado sem saída calhasse uma do costume, o dia aparece na mesma, a dizer que não há.
+ */
+export function gerarMes(chave: string, regras: Regra[], h?: Excecoes): Mes {
   const dias: Dia[] = []
   for (const data of datasDoMes(chave)) {
-    for (const r of regras.filter((x) => regraVale(x, data))) {
-      const locais = r.locais.length ? [...r.locais] : ['']
+    const por = (locais: string[], horas: string[]) => {
+      if (!horas.length) return
       let dia = dias.find((d) => d.data === data && mesmosLocais(d.locais, locais))
       if (!dia) {
         dia = { id: novoId(), data, locais, saidas: [] }
         dias.push(dia)
       }
-      for (const hora of r.horas) {
+      for (const hora of horas) {
         if (!dia.saidas.some((s) => s.hora === hora)) dia.saidas.push({ id: novoId(), hora, nomes: locais.map(() => ({})) })
       }
       dia.saidas.sort((a, b) => a.hora.localeCompare(b.hora))
     }
+    const f = h && noFeriado(h, data)
+    for (const r of regras.filter((x) => regraVale(x, data)))
+      por(r.locais.length ? [...r.locais] : [''], r.horas.filter((x) => !(h && emPausa(h, data, x)) && !(f?.ha && (f.como.so || f.como.horas.includes(x)))))
+    if (f?.ha) por([f.como.local], f.como.horas)
+    if (f && !f.ha) for (const d of dias) if (d.data === data) d.anulado = { motivo: maiuscula(f.nome) }
   }
   return { chave, dias: ordenar(dias) }
 }
+/** Os dias do mês como o horário diz agora. */
+export const mesDe = (e: Estado, chave: string) => gerarMes(chave, e.regras, e)
 
 /** Liga cada local de agora ao que lhe corresponde antes. Primeiro pelo nome, e os que sobram, se forem os mesmos de cada lado, pela ordem. */
 export function emparelhar(antes: string[], agora: string[]): (number | undefined)[] {
@@ -99,9 +123,9 @@ export function emparelhar(antes: string[], agora: string[]): (number | undefine
   return r
 }
 
-/** Volta a gerar o mês pela semana-tipo e mantém os nomes onde o dia, a hora e o local coincidem. */
-export function regerarMes(antigo: Mes, regras: Regra[]): Mes {
-  const novo = gerarMes(antigo.chave, regras)
+/** Volta a gerar o mês pelo horário e mantém os nomes onde o dia, a hora e o local coincidem. */
+export function regerarMes(antigo: Mes, regras: Regra[], h?: Excecoes): Mes {
+  const novo = gerarMes(antigo.chave, regras, h)
   // Cada dia novo fica com o que já lá estava, incluindo a nota e o aviso de que não há saída. Primeiro quem tem os mesmos
   // locais, depois quem partilha algum, e por fim o que sobra nessa data, que é o caso de um local que mudou de nome.
   const par = new Map<Dia, Dia>(), livres = new Set(antigo.dias)
@@ -126,6 +150,52 @@ export function regerarMes(antigo: Mes, regras: Regra[]): Mes {
   return antigo.publicado ? { ...novo, publicado: antigo.publicado } : novo
 }
 
+/**
+ * Acerta uma data de um mês já criado, quando o que o horário diz dela passou de `antes` para `depois`. O que foi posto à
+ * mão fica, o que alguém já tinha tirado não volta, e quem estava escolhido continua se a hora e o local forem os mesmos.
+ */
+export function acertarData(m: Mes, data: string, antes: Dia[], depois: Dia[]) {
+  const forma = (l: Dia[]) => JSON.stringify(l.map((d) => [d.locais, d.saidas.map((s) => s.hora), d.anulado?.motivo]))
+  if (forma(antes) === forma(depois)) return
+  const lugares = (l: Dia[]) => new Map(l.flatMap((d) => d.saidas.flatMap((s) => d.locais.map((local, i) => [`${s.hora} ${local}`, { s, n: s.nomes[i] ?? {} }] as [string, { s: Saida; n: Nome }]))))
+  const ha = m.dias.filter((d) => d.data === data), eram = lugares(antes), tem = lugares(ha), usados = new Set<Dia>()
+  const novos: Dia[] = []
+  for (const d of depois) {
+    const saidas = d.saidas.flatMap((s): Saida[] => {
+      const onde = d.locais.map((l) => `${s.hora} ${l}`), ja = onde.map((k) => tem.get(k))
+      return onde.every((k) => eram.has(k) && !tem.has(k)) ? [] : [{ id: ja.find(Boolean)?.s.id ?? s.id, hora: s.hora, nomes: ja.map((x) => x?.n ?? {}) }]
+    })
+    if (!saidas.length) continue
+    const par = [(a: Dia) => mesmosLocais(a.locais, d.locais), (a: Dia) => a.locais.some((l) => d.locais.includes(l))].map((f) => ha.find((a) => !usados.has(a) && f(a))).find(Boolean)
+    if (par) usados.add(par)
+    const anulado = d.anulado ?? (antes.some((x) => x.anulado) ? undefined : par?.anulado)
+    novos.push({ id: par?.id ?? d.id, data, locais: d.locais, saidas, ...(par?.nota && { nota: par.nota }), ...(anulado && { anulado }) })
+  }
+  // As saídas acrescentadas à mão não eram do horário, e ficam.
+  for (const d of ha) {
+    const minhas = d.saidas.filter((s) => d.locais.every((l) => !eram.has(`${s.hora} ${l}`)) && !novos.some((n) => n.saidas.some((x) => x.id === s.id)))
+    if (!minhas.length) continue
+    const junto = novos.find((n) => mesmosLocais(n.locais, d.locais))
+    if (junto) junto.saidas = [...junto.saidas, ...minhas].sort((a, b) => a.hora.localeCompare(b.hora))
+    else novos.push({ ...d, id: usados.has(d) ? novoId() : d.id, saidas: minhas })
+  }
+  m.dias = ordenar([...m.dias.filter((d) => d.data !== data), ...novos])
+}
+
+/**
+ * Muda alguma coisa do horário e acerta os meses já criados, data a data, de `desde` em diante. `so` escolhe as datas, e
+ * sem isso são todas as que ficaram diferentes.
+ */
+export function acertarDatas(e: Estado, desde: string, mexer: () => void, so: (data: string) => boolean = () => true) {
+  const chaves = Object.keys(e.meses).filter((c) => c >= desde.slice(0, 7)), antes = new Map(chaves.map((c) => [c, mesDe(e, c).dias]))
+  const eram = new Set(chaves.flatMap(datasDoMes).filter((d) => d >= desde && so(d)))
+  mexer()
+  for (const c of chaves) {
+    const depois = mesDe(e, c).dias
+    for (const data of datasDoMes(c)) if (eram.has(data) || (data >= desde && so(data))) acertarData(e.meses[c], data, antes.get(c)!.filter((d) => d.data === data), depois.filter((d) => d.data === data))
+  }
+}
+
 function pascoa(ano: number): string {
   const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100
   const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25)
@@ -136,20 +206,30 @@ function pascoa(ano: number): string {
   return `${ano}-${dois(mes)}-${dois(dia)}`
 }
 
-/** Feriados nacionais. Servem só de aviso, nunca mudam o programa sozinhos. */
-export function feriado(iso: string, concelho?: string): string | undefined {
-  const ano = Number(iso.slice(0, 4))
-  const fixos: Record<string, string> = {
-    '01-01': 'Ano Novo', '04-25': '25 de Abril', '05-01': 'Dia do Trabalhador', '06-10': 'Dia de Portugal',
-    '08-15': 'feriado de 15 de agosto', '10-05': 'Implantação da República', '11-01': 'feriado de 1 de novembro',
-    '12-01': 'Restauração da Independência', '12-08': 'feriado de 8 de dezembro', '12-25': 'feriado de 25 de dezembro',
-  }
-  const p = pascoa(ano)
-  if (iso === somarDias(p, -2)) return 'Sexta-feira Santa'
-  if (iso === p) return 'domingo de Páscoa'
-  if (iso === somarDias(p, 60)) return 'Corpo de Deus'
-  return fixos[iso.slice(5)] ?? (concelho && iso.slice(5) === concelho ? 'feriado do concelho' : undefined)
+export interface Feriado { id: string; data: string; nome: string }
+/** Os feriados nacionais de um ano e o do concelho, por ordem. */
+export function feriadosDoAno(ano: number, concelho?: string): Feriado[] {
+  const p = pascoa(ano), f = (id: string, data: string, nome: string): Feriado => ({ id, data: data.length === 5 ? `${ano}-${data}` : data, nome })
+  const l = [
+    f('ano-novo', '01-01', 'Ano Novo'), f('sexta-santa', somarDias(p, -2), 'Sexta-feira Santa'), f('pascoa', p, 'domingo de Páscoa'),
+    f('abril-25', '04-25', '25 de Abril'), f('maio-1', '05-01', 'Dia do Trabalhador'), f('corpo-de-deus', somarDias(p, 60), 'Corpo de Deus'),
+    f('junho-10', '06-10', 'Dia de Portugal'), f('agosto-15', '08-15', 'feriado de 15 de agosto'), f('outubro-5', '10-05', 'Implantação da República'),
+    f('novembro-1', '11-01', 'feriado de 1 de novembro'), f('dezembro-1', '12-01', 'Restauração da Independência'), f('dezembro-8', '12-08', 'feriado de 8 de dezembro'),
+    f('natal', '12-25', 'feriado de 25 de dezembro'),
+  ]
+  if (concelho && !l.some((x) => x.data.slice(5) === concelho)) l.push(f('concelho', concelho, 'feriado do concelho'))
+  return l.sort((a, b) => a.data.localeCompare(b.data))
 }
+const porAno = new Map<string, Map<string, Feriado>>()
+function qualFeriado(iso: string, concelho?: string): Feriado | undefined {
+  const k = iso.slice(0, 4) + (concelho ?? '')
+  if (!porAno.has(k)) porAno.set(k, new Map(feriadosDoAno(Number(iso.slice(0, 4)), concelho).reverse().map((f) => [f.data, f])))
+  return porAno.get(k)!.get(iso)
+}
+export const feriado = (iso: string, concelho?: string): string | undefined => qualFeriado(iso, concelho)?.nome
+
+/** "Feriado, Dia de Portugal" e "Feriado de 8 de dezembro" */
+export const dizerFeriado = (nome: string) => (nome.startsWith('feriado') ? maiuscula(nome) : `Feriado, ${nome}`)
 
 /** Uma data dita como se diz em voz alta. */
 export const quandoE = (iso: string, hoje = paraIso(new Date())) => {

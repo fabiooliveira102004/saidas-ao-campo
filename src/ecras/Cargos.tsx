@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { novoId } from '../dados/calendario'
-import { ACESSOS, corDoCargo, ordenarCargos, TIPOS_CARGO, tirarCargo } from '../dados/cargos'
+import { ACESSOS, corDoCargo, ordenarCargos, porAssunto, TIPOS_CARGO, tirarCargo } from '../dados/cargos'
 import { CORES, NOMES_CORES } from '../dados/cores'
 import { mudar, useEstado } from '../dados/loja'
 import type { Cargo } from '../dados/tipos'
@@ -19,10 +19,10 @@ export function Cargos({ fechar }: { fechar: () => void }) {
   const sair = () => { if (e.cargos.some((c) => !c.nome.trim())) mudar((x) => { for (const c of x.cargos.filter((y) => !y.nome.trim())) tirarCargo(x, c.id) }, 'vazios'); fechar() }
   return (
     <Janela titulo="Cargos" sub="Muda os nomes, tira os que não usam e cria os que faltam." fechar={sair} rodape={<Botao icone="mais" onClick={criar}>Criar cargo</Botao>}>
-      {TIPOS_CARGO.map((t) => (
-        <Grupo key={t.v} rotulo={t.t} ajuda={t.ajuda}>
+      {[...TIPOS_CARGO.filter((x) => x.v !== 'funcao').map((x) => ({ t: x.t, cargos: ordenarCargos(e.cargos).filter((c) => c.tipo === x.v) })), ...porAssunto(e.cargos.filter((c) => c.tipo === 'funcao'))].map((a) => (
+        <Grupo key={a.t} rotulo={a.t}>
           <ul className="linhas">
-            {ordenarCargos(e.cargos).filter((c) => c.tipo === t.v).map((c) => {
+            {a.cargos.map((c) => {
               const n = e.pessoas.filter((p) => p.cargos.includes(c.id)).length
               return <li key={c.id}><button type="button" onClick={() => setAberto(c.id)}><i className="pinta" data-cor={corDoCargo(c)} /><span>{c.nome || 'Sem nome'}</span><small>{n === 0 ? '' : n === 1 ? '1 pessoa' : `${n} pessoas`}</small><Icone n="direita" t={18} /></button></li>
             })}

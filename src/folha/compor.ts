@@ -1,5 +1,5 @@
 import { versaoDe } from '../dados/publicar'
-import { DIAS, diaSemana, maiuscula, nomeMes, numeroDia, partesMes, porSemanas } from '../dados/calendario'
+import { DIAS, diaSemana, feriado, maiuscula, nomeMes, numeroDia, partesMes, porSemanas } from '../dados/calendario'
 import { textoNome, vazio } from '../dados/distribuir'
 import type { ConfigFolha, Dia, Pessoa, Mes } from '../dados/tipos'
 
@@ -20,6 +20,7 @@ export const ICONE_CONVERSA =
 
 const TEXTO = '#000000'
 const LARGURA_TABELA = 488.28
+const FUNDO_FERIADO = '#FFEFC2', COR_FERIADO = '#8A4B00'
 
 export function tituloFolha(modelo: string, chave: string): string {
   const mes = nomeMes(chave)
@@ -61,7 +62,7 @@ class Pincel {
   }
 }
 
-interface Contexto { p: Pincel; cfg: ConfigFolha; pessoas: Pessoa[]; W: number; H: number; x0: number; chave: string; semanas: Dia[][]; cx: (t: string) => string }
+interface Contexto { p: Pincel; cfg: ConfigFolha; pessoas: Pessoa[]; W: number; H: number; x0: number; chave: string; semanas: Dia[][]; cx: (t: string) => string; feriado: (d: Dia) => boolean }
 
 function icone(c: Contexto, x: number, y: number, lado: number) {
   const { cfg, p } = c
@@ -123,8 +124,9 @@ function classico(c: Contexto) {
       const inicio = y
       const n = d.anulado ? 1 : d.locais.length
       const col = (xf - x2) / n
-      const xc = (i: number) => x2 + col * i
-      p.caixa(c.cx(DIAS[diaSemana(d.data)]), x0, y, x2 - x0, h, { tam, negrito: true, cor: cfg.cor })
+      const xc = (i: number) => x2 + col * i, fer = c.feriado(d)
+      if (fer) p.ret(x0 + e / 2, y + e / 2, x2 - x0 - e, h - e, FUNDO_FERIADO)
+      p.caixa(c.cx(DIAS[diaSemana(d.data)] + (fer ? ', feriado' : '')), x0, y, x2 - x0, h, { tam, negrito: true, cor: fer ? COR_FERIADO : cfg.cor })
       if (d.anulado) p.caixa(c.cx('Sem saída'), x2, y, xf - x2, h, { tam, negrito: true, cor: '#5B6670' })
       else d.locais.forEach((l, i) => p.caixa(c.cx(l), xc(i), y, col, h, { tam, negrito: true, cor: cfg.cor }))
       y += h
@@ -145,7 +147,8 @@ function classico(c: Contexto) {
         })
         if (!d.saidas.length) y += h
       }
-      p.caixa(String(numeroDia(d.data)), x0, corpo, x1 - x0, y - corpo, { tam, negrito: true, cor: cfg.corDia })
+      if (fer) p.ret(x0 + e / 2, corpo + e / 2, x1 - x0 - e, y - corpo - e, FUNDO_FERIADO)
+      p.caixa(String(numeroDia(d.data)), x0, corpo, x1 - x0, y - corpo, { tam, negrito: true, cor: fer ? COR_FERIADO : cfg.corDia })
       ver(x1, corpo, y)
       for (let i = 1; i < n; i++) ver(xc(i), inicio, y)
       if (d.nota?.trim()) {
@@ -180,8 +183,11 @@ function semanasLimpas(c: Contexto) {
       const inicio = y, a = alturaDia(d) * k
       if (iD > 0) p.ret(x0, y, LARGURA_TABELA, 0.6, '#C9D2DC')
       const meio = a - (d.nota?.trim() ? 14 * k : 0)
-      p.caixa(String(numeroDia(d.data)), x0, y, 40, meio, { tam: 24 * k, negrito: true, cor: cfg.corDia, alinhar: 'esq' })
-      p.caixa(c.cx(DIAS[diaSemana(d.data)]), x0 + 44, y, 92, meio, { tam: 10.5 * fator, negrito: true, cor: cfg.cor, alinhar: 'esq' })
+      const fer = c.feriado(d), desce = fer ? 6.5 * k : 0
+      if (fer) p.ret(x0 - 5, y + 2.2, 138, a - 3, FUNDO_FERIADO)
+      p.caixa(String(numeroDia(d.data)), x0, y, 40, meio, { tam: 24 * k, negrito: true, cor: fer ? COR_FERIADO : cfg.corDia, alinhar: 'esq' })
+      p.caixa(c.cx(DIAS[diaSemana(d.data)]), x0 + 44, y - desce, 86, meio, { tam: 10.5 * fator, negrito: true, cor: fer ? COR_FERIADO : cfg.cor, alinhar: 'esq' })
+      if (fer) p.caixa('Feriado', x0 + 44, y + desce, 86, meio, { tam: 9.5 * fator, cor: COR_FERIADO, alinhar: 'esq' })
       const xh = x0 + 144, xn = x0 + 198
       let yy = y + 8 * k
       if (d.anulado) p.caixa(['Sem saída', d.anulado.motivo].filter(Boolean).join(', '), xh, yy, xf - xh, 20 * k, { tam: 12 * fator, cor: '#5B6670', alinhar: 'esq' })
@@ -229,9 +235,10 @@ function lista(c: Contexto) {
       const primeiro = iL === 0 || semana[iL - 1].d !== d
       if (primeiro) {
         if (iL > 0) p.ret(x0, y - 0.3, LARGURA_TABELA, 0.6, '#B9C6D4')
-        const ds = DIAS[diaSemana(d.data)].replace('-feira', '')
-        p.caixa(`${numeroDia(d.data)}`, cols[0] + 8, y, 26, alt, { tam, negrito: true, cor: cfg.corDia, alinhar: 'esq' })
-        p.caixa(c.cx(ds), cols[0] + 36, y, 88, alt, { tam: tam * 0.85, negrito: true, cor: cfg.cor, alinhar: 'esq' })
+        const ds = DIAS[diaSemana(d.data)].replace('-feira', ''), fer = c.feriado(d)
+        if (fer) p.ret(cols[0], y + 0.5, cols[1] - cols[0], alt - 1, FUNDO_FERIADO)
+        p.caixa(`${numeroDia(d.data)}`, cols[0] + 8, y, 26, alt, { tam, negrito: true, cor: fer ? COR_FERIADO : cfg.corDia, alinhar: 'esq' })
+        p.caixa(c.cx(ds + (fer ? ', feriado' : '')), cols[0] + 36, y, 88, alt, { tam: tam * 0.85, negrito: true, cor: fer ? COR_FERIADO : cfg.cor, alinhar: 'esq' })
       }
       if (j < 0) {
         p.caixa(['Sem saída', d.anulado?.motivo].filter(Boolean).join(', '), cols[1] + 8, y, cols[4] - cols[1] - 12, alt, { tam, cor: '#5B6670', alinhar: 'esq' })
@@ -248,13 +255,14 @@ function lista(c: Contexto) {
   })
 }
 
-export function compor(mes: Mes, pessoas: Pessoa[], cfg: ConfigFolha, medir: Medir): Composicao {
+export function compor(mes: Mes, pessoas: Pessoa[], cfg: ConfigFolha, medir: Medir, /** O feriado do concelho, MM-DD. */ concelho?: string): Composicao {
   const { w: W, h: H } = PAPEL[cfg.papel]
   const p = new Pincel(medir)
   p.ret(0, 0, W, H, '#FFFFFF')
   const semanas = porSemanas(mes.dias.filter((d) => cfg.mostrarAnulados || !d.anulado))
   const c: Contexto = {
     p, cfg, pessoas, W, H, x0: (W - LARGURA_TABELA) / 2, chave: mes.chave, semanas,
+    feriado: (d) => cfg.destacarFeriados && !!feriado(d.data, concelho),
     cx: (t) => (cfg.maiusculas ? t.toLocaleUpperCase('pt') : maiuscula(t)),
   }
   if (cfg.modelo === 'semanas') semanasLimpas(c)

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Saidas.Api.Contas;
 
@@ -12,7 +13,8 @@ public static class Acessos
     public const string Claim = "pode";
     public const string Programa = "programa", Pessoas = "pessoas", Contas = "contas";
 
-    private sealed record Regra(string[] Ler, string[] Escrever);
+    /// <summary>SoNome é de quem precisa de saber que a pessoa existe e mais nada.</summary>
+    private sealed record Regra(string[] Ler, string[] Escrever, string[]? SoNome);
     private sealed record Ficheiro(Dictionary<string, JsonElement> Acessos, Dictionary<string, Regra> Registos);
 
     private static readonly Ficheiro Lido = Ler();
@@ -24,12 +26,22 @@ public static class Acessos
         var lido = JsonSerializer.Deserialize<Ficheiro>(f, JsonSerializerOptions.Web)!;
         // Um nome mal escrito fechava ou abria uma porta sem ninguém dar por isso. Assim o servidor nem arranca.
         foreach (var (tipo, r) in lido.Registos)
-            if (tipo.Length > 20 || r.Escrever.Length == 0 || r.Ler.Concat(r.Escrever).Any(a => !lido.Acessos.ContainsKey(a)) || r.Escrever.Except(r.Ler).Any())
+            if (tipo.Length > 20 || r.Escrever.Length == 0 || r.Ler.Concat(r.Escrever).Concat(r.SoNome ?? []).Any(a => !lido.Acessos.ContainsKey(a)) || r.Escrever.Except(r.Ler).Any())
                 throw new InvalidOperationException($"O registo {tipo} está mal no acessos.json.");
         return lido;
     }
 
     public static bool Existe(string tipo) => Lido.Registos.ContainsKey(tipo);
     public static bool PodeEscrever(string tipo, IReadOnlyCollection<string> pode) => Lido.Registos.TryGetValue(tipo, out var r) && r.Escrever.Any(pode.Contains);
-    public static string[] QuePodeLer(IReadOnlyCollection<string> pode) => [.. Lido.Registos.Where(t => t.Value.Ler.Any(pode.Contains)).Select(t => t.Key)];
+    public static string[] QuePodeLer(IReadOnlyCollection<string> pode) => [.. Lido.Registos.Where(t => t.Value.Ler.Any(pode.Contains) || SoNome(t.Value, pode)).Select(t => t.Key)];
+
+    private static bool SoNome(Regra r, IReadOnlyCollection<string> pode) => r.SoNome is { } s && s.Any(pode.Contains) && !r.Ler.Any(pode.Contains);
+
+    /// <summary>O registo como esta conta o pode ver. Quem só administra as contas recebe o nome e nem sabe que falta o resto.</summary>
+    public static JsonNode? Mostrar(string tipo, string? dados, IReadOnlyCollection<string> pode)
+    {
+        if (dados is null) return null;
+        var n = JsonNode.Parse(dados);
+        return SoNome(Lido.Registos[tipo], pode) ? new JsonObject { ["nome"] = (n as JsonObject)?["nome"]?.DeepClone() } : n;
+    }
 }

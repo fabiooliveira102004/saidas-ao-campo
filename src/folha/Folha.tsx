@@ -7,11 +7,13 @@ interface Props {
   mes: Mes; pessoas: Pessoa[]; cfg: ConfigFolha
   tocar?: (z: Zona) => void
   destaque?: string
+  /** O feriado do concelho, MM-DD. */
+  concelho?: string
 }
 
 /** A folha tal como sai no PDF. Cada nome e cada dia é um sítio onde se pode tocar. */
-export function Folha({ mes, pessoas, cfg, tocar, destaque }: Props) {
-  const c = useMemo(() => compor(mes, pessoas, cfg, medidor(cfg.letra)), [mes, pessoas, cfg])
+export function Folha({ mes, pessoas, cfg, tocar, destaque, concelho }: Props) {
+  const c = useMemo(() => compor(mes, pessoas, cfg, medidor(cfg.letra), concelho), [mes, pessoas, cfg, concelho])
   let ordem = 0
   return (
     <svg className="papel" viewBox={`0 0 ${c.largura} ${c.altura}`} role="img" aria-label={`Folha ${tituloFolha(cfg.titulo, mes.chave)}`} fontFamily={familia(cfg.letra)}>

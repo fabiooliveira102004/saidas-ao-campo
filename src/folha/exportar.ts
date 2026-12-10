@@ -1,5 +1,6 @@
 import { versaoDe } from '../dados/publicar'
-import { deIso, DIAS, maiuscula, nomeMes, numeroDia, diaSemana, ordenar, tituloMes } from '../dados/calendario'
+import { deIso, DIAS, feriado, maiuscula, nomeMes, numeroDia, diaSemana, ordenar, tituloMes } from '../dados/calendario'
+import { mapaDe } from '../dados/horario'
 import { respostaDe } from '../dados/respostas'
 import { textoNome, usos, vazio } from '../dados/distribuir'
 import type { Estado, Mes } from '../dados/tipos'
@@ -17,7 +18,7 @@ const mesComNomes = (mes: Mes, e: Estado): Mes => ({
 export async function pdfDoMes(e: Estado, chave: string): Promise<File> {
   const { gerarPdf } = await import('./pdf')
   const mes = e.meses[chave]
-  const comp = compor(mes, e.pessoas, e.folha, medidor(e.folha.letra))
+  const comp = compor(mes, e.pessoas, e.folha, medidor(e.folha.letra), e.opcoes.feriado)
   const bytes = await gerarPdf(comp, await bytesLetras(e.folha.letra), tituloFolha(e.folha.titulo, chave), { app: 'saidas-ao-campo', versao: 1, mes: mesComNomes(mes, e), folha: e.folha })
   return new File([bytes as BlobPart], nomeFicheiro(chave, 'pdf'), { type: 'application/pdf' })
 }
@@ -28,7 +29,7 @@ export async function excelDoMes(e: Estado, chave: string): Promise<File> {
 }
 
 export async function imagemDoMes(e: Estado, chave: string): Promise<File> {
-  const comp = compor(e.meses[chave], e.pessoas, e.folha, medidor(e.folha.letra))
+  const comp = compor(e.meses[chave], e.pessoas, e.folha, medidor(e.folha.letra), e.opcoes.feriado)
   const k = 2.5
   const tela = document.createElement('canvas')
   tela.width = Math.round(comp.largura * k)
@@ -54,17 +55,21 @@ export async function imagemDoMes(e: Estado, chave: string): Promise<File> {
   return new File([blob], nomeFicheiro(chave, 'png'), { type: 'image/png' })
 }
 
-export function textoGrupo(e: Estado, chave: string): string {
+/** Os sítios deste mês de que há mapa. */
+export const mapasDoMes = (e: Estado, chave: string) => [...new Set(e.meses[chave].dias.filter((d) => !d.anulado).flatMap((d) => d.locais))].flatMap((nome) => { const mapa = mapaDe(e, nome); return mapa ? [{ nome, mapa }] : [] })
+
+export function textoGrupo(e: Estado, chave: string, comMapas = false): string {
   const linhas = [`*Saídas ao campo, ${nomeMes(chave)} de ${chave.slice(0, 4)}*`], versao = versaoDe(e.meses[chave])
   if (versao) linhas.push(versao)
   for (const d of ordenar(e.meses[chave].dias)) {
-    const dia = `*${maiuscula(DIAS[diaSemana(d.data)])}, ${numeroDia(d.data)}*`
+    const dia = `*${maiuscula(DIAS[diaSemana(d.data)])}, ${numeroDia(d.data)}${feriado(d.data, e.opcoes.feriado) ? ', feriado' : ''}*`
     if (d.anulado) { linhas.push('', dia, ['Sem saída', d.anulado.motivo].filter(Boolean).join(', ')); continue }
     linhas.push('', d.locais.length === 1 && d.locais[0] ? `${dia}, ${d.locais[0]}` : dia)
     for (const s of d.saidas)
       s.nomes.forEach((n, i) => linhas.push([s.hora, d.locais.length > 1 ? `${d.locais[i]},` : '', vazio(n) ? 'por atribuir' : textoNome(n, e.pessoas)].filter(Boolean).join(' ')))
     if (d.nota) linhas.push(d.nota)
   }
+  if (comMapas) for (const { nome, mapa } of mapasDoMes(e, chave)) linhas.push('', `*${nome}*`, mapa)
   return linhas.join('\n')
 }
 

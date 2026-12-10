@@ -43,5 +43,9 @@ export interface OMeu {
   respostas: { saida: string; indice: number; pode: boolean; data?: string | null; hora?: string | null }[]
   /** Escalas e turnos em que a pessoa está. */
   tambem?: { data: string; nome: string; onde: string }[]
+  /** Onde ficam os sítios dos programas publicados. */
+  locais?: { id: string; nome: string; mapa?: string | null; /** Quantas. Pedem-se uma a uma e ficam guardadas no aparelho. */ fotos?: number; versao?: number }[]
+  /** O feriado do concelho, MM-DD. */
+  concelho?: string | null
 }
 export interface Trocado { ate: number; acessos: string; tudo: boolean; novos: { tipo: string; id: string; versao: number; dados: unknown }[]; conflitos: string[]; recusados?: string[]; comConta?: string[] | null }

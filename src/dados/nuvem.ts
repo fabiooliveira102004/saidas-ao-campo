@@ -3,7 +3,7 @@ import regras from '../../acessos.json'
 import { ErroDoServidor, pedir, SemApi, SemRede, type Sessao, type Trocado } from './api'
 import { cargosPadrao } from './cargos'
 import { estadoVazio } from './inicial'
-import { aoMudar, estadoAtual, lojaAtual, receber, substituir, temGuardado } from './loja'
+import { aoMudar, estadoAtual, lojaAtual, receber, semVolta, substituir, temGuardado } from './loja'
 import { igual, lerRegisto, montar, registos, type Chegada } from './registos'
 import type { Pessoa } from './tipos'
 
@@ -67,6 +67,8 @@ const guardarSessao = (s: Sessao | undefined) => { try { s?.eu ? localStorage.se
  * listas ao mesmo tempo, e com metade delas à vista estragavam a outra metade.
  */
 export const podeTudo = (n = nuvem) => n.ligacao !== 'dentro' || Object.keys(regras.acessos).every((a) => a === 'contas' || n.sessao?.eu?.pode.includes(a as never))
+/** Só administra as contas. Vê os nomes e mais nada do que os outros tratam. */
+export const soContas = (n = nuvem) => n.ligacao === 'dentro' && n.sessao?.eu?.pode.join() === 'contas'
 /** Quem tem algum acesso trabalha nos registos. Os outros só veem o que está publicado. */
 export const editor = (s = nuvem.sessao) => !!s?.eu?.pode.length
 
@@ -92,7 +94,9 @@ export async function verSessao(): Promise<void> {
   }
 }
 
-const TIPOS: Record<string, { escrever: string[] } | undefined> = regras.registos
+const TIPOS: Record<string, { ler: string[]; escrever: string[]; soNome?: string[] } | undefined> = regras.registos
+/** Com os acessos da sessão de agora. */
+const possoVer = (chave: string) => { const t = TIPOS[chave.slice(0, chave.indexOf('/'))]; return !!t && [...t.ler, ...(t.soNome ?? [])].some((a) => nuvem.sessao?.eu?.pode.includes(a as never)) }
 const possoEscrever = (chave: string) => { const t = TIPOS[chave.slice(0, chave.indexOf('/'))]?.escrever ?? []; return t.some((a) => nuvem.sessao?.eu?.pode.includes(a as never)) }
 
 function porEnviar(m: Memoria) {
@@ -125,7 +129,7 @@ export function sincronizar(): Promise<void> {
 const comTranca = (f: () => Promise<void>) => ('locks' in navigator ? navigator.locks.request('saidas-sincronizar', f) : f())
 
 async function umaVolta() {
-  const m = lerMemoria()
+  const m = lerMemoria(), acessosAntes = m.acessos
   // A primeira vez só recebe. Se enviasse, os cargos e a folha de origem iam por cima dos que lá estão.
   const primeira = porReceber(m)
   const enviar = primeira ? [] : porEnviar(m)
@@ -160,6 +164,8 @@ async function umaVolta() {
   }
   // Numa volta completa, o que não veio foi apagado ou deixou de se poder ver.
   if (r.tudo) for (const chave of Object.keys(m.base)) if (!vieram.has(chave)) { chegadas.push({ chave, antes: antesDe(chave), agora: undefined }); delete m.base[chave] }
+  // O que está aqui e esta conta já não pode ver nem mudar também sai, mesmo que nunca tenha chegado ao servidor.
+  if (r.tudo && !primeira) for (const chave of aqui.keys()) if (!vieram.has(chave) && !possoVer(chave) && !chegadas.some((c) => c.chave === chave)) chegadas.push({ chave, antes: aqui.get(chave), agora: undefined })
   m.ate = r.ate
   m.acessos = r.acessos
   m.recebeu = true
@@ -170,6 +176,8 @@ async function umaVolta() {
     if (!tudo.cargos.length) tudo.cargos = cargosPadrao()
     substituir(tudo)
   } else receber(chegadas)
+  // Com outros acessos, desfazer trazia de volta o que esta conta já não pode ver.
+  if (r.tudo && m.acessos !== acessosAntes) semVolta()
   // Se o estado não coube no aparelho, a memória também não avança, para as duas continuarem a dizer o mesmo.
   if (!lojaAtual().falhaGuardar) try { localStorage.setItem(CHAVE, JSON.stringify(m)) } catch { /* na volta seguinte vem tudo de novo */ }
   por({ estado: 'guardado', erro: undefined, aReceber: false, comConta: m.comConta, recado: recusados.size ? 'Quem tem conta na app só sai da lista depois de lhe tirares a conta.' : undefined })

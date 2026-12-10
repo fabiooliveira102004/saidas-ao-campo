@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { pedir } from '../dados/api'
 import { useEstado } from '../dados/loja'
-import { ANTES, faltaEnviar, limparAparelho, sair, useNuvem, verSessao } from '../dados/nuvem'
+import { ANTES, faltaEnviar, limparAparelho, podeTudo, sair, useNuvem, verSessao } from '../dados/nuvem'
 import { Botao, Campo, dizer } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { esquecerContas, resumoAcesso } from './Contas'
@@ -37,7 +37,7 @@ export function ContaEu({ nome: dado }: { nome?: string }) {
         <Botao icone="sair" disabled={aEnviar} onClick={() => fazer(async () => { await sair(); esquecerContas() })}>Sair deste aparelho</Botao>
         {faltaEnviar() > 0 && <p className="faixa falta"><Icone n="aviso" t={20} />Há mudanças que ainda não chegaram ao servidor.</p>}
       </section>
-      {eu.pode.includes('contas') && (
+      {eu.pode.includes('contas') && podeTudo(n) && (
         <section className="bloco">
           <h2>Apagar a congregação</h2>
           {apagar === undefined ? <><p>Apaga do servidor todas as pessoas, contas e meses. Não dá para voltar atrás.</p><Botao tipo="perigo" onClick={() => setApagar('')}>Apagar tudo</Botao></> : (

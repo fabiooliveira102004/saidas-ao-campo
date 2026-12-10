@@ -1,19 +1,23 @@
 {
   "acessos": {
-    "programa": { "nome": "Fazer o programa", "ajuda": "Meses, semana-tipo, aspeto da folha e ausências" },
+    "programa": { "nome": "Fazer o programa", "ajuda": "Meses, horário, aspeto da folha e ausências" },
     "pessoas": { "nome": "Tratar das pessoas", "ajuda": "Criar e mudar pessoas, cargos e grupos" },
     "territorios": { "nome": "Tratar dos territórios", "ajuda": "Entregar e receber territórios" },
     "servico": { "nome": "Organizar o serviço", "ajuda": "Visitas aos grupos, testemunho público e lembretes" },
     "escalas": { "nome": "Fazer as escalas", "ajuda": "Som, indicadores, limpeza e outras que criem" },
-    "contas": { "nome": "Gerir as contas", "ajuda": "Dar e tirar acessos a outras pessoas" }
+    "contas": { "nome": "Administrar as contas", "ajuda": "Dar e tirar acessos. Sem mais nada ligado só vê os nomes" }
   },
   "registos": {
-    "pessoa": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas", "contas"], "escrever": ["pessoas"] },
-    "cargo": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas", "contas"], "escrever": ["pessoas"] },
-    "grupo": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas", "contas"], "escrever": ["pessoas", "servico"] },
-    "geral": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas", "contas"], "escrever": ["programa"] },
+    "pessoa": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "soNome": ["contas"], "escrever": ["pessoas"] },
+    "cargo": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["pessoas"] },
+    "grupo": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["pessoas", "servico"] },
+    "geral": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
     "ausencia": { "ler": ["programa", "pessoas", "escalas"], "escrever": ["programa", "pessoas"] },
     "resposta": { "ler": ["programa"], "escrever": ["programa"] },
+    "reuniao": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
+    "feriado": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
+    "pausa": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
+    "local": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
     "mes": { "ler": ["programa"], "escrever": ["programa"] },
     "visita": { "ler": ["servico"], "escrever": ["servico"] },
     "turno": { "ler": ["servico"], "escrever": ["servico"] },

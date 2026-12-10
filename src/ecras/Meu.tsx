@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { pedir, type OMeu } from '../dados/api'
-import { deIso, DIAS, maiuscula, MESES, nomeMes, numeroDia, paraIso, tituloMes, quandoE } from '../dados/calendario'
+import { deIso, DIAS, feriado, maiuscula, MESES, nomeMes, numeroDia, paraIso, tituloMes, quandoE } from '../dados/calendario'
 import { estadoVazio } from '../dados/inicial'
-import { lerFolha, lerMes } from '../dados/leitores'
+import { lerFolha, lerMes, mapaCerto } from '../dados/leitores'
 import { novaPessoa } from '../dados/pessoas'
+import { localDe, mapaDe } from '../dados/horario'
 import { mudancasDeAusencias } from '../dados/respostas'
 import type { Ausencia, Estado } from '../dados/tipos'
 import { ficheiroCalendario, minhasSaidas } from '../folha/calendarioIcs'
@@ -32,6 +33,8 @@ export function useMeu() {
   return { meu, falhou, ler }
 }
 
+const locaisDoMeu = (meu: OMeu) => ({ locais: (meu.locais ?? []).map((l) => ({ id: l.id, nome: l.nome, mapa: mapaCerto(l.mapa) })) })
+
 /** As saídas de quem está a usar a app, com a resposta de cada uma. */
 export function MinhasSaidas({ meu, ler }: { meu: OMeu; ler: () => Promise<void> }) {
   const [aEnviar, setAEnviar] = useState('')
@@ -51,7 +54,7 @@ export function MinhasSaidas({ meu, ler }: { meu: OMeu; ler: () => Promise<void>
           return (
             <li key={k}>
               <div className="data" aria-hidden="true">{numeroDia(s.dia.data)}<small>{MESES[deIso(s.dia.data).getMonth()].slice(0, 3)}</small></div>
-              <div><strong>{quandoE(s.dia.data)}, às {s.hora}</strong><small>{s.local || 'Local por definir'}</small>{s.dia.nota && <small>{s.dia.nota}</small>}</div>
+              <div><strong>{quandoE(s.dia.data)}, às {s.hora}</strong>{feriado(s.dia.data, meu.concelho ?? undefined) && <small className="marca-feriado"><Icone n="estrela" t={14} />Feriado</small>}<small>{s.local || 'Local por definir'}</small>{mapaDe(locaisDoMeu(meu), s.local) && <a className="abrir-mapa" href={mapaDe(locaisDoMeu(meu), s.local)} target="_blank" rel="noopener noreferrer"><Icone n="mapa" t={18} />Ver no mapa</a>}{s.dia.nota && <small>{s.dia.nota}</small>}</div>
               <div className="opcoes" role="group" aria-label={`Podes no dia ${numeroDia(s.dia.data)}`}>
                 <button type="button" disabled={aEnviar === k} aria-pressed={r?.pode === true} onClick={() => responder(s, true)}>Posso</button>
                 <button type="button" disabled={aEnviar === k} aria-pressed={r?.pode === false} className="nao" onClick={() => responder(s, false)}>Não posso</button>
@@ -90,6 +93,7 @@ export function ParaMim({ meu, falhou, ler }: { meu: OMeu; falhou: boolean; ler:
   const chaves = Object.keys(estado.meses).sort()
   const ver = chave ?? chaves.find((k) => k >= este) ?? chaves.at(-1)
   const ausencias = fora ?? meu.ausencias
+  const sitios = (k: string) => [...new Set(estado.meses[k].dias.filter((d) => !d.anulado).flatMap((d) => d.locais))].flatMap((nome) => { const l = localDe(locaisDoMeu(meu), nome), com = meu.locais?.find((x) => x.id === l?.id); return l ? [{ nome, mapa: l.mapa, fotos: Array.from({ length: com?.fotos ?? 0 }, (_, i) => `./api/meu/foto/${l.id}/${i}?v=${com!.versao}`) }] : [] })
   return (
     <>
         {falhou && <p className="faixa falta"><Icone n="semrede" t={20} />Sem ligação. Estás a ver o que ficou guardado da última vez.</p>}
@@ -108,13 +112,14 @@ export function ParaMim({ meu, falhou, ler }: { meu: OMeu; falhou: boolean; ler:
               {chaves.length > 1 && <div className="opcoes" role="group" aria-label="Mês">{chaves.slice(-6).map((k) => <button type="button" key={k} aria-pressed={k === ver} onClick={() => setChave(k)}>{maiuscula(nomeMes(k))}</button>)}</div>}
               <ul className="proximas">
                 {estado.meses[ver].dias.filter((d) => ver > este || ver < este || d.data >= paraIso(new Date())).map((d) => (
-                  <li key={d.id} className={d.anulado ? 'anulado' : ''}><strong>{maiuscula(DIAS[deIso(d.data).getDay()])}, {numeroDia(d.data)}</strong>
+                  <li key={d.id} className={d.anulado ? 'anulado' : ''}><strong>{maiuscula(DIAS[deIso(d.data).getDay()])}, {numeroDia(d.data)}{feriado(d.data, meu.concelho ?? undefined) && <small className="marca-feriado"><Icone n="estrela" t={14} />Feriado</small>}</strong>
                     {d.anulado ? <p>Sem saída{d.anulado.motivo && `, ${d.anulado.motivo}`}</p> : d.saidas.map((s) => <p key={s.id}><time>{s.hora}</time> {s.nomes.map((x, i) => <span key={i} className={x.d === meu.pessoa ? 'sou-eu' : ''}>{estado.pessoas.find((p) => p.id === x.d)?.nome ?? x.t ?? 'Por atribuir'}{d.locais.length > 1 && d.locais[i] && <small> {d.locais[i]}</small>}</span>)}{d.locais.length === 1 && d.locais[0] && <small>{d.locais[0]}</small>}</p>)}
                     {d.nota && <p><small>{d.nota}</small></p>}</li>
                 ))}
               </ul>
-              <div className="mesa" aria-label={tituloMes(ver)}><Folha mes={estado.meses[ver]} pessoas={estado.pessoas} cfg={estado.folha} /></div>
-              <Botao icone="guardar" onClick={() => pdfDoMes(estado, ver).then(guardar, () => dizer('Não deu para criar o PDF.'))}>Guardar em PDF</Botao>
+              {sitios(ver).length > 0 && <div className="sitios"><h3>Onde fica</h3><ul>{sitios(ver).map((l) => <li key={l.nome}>{l.fotos.length > 0 && <div className="rolo">{l.fotos.map((f, i) => <img key={f} src={f} loading="lazy" alt={`${l.nome}, fotografia ${i + 1}`} onError={(ev) => { ev.currentTarget.hidden = true }} />)}</div>}<div><strong>{l.nome}</strong>{l.mapa && <a className="abrir-mapa" href={l.mapa} target="_blank" rel="noopener noreferrer"><Icone n="mapa" t={18} />Ver no mapa</a>}</div></li>)}</ul></div>}
+              <div className="mesa" aria-label={tituloMes(ver)}><Folha concelho={meu.concelho ?? undefined} mes={estado.meses[ver]} pessoas={estado.pessoas} cfg={estado.folha} /></div>
+              <Botao icone="guardar" onClick={() => pdfDoMes({ ...estado, opcoes: { feriado: meu.concelho ?? undefined } }, ver).then(guardar, () => dizer('Não deu para criar o PDF.'))}>Guardar em PDF</Botao>
             </>
           ) : <p className="nada">Ainda não há nenhum programa publicado.</p>}
         </section>

@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { tituloMes } from '../dados/calendario'
 import { verificar } from '../dados/distribuir'
 import { useEstado } from '../dados/loja'
-import { excelDoMes, guardar, imagemDoMes, mensagens, pdfDoMes, podePartilhar, textoGrupo } from '../folha/exportar'
-import { Botao, dizer, Janela } from '../ui/base'
+import { excelDoMes, guardar, imagemDoMes, mapasDoMes, mensagens, pdfDoMes, podePartilhar, textoGrupo } from '../folha/exportar'
+import { Botao, dizer, Interruptor, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
 async function copiar(t: string, aviso: string) {
@@ -18,6 +18,7 @@ export function Partilhar({ chave, fechar }: { chave: string; fechar: () => void
   const [pdf, setPdf] = useState<File>()
   const [imagem, setImagem] = useState<File>()
   const [falha, setFalha] = useState(false)
+  const [comMapas, setComMapas] = useState(false)
   // Os ficheiros ficam prontos antes do toque. O iPhone só deixa partilhar logo a seguir a um toque.
   useEffect(() => {
     let vivo = true
@@ -64,10 +65,11 @@ export function Partilhar({ chave, fechar }: { chave: string; fechar: () => void
         <div>
           <h3>Texto para o grupo</h3>
           <p>O mês inteiro escrito, para colar no WhatsApp.</p>
+          {mapasDoMes(e, chave).length > 0 && <Interruptor rotulo="Juntar os links do mapa" ajuda="Se alguma das casas for de uma família, pergunta-lhe primeiro." valor={comMapas} mudar={setComMapas} />}
         </div>
         <div className="botoes">
-          {partilha && <Botao icone="enviar" onClick={() => enviar({ text: textoGrupo(e, chave) })}>Enviar</Botao>}
-          <Botao icone="copiar" onClick={() => copiar(textoGrupo(e, chave), 'Texto do mês copiado.')}>Copiar</Botao>
+          {partilha && <Botao icone="enviar" onClick={() => enviar({ text: textoGrupo(e, chave, comMapas) })}>Enviar</Botao>}
+          <Botao icone="copiar" onClick={() => copiar(textoGrupo(e, chave, comMapas), 'Texto do mês copiado.')}>Copiar</Botao>
         </div>
       </section>
       <section>

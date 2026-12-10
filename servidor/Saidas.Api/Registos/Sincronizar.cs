@@ -15,7 +15,7 @@ public sealed record Resposta(long Ate, string Acessos, bool Tudo, RegistoLido[]
 internal static partial class Sincronizar
 {
     private const int MaxMudancas = 2000, MaxRegistos = 20_000, MaxVersoes = 20;
-    private const int MaxTexto = 200_000, MaxTextoGeral = 1_500_000;
+    private const int MaxTexto = 200_000, MaxTextoLocal = 400_000, MaxTextoGeral = 1_500_000;
     /// <summary>Escrever um nome letra a letra não deve encher o histórico. Guarda-se uma versão por cada dez minutos.</summary>
     private static readonly TimeSpan EntreVersoes = TimeSpan.FromMinutes(10);
 
@@ -105,7 +105,7 @@ internal static partial class Sincronizar
         // Quem trata das pessoas precisa de saber quem tem conta, para não as tirar por engano. O email não vai.
         var comConta = eu.Pode.Contains(Acessos.Pessoas) || eu.Pode.Contains(Acessos.Contas) ? await bd.Users.Where(u => u.CongregacaoId == eu.Congregacao).Select(u => u.PessoaId).ToArrayAsync() : null;
         await tudo.CommitAsync();
-        return new Resposta(ate, acessos, completo, [.. novos.Select(r => new RegistoLido(r.Tipo, r.Id, r.Versao, r.Dados is null ? null : JsonNode.Parse(r.Dados)))], [.. conflitos], [.. recusados], comConta);
+        return new Resposta(ate, acessos, completo, [.. novos.Select(r => new RegistoLido(r.Tipo, r.Id, r.Versao, Acessos.Mostrar(r.Tipo, r.Dados, eu.Pode)))], [.. conflitos], [.. recusados], comConta);
     }
 
     private static void Validar(Mudanca m, Eu eu)
@@ -115,7 +115,7 @@ internal static partial class Sincronizar
         if (m.Dados is not { ValueKind: not JsonValueKind.Null } d) return;
         if (d.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array)) throw new Recusa(400, "Pedido inválido.");
         var texto = d.GetRawText();
-        if (texto.Length > (m.Tipo == "geral" ? MaxTextoGeral : MaxTexto)) throw new Recusa(413, "Isto é demasiado grande para guardar.");
+        if (texto.Length > m.Tipo switch { "geral" => MaxTextoGeral, "local" => MaxTextoLocal, _ => MaxTexto }) throw new Recusa(413, "Isto é demasiado grande para guardar.");
         // O Postgres não aceita o carácter nulo dentro de JSON e o pedido inteiro falhava.
         if (texto.Contains("\\u0000", StringComparison.Ordinal)) throw new Recusa(400, "Há um carácter que não se pode guardar.");
     }

@@ -4,7 +4,7 @@ import { reconhecer, simples } from './nomes'
 import type { Estado, Nome, Pessoa } from './tipos'
 
 export const novaPessoa = (nome = '', mais: Partial<Pessoa> = {}): Pessoa => ({
-  id: novoId(), nome, cargos: [], entra: [SAIDAS], ativo: true, manhas: [0, 1, 2, 3, 4, 5, 6], tardes: [0, 1, 2, 3, 4, 5, 6], maxMes: 0, ausencias: [], ...mais,
+  id: novoId(), nome, cargos: [], entra: [SAIDAS], ativo: true, manhas: [0, 1, 2, 3, 4, 5, 6], tardes: [0, 1, 2, 3, 4, 5, 6], maxMes: 0, feriados: true, ausencias: [], ...mais,
 })
 
 /** Passa por todos os sítios onde um nome pode estar, incluindo o que já foi publicado. */

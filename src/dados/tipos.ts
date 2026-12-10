@@ -3,6 +3,8 @@ import type { Cor } from './cores'
 
 /** 0 = domingo … 6 = sábado, como no Date do JavaScript. */
 export type DiaSemana = 0 | 1 | 2 | 3 | 4 | 5 | 6
+/** As duas partes do dia. São também os nomes dos campos na ficha da pessoa. */
+export type Parte = 'manhas' | 'tardes'
 
 /** Quem dirige. Ou aponta para a lista (d) ou é texto solto (t). Vazio = por atribuir. */
 export interface Nome {
@@ -45,23 +47,51 @@ export interface Pessoa {
   tardes: DiaSemana[]
   /** Máximo de saídas por mês. 0 = sem limite. */
   maxMes: number
+  /** Pode nas saídas dos feriados, mesmo que calhem num dia em que costuma não poder. */
+  feriados: boolean
   ausencias: Ausencia[]
 }
 
-export interface Regra {
+/** Aquilo que vale só entre duas datas. Quando muda, a versão de antes acaba e começa outra, e o que passou fica como foi. */
+export interface Datado {
   id: string
+  /** Primeiro e último dia em que vale. */
+  de?: string
+  ate?: string
+}
+
+export interface Regra extends Datado {
   dia: DiaSemana
   horas: string[]
   locais: string[]
+  /** Os grupos que saem de cada local, pela ordem dos locais. Sem nenhum, a saída é de todos. */
+  grupos?: string[][]
   /** Ocorrências no mês. Vazio = todas. 1 a 5, e -1 para a última. */
   ocorrencias: number[]
   /** Meses em que vale, 1 a 12. Vazio = todo o ano. */
   meses: number[]
   ativa: boolean
-  /** Primeiro e último dia em que vale. Quando uma casa ou uma hora muda, a de antes acaba e começa outra, e o que passou fica como foi. */
-  de?: string
-  ate?: string
 }
+
+/** A reunião de meio da semana e a do fim de semana. */
+export type TipoReuniao = 'meio' | 'fim'
+export interface Reuniao extends Datado { tipo: TipoReuniao; dia: DiaSemana; hora: string; local: string }
+
+/** As saídas dos feriados. São de toda a congregação e não dependem do dia da semana. */
+export interface SaidaFeriados extends Datado {
+  horas: string[]
+  local: string
+  /** Feriados em que não há saída nenhuma. Os nomes vêm de feriadosDoAno. */
+  fora: string[]
+  /** Nesses dias só há esta, e as do costume ficam de lado. */
+  so: boolean
+}
+
+/** Uns tempos sem saída numa parte da semana, por exemplo o sábado à tarde em julho e agosto, por causa do calor. */
+export interface Pausa { id: string; dia: DiaSemana; parte: Parte; de: string; ate: string }
+
+/** Um sítio de onde se sai. O nome é o que está nas saídas, e aqui guarda-se onde fica. */
+export interface Local { id: string; nome: string; /** Endereço do mapa, sempre https. */ mapa?: string; /** Imagens pequenas, já dentro do registo. */ fotos?: string[] }
 
 export interface Saida { id: string; hora: string; nomes: Nome[] }
 
@@ -115,6 +145,8 @@ export interface Escala {
   /** Um por cada pessoa que faz falta, por exemplo Mesa e Microfones. */
   lugares: string[]
   dias: DiaSemana[]
+  /** Segue os dias das reuniões, e muda quando eles mudarem. Nesse caso os dias de cima não contam. */
+  reunioes?: boolean
   /** Quem está em cada data, pela ordem dos lugares. */
   feita: Record<string, Nome[]>
 }
@@ -148,6 +180,8 @@ export interface ConfigFolha {
   imagem?: string
   rodape: string
   mostrarAnulados: boolean
+  /** Os feriados saltam à vista, para ninguém se enganar no dia. */
+  destacarFeriados: boolean
   textoPorAtribuir: string
 }
 
@@ -166,5 +200,9 @@ export interface Estado {
   tarefas: Tarefa[]
   escalas: Escala[]
   respostas: Resposta[]
+  reunioes: Reuniao[]
+  feriados: SaidaFeriados[]
+  pausas: Pausa[]
+  locais: Local[]
   ultimaCopia?: string
 }

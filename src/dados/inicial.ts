@@ -20,10 +20,13 @@ export const estadoVazio = (): Estado => ({
   versao: 2, pessoas: [], cargos: cargosPadrao(), regras: [], meses: {}, folha: { ...FOLHA_PADRAO }, opcoes: {},
 })
 
+const INVENTADOS = ['Abel Moura', 'Bento Salgado', 'Caetano Pires', 'Duarte Leal', 'Elias Brandão', 'Fausto Neves', 'Gil Queirós', 'Horácio Lemos', 'Ivo Tavares', 'Jaime Couto']
+/** Se o que está aberto é o exemplo. Avisa-se sempre, para ninguém pensar que são pessoas a sério. */
+export const eExemplo = (e: Estado) => INVENTADOS.filter((n) => e.pessoas.some((p) => p.nome === n)).length >= 6
+
 /** Nomes inventados, só para experimentar. */
 export function estadoExemplo(hoje = new Date()): Estado {
-  const nomes = ['Abel Moura', 'Bento Salgado', 'Caetano Pires', 'Duarte Leal', 'Elias Brandão', 'Fausto Neves', 'Gil Queirós', 'Horácio Lemos', 'Ivo Tavares', 'Jaime Couto']
-  const dirigem = nomes.map((n, i) => novaPessoa(n, { cargos: ['publicador', i < 4 ? 'anciao' : 'servo'], entra: i % 2 ? [SAIDAS, PUBLICO] : [SAIDAS], grupo: `g${i % 3}` }))
+  const dirigem = INVENTADOS.map((n, i) => novaPessoa(n, { cargos: ['publicador', i < 4 ? 'anciao' : 'servo'], entra: i % 2 ? [SAIDAS, PUBLICO] : [SAIDAS], grupo: `g${i % 3}` }))
   const outros = ['Lídia Moura', 'Marta Pires', 'Noémia Leal', 'Olga Tavares'].map((n, i) => novaPessoa(n, { cargos: [i % 2 ? 'publicador' : 'pioneiro-regular'], entra: [PUBLICO], grupo: `g${i % 3}` }))
   dirigem[0].cargos.push('superintendente-servico')
   for (const i of [0, 1, 2]) { dirigem[i + 1].grupo = dirigem[i + 4].grupo = `g${i}`; dirigem[i + 1].cargos.push('superintendente-grupo'); dirigem[i + 4].cargos.push('ajudante-grupo') }
@@ -31,8 +34,10 @@ export function estadoExemplo(hoje = new Date()): Estado {
   const dia = (n: number) => somarDias(paraIso(hoje), n)
   const entrega = (p: Pessoa, saiu: number, voltou?: number) => ({ id: novoId(), quem: { d: p.id }, saiu: dia(saiu), voltou: voltou === undefined ? undefined : dia(voltou) })
   return {
-    ...estadoVazio(), regras: regrasPadrao(), pessoas: [...dirigem, ...outros], tarefas: tarefasPadrao(),
+    ...estadoVazio(), regras: regrasPadrao().map((r) => (r.locais.length > 1 ? { ...r, grupos: [['g0', 'g1'], ['g2']] } : r)), pessoas: [...dirigem, ...outros], tarefas: tarefasPadrao(),
     grupos: ['Grupo 1', 'Grupo 2', 'Grupo 3'].map((nome, i) => ({ id: `g${i}`, nome, responsavel: dirigem[i + 1].id, ajudante: dirigem[i + 4].id })),
+    reunioes: [{ id: novoId(), tipo: 'meio', dia: 4, hora: '19:30', local: 'Salão Reino' }, { id: novoId(), tipo: 'fim', dia: 0, hora: '15:00', local: 'Salão Reino' }],
+    feriados: [{ id: novoId(), horas: ['09:30'], local: 'Salão Reino', fora: ['ano-novo', 'pascoa', 'natal'], so: false }],
     visitas: [{ id: novoId(), grupo: 'g0', data: dia(-30), feita: true }],
     territorios: [
       { id: novoId(), numero: '1', nome: 'Zona da igreja', entregas: [entrega(outros[0], -150)] },

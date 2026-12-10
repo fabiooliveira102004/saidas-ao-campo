@@ -1,5 +1,6 @@
 import { datasDoMes, diasEntre, diaSemana, somarMeses } from './calendario'
 import { ausenteEm, vazio } from './distribuir'
+import { haReuniao } from './horario'
 import { entra } from './participa'
 import type { Escala, Estado, Nome, Pessoa } from './tipos'
 
@@ -14,7 +15,7 @@ export const IDEIAS: { nome: string; lugares: string[] }[] = [
 ]
 
 /** As datas do mês em que esta escala acontece, e as que já têm alguém mesmo que o dia da semana tenha mudado. */
-export const datasDaEscala = (s: Escala, chave: string): string[] => datasDoMes(chave).filter((d) => s.dias.includes(diaSemana(d)) || s.feita[d]?.some((n) => !vazio(n)))
+export const datasDaEscala = (e: Pick<Estado, 'reunioes'>, s: Escala, chave: string): string[] => datasDoMes(chave).filter((d) => (s.reunioes ? haReuniao(e, d, diaSemana(d)) : s.dias.includes(diaSemana(d))) || s.feita[d]?.some((n) => !vazio(n)))
 export const lugarDe = (s: Escala, data: string, i: number): Nome => s.feita[data]?.[i] ?? {}
 export const porLugar = (s: Escala, data: string, i: number, n: Nome) => { s.feita[data] = s.lugares.map((_, k) => (k === i ? n : lugarDe(s, data, k))) }
 
@@ -43,7 +44,7 @@ export function paraEscala(e: Estado, s: Escala, data: string, indice: number): 
 /** Preenche os lugares vazios do mês. O que já estava escolhido não muda, e o que já passou antes de `desde` fica como está. Devolve quantos ficaram sem ninguém. */
 export function preencherEscala(e: Estado, s: Escala, chave: string, desde = ''): number {
   let faltam = 0
-  for (const data of datasDaEscala(s, chave).filter((d) => d >= desde)) {
+  for (const data of datasDaEscala(e, s, chave).filter((d) => d >= desde)) {
     const novos: number[] = []
     s.lugares.forEach((_, i) => {
       if (!vazio(lugarDe(s, data, i))) return

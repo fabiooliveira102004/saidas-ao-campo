@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { diasEntre, maiuscula, nomeMes, numeroDia, paraIso, quandoE } from '../dados/calendario'
+import { diasEntre, feriado, maiuscula, nomeMes, numeroDia, paraIso, quandoE } from '../dados/calendario'
 import { ausenteEm, textoNome, vazio, verificar } from '../dados/distribuir'
 import { mudar, useEstado } from '../dados/loja'
 import { entra, SAIDAS } from '../dados/participa'
@@ -34,7 +34,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   const dias = proximos(e.meses, hoje, 4)
 
   const passos: { feito: boolean; texto: string; mau?: boolean }[] = [
-    { feito: !!mes, texto: mes ? `${mes.dias.length} dias criados pela semana-tipo` : 'Criar os dias pela semana-tipo' },
+    { feito: !!mes, texto: mes ? `${mes.dias.length} dias criados pelo horário` : 'Criar os dias pelo horário' },
     { feito: !!mes && !faltas, texto: !mes ? 'Escolher quem dirige' : faltas ? (faltas === 1 ? 'Falta 1 dirigente' : `Faltam ${faltas} dirigentes`) : 'Todas as saídas têm dirigente' },
     ...erros.slice(0, 3).map((a) => ({ feito: false, texto: a.texto, mau: true })),
     { feito: como === 'publicado', texto: como === 'publicado' ? 'Publicado' : como === 'mudado' ? `${mudancas === 1 ? '1 mudança' : `${mudancas} mudanças`} por publicar` : 'Publicar e enviar' },
@@ -64,7 +64,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
             <ul className="proximas">
               {dias.map((d) => (
                 <li key={d.id} className={d.anulado ? 'anulado' : ''}>
-                  <strong>{quandoE(d.data)}</strong>
+                  <strong>{quandoE(d.data)}{feriado(d.data, e.opcoes.feriado) && <small className="marca-feriado"><Icone n="estrela" t={14} />Feriado</small>}</strong>
                   {d.anulado ? <p>Sem saída{d.anulado.motivo ? `, ${d.anulado.motivo}` : ''}</p> : d.saidas.map((s) => (
                     <p key={s.id}><time>{s.hora}</time> {s.nomes.map((x, i) => <span key={i} className={eu && x.d === eu ? 'sou-eu' : ''}>{vazio(x) ? 'Por atribuir' : textoNome(x, e.pessoas)}{d.locais.length > 1 && d.locais[i] ? <small> {d.locais[i]}</small> : null}</span>)}{d.locais.length === 1 && d.locais[0] && <small>{d.locais[0]}</small>}</p>
                   ))}
@@ -73,7 +73,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
             </ul>
           </section>
         )}
-        <section>
+        {(ve('programa') || ve('lembretes') || ve('territorios')) && <section>
           <h2>A tratar</h2>
           <ul className="tratar">
             {urgentes.slice(0, 5).map((u, i) => <li key={`u${i}`}><button type="button" className="urgente" onClick={() => abrirMes(u.mes)}><Icone n="aviso" t={20} /><span>{u.texto}<small>{u.ajuda}</small></span><Icone n="direita" t={18} /></button></li>)}
@@ -90,7 +90,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
             {parados.length > 0 && <li><a href="#territorios"><span>{parados.length === 1 ? 'Um território parado' : `${parados.length} territórios parados`}<small>Há mais de quatro meses com a mesma pessoa</small></span><Icone n="direita" t={18} /></a></li>}
             {!urgentes.length && !tarefas.length && !visita && !semVisita && !parados.length && <li className="nada">Nada por tratar esta semana.</li>}
           </ul>
-        </section>
+        </section>}
       </div>
       {n.ligacao === 'dentro' && eu && <NoInicio veOPrograma={ve('programa')} />}
     </div>

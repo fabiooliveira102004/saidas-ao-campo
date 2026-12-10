@@ -33,6 +33,24 @@ const COR_DE_COSTUME: Record<string, Cor> = {
 /** A cor escolhida, a de costume, ou uma ao calhas mas sempre a mesma. */
 export const corDoCargo = (c: Cargo): Cor => c.cor ?? COR_DE_COSTUME[c.id] ?? corNumero(c.ordem)
 
+/** As responsabilidades são muitas. Arrumadas por assunto encontram-se mais depressa. O que alguém criar vai para Outras. */
+const ASSUNTOS: { t: string; ids: string[] }[] = [
+  { t: 'Corpo de anciãos', ids: ['coordenador', 'secretario', 'superintendente-servico'] },
+  { t: 'Grupos de serviço', ids: ['superintendente-grupo', 'ajudante-grupo'] },
+  { t: 'Reuniões', ids: ['vida-ministerio', 'sentinela', 'som', 'indicador'] },
+  { t: 'Territórios e publicações', ids: ['territorios', 'testemunho-publico', 'publicacoes', 'contas'] },
+]
+export function porAssunto(cargos: Cargo[]): { t: string; cargos: Cargo[] }[] {
+  const l = ordenarCargos(cargos), com = ASSUNTOS.map((a) => ({ t: a.t, cargos: l.filter((c) => a.ids.includes(c.id)) })), outras = l.filter((c) => !ASSUNTOS.some((a) => a.ids.includes(c.id)))
+  return [...com, { t: 'Outras', cargos: outras }].filter((a) => a.cargos.length)
+}
+
+const PLURAL: Record<string, string> = { anciao: 'Anciãos', servo: 'Servos ministeriais', publicador: 'Publicadores', 'nao-batizado': 'Publicadores não batizados', 'pioneiro-auxiliar': 'Pioneiros auxiliares', 'pioneiro-regular': 'Pioneiros regulares', 'pioneiro-especial': 'Pioneiros especiais' }
+/** O título de uma lista de pessoas com este cargo. Se lhe mudaram o nome, fica o nome que escolheram. */
+export const pluralDoCargo = (c: Cargo) => (cargosPadrao().some((p) => p.id === c.id && p.nome === c.nome) ? PLURAL[c.id] : undefined) ?? c.nome
+/** O cargo por que se conhece a pessoa. A nomeação, ou então a situação no serviço de campo. */
+export const cargoPrincipal = (p: Pessoa, cargos: Cargo[]) => cargosDe(p, cargos).find((c) => c.tipo !== 'funcao')
+
 const ORDEM_TIPO: Record<TipoCargo, number> = { nomeacao: 0, situacao: 1, funcao: 2 }
 export const ordenarCargos = (l: Cargo[]) => [...l].sort((a, b) => ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo] || a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt'))
 export const cargosDe = (p: Pessoa, cargos: Cargo[]) => ordenarCargos(cargos.filter((c) => p.cargos.includes(c.id)))

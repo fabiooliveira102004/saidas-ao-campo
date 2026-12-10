@@ -28,7 +28,9 @@ O exemplo é uma lista de discursos. São seis sítios, sempre por esta ordem, e
 "registos": { "discurso": { "ler": ["discursos"], "escrever": ["discursos"] } }
 ```
 
-O servidor e a app leem este mesmo ficheiro. O acesso novo aparece sozinho na ficha das pessoas. As contas que já existem não o recebem, quem gere as contas é que o dá.
+O servidor e a app leem este mesmo ficheiro. O acesso novo aparece sozinho na ficha das pessoas. As contas que já existem não o recebem, quem administra as contas é que o dá.
+
+Nas pessoas há ainda `soNome`. Quem só tem esse acesso recebe o nome e mais nada, e o servidor corta o resto antes de enviar. É assim que o administrador dá acessos sem ver cargos, grupos ou disponibilidade.
 
 ### 2. `src/dados/tipos.ts`, como é
 

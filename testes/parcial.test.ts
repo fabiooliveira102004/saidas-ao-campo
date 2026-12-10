@@ -16,7 +16,7 @@ function trocar(c: any) {
   for (const m of c.mudancas) { const k = `${m.tipo}/${m.id}`; if (recusados.includes(k)) continue; const a = reg.get(k); if ((a?.v ?? 0) !== m.base) { conflitos.push(k); continue } if (!a && m.dados === null) continue; if (m.tipo === 'pessoa' && m.dados === null && a?.d) tirados.set(m.id, a.d.nome); reg.set(k, { v: ++rel, d: structuredClone(m.dados) }) }
   if (tirados.size) for (const [k, r] of reg) { if (!r.d || k.startsWith('pessoa/') || k.startsWith('cargo/')) continue; const dela = /^(ausencia|resposta)/.test(k) && tirados.has(r.d.pessoa); if (!dela && !porNome(r.d, tirados)) continue; reg.set(k, { v: ++rel, d: dela ? null : r.d }) }
   const tudo = c.desde <= 0 || c.acessos !== acessos, desde = tudo ? 0 : c.desde
-  const novos = [...reg].filter(([k, r]) => ((r.v > desde && R[k.split('/')[0]].ler.some((a: string) => pode.includes(a)) && (!tudo || r.d !== null)) || conflitos.includes(k) || recusados.includes(k))).map(([k, r]) => ({ tipo: k.split('/')[0], id: k.slice(k.indexOf('/') + 1), versao: r.v, dados: r.d }))
+  const novos = [...reg].filter(([k, r]) => ((r.v > desde && [...R[k.split('/')[0]].ler, ...(R[k.split('/')[0]].soNome ?? [])].some((a: string) => pode.includes(a)) && (!tudo || r.d !== null)) || conflitos.includes(k) || recusados.includes(k))).map(([k, r]) => ({ tipo: k.split('/')[0], id: k.slice(k.indexOf('/') + 1), versao: r.v, dados: r.d && !R[k.split('/')[0]].ler.some((a: string) => pode.includes(a)) ? { nome: r.d.nome } : r.d }))
   return json({ ate: rel, acessos, tudo, novos, conflitos, recusados, comConta: pode.includes('pessoas') || pode.includes('contas') ? comConta : null })
 }
 const outroPoe = (k: string, d: any) => reg.set(k, { v: ++rel, d })
@@ -76,6 +76,30 @@ describe('contas com acesso parcial e falhas de ligação', () => {
     await a.sincronizar(); await esperar()
     expect(a.nuvemAtual().sessao!.eu!.pode).toContain('escalas')
     expect(a.estadoAtual().escalas).toHaveLength(1)
+  })
+  it('quem passa a administrador fica só com os nomes, e desfazer não traz o resto de volta', async () => {
+    pode = ['programa', 'pessoas', 'territorios', 'servico', 'escalas', 'contas']
+    outroPoe('pessoa/rui', { ...P('rui', 'Rui Dias'), cargos: ['anciao'], maxMes: 2 }); outroPoe('mes/2026-12', mes('2026-12', 'rui')); outroPoe('escala/e1', E('e1', 'Som'))
+    outroPoe('ausencia/a1', { id: 'a1', pessoa: 'rui', de: '2026-12-01', ate: '2026-12-03' }); outroPoe('grupo/g1', { id: 'g1', nome: 'Grupo 1', responsavel: 'rui' })
+    outroPoe('geral/regras', [{ id: 'r1', dia: 6, horas: ['09:30'], locais: ['Casa do Rui'], quando: 'sempre', ativa: true }]); outroPoe('local/l1', { id: 'l1', nome: 'Casa do Rui', mapa: 'https://maps.example/x' })
+    const a = await carregar(); await a.entrou(); await esperar()
+    a.mudar((e) => { e.pessoas[0].maxMes = 3 }); await a.sincronizar(); await esperar()
+    expect(a.lojaAtual().passado).not.toHaveLength(0)
+    pode = ['contas']
+    for (let i = 0; i < 3; i++) { await a.sincronizar(); await esperar() }
+    const e = a.estadoAtual()
+    expect(e.pessoas.map((p) => [p.nome, p.cargos, p.ausencias, p.maxMes])).toEqual([['Rui Dias', [], [], 0]])
+    expect([Object.keys(e.meses), e.grupos, e.escalas, e.regras, e.locais]).toEqual([[], [], [], [], []])
+    expect(a.lojaAtual().passado).toHaveLength(0)
+    expect([...guardado.values()].join()).not.toMatch(/Casa do Rui|maps\.example|2026-12-0/)
+    expect(a.soContas()).toBe(true)
+    const { ROTAS, podeVer } = await import('../src/rotas')
+    expect(ROTAS.filter((r) => podeVer(r, a.nuvemAtual())).map((r) => r.v)).toEqual(['inicio', 'contas', 'conta'])
+    // O que ele não vê continua todo no servidor.
+    expect(reg.get('pessoa/rui')!.d).toMatchObject({ cargos: ['anciao'], maxMes: 3 })
+    expect(reg.get('mes/2026-12')!.d).not.toBeNull()
+    recebidas = []; await a.sincronizar(); await esperar()
+    expect(recebidas).toEqual([])
   })
   it('mudarem o email a alguém não lhe apaga o que faltava enviar', async () => {
     pode = ['programa', 'pessoas']

@@ -12,16 +12,17 @@ interface Entrada { v: string; t: string; i: NomeIcone; zona: Zona; ajuda: strin
 const TODAS = [
   { v: 'inicio', t: 'Início', i: 'inicio', zona: 'topo', ajuda: 'O que há para tratar' },
   { v: 'programa', t: 'Programa', i: 'programa', zona: 'topo', ajuda: 'As saídas do mês', precisa: ['programa'] },
-  { v: 'pessoas', t: 'Pessoas', i: 'pessoas', zona: 'topo', ajuda: 'Lista, cargos e contas', precisa: ['pessoas', 'programa', 'contas'] },
+  { v: 'pessoas', t: 'Pessoas', i: 'pessoas', zona: 'topo', ajuda: 'Lista, cargos e quando podem', precisa: ['pessoas', 'programa'] },
   { v: 'grupos', t: 'Grupos', i: 'grupos', zona: 'servico', ajuda: 'Quem está em cada um, e as visitas', precisa: ['pessoas', 'servico'] },
   { v: 'territorios', t: 'Territórios', i: 'territorio', zona: 'servico', ajuda: 'Quem tem cada um e há quanto tempo', precisa: ['territorios'] },
   { v: 'publico', t: 'Testemunho público', i: 'turno', zona: 'servico', ajuda: 'Turnos com o expositor', precisa: ['servico'] },
   { v: 'lembretes', t: 'Lembretes', i: 'lembrete', zona: 'servico', ajuda: 'O que se repete todos os meses', precisa: ['servico'] },
   { v: 'escalas', t: 'Escalas', i: 'escala', zona: 'servico', ajuda: 'Som, indicadores, limpeza e outras', precisa: ['escalas'] },
-  { v: 'semana', t: 'Semana-tipo', i: 'semana', zona: 'programa', ajuda: 'Os dias e as horas do costume', precisa: ['programa'] },
+  { v: 'semana', t: 'Horário', i: 'semana', zona: 'programa', ajuda: 'Reuniões, saídas, feriados e locais', precisa: ['programa'] },
   { v: 'folha', t: 'Aspeto da folha', i: 'folha', zona: 'programa', ajuda: 'Título, cores e modelo do PDF', precisa: ['programa'] },
   { v: 'meses', t: 'Meses anteriores', i: 'historico', zona: 'programa', ajuda: 'Ver, comparar e trazer PDFs antigos', precisa: ['programa'] },
   { v: 'copias', t: 'Cópias', i: 'copias', zona: 'app', ajuda: 'Guardar e abrir', precisaTudo: true },
+  { v: 'contas', t: 'Contas e acessos', i: 'chave', zona: 'app', ajuda: 'Quem entra na app e o que pode fazer', precisa: ['contas'], soComConta: true },
   { v: 'conta', t: 'A minha conta', i: 'conta', zona: 'app', ajuda: 'Email, palavra-passe e sair', soComConta: true },
 ] as const satisfies readonly Entrada[]
 export type EcraComRota = (typeof TODAS)[number]['v']
@@ -31,7 +32,7 @@ export type Rota = Entrada & { v: EcraComRota }
 export const ROTAS: readonly Rota[] = TODAS
 
 export const podeVer = (r: Rota, n: Nuvem) => {
-  if (r.soComConta) return n.ligacao === 'dentro'
+  if (r.soComConta && n.ligacao !== 'dentro') return false
   if (r.precisaTudo) return podeTudo(n)
   if (n.ligacao !== 'dentro' || !r.precisa) return true
   return r.precisa.some((a) => n.sessao?.eu?.pode.includes(a))

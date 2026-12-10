@@ -311,7 +311,8 @@ internal static class Entradas
     private static async Task<object> ApagarTudo(PedidoSenha p, HttpContext c, BaseDados bd, SignInManager<Utilizador> entrada)
     {
         var eu = c.Eu();
-        eu.Exigir(Acessos.Contas);
+        // Quem só administra as contas não pode guardar uma cópia, e por isso também não apaga o trabalho dos outros.
+        foreach (var a in Acessos.Todos) eu.Exigir(a);
         if (eu.Conta.PasswordHash is null) throw new Recusa(400, "Escolhe primeiro uma palavra-passe, para confirmar que és tu.");
         await ExigirSenha(entrada, eu.Conta, p.Atual, "A palavra-passe não está certa.");
         await bd.Congregacoes.Where(x => x.Id == eu.Congregacao).ExecuteDeleteAsync();

@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { pedir } from '../dados/api'
 import { deIso, MESES, nomeMes, novoId, paraIso, somarMeses } from '../dados/calendario'
-import { alternarCargo, cargosDe, corDoCargo, ordenarCargos, TIPOS_CARGO } from '../dados/cargos'
+import { alternarCargo, cargoPrincipal, cargosDe, corDoCargo, ordenarCargos, pluralDoCargo, porAssunto, TIPOS_CARGO } from '../dados/cargos'
+import type { Cor } from '../dados/cores'
 import { quandoPode } from '../dados/disponivel'
 import { corDoGrupo, grupoDe, gruposPorOrdem, mudarDeGrupo, papelDe, pessoasDoGrupo, trocarCargo } from '../dados/grupos'
 import { usos } from '../dados/distribuir'
@@ -9,7 +10,7 @@ import { estadoAtual, mudar, semVolta, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
 import { juntarPessoas, mesmoNome, novaPessoa, parecida, quantosPorVir, tirarPessoa } from '../dados/pessoas'
 import { alternarEntra, entra, participacoes, SAIDAS } from '../dados/participa'
-import type { Pessoa, TipoCargo } from '../dados/tipos'
+import type { Cargo, Pessoa, TipoCargo } from '../dados/tipos'
 import { Botao, BotaoIcone, Campo, dizer, Grupo, Interruptor, Janela, Opcoes, Secao, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { Cargos } from './Cargos'
@@ -38,6 +39,10 @@ function disponibilidade(d: Pessoa): string {
   return p.join(' · ')
 }
 
+type Ordem = 'cargo' | 'grupo' | 'nome'
+const ORDENS: { v: Ordem; t: string }[] = [{ v: 'cargo', t: 'Por cargo' }, { v: 'grupo', t: 'Por grupo' }, { v: 'nome', t: 'Por nome' }]
+const ORDEM = 'saidas-pessoas'
+
 export function Pessoas({ chave }: { chave: string }) {
   const e = useEstado()
   const [novo, setNovo] = useState('')
@@ -58,6 +63,14 @@ export function Pessoas({ chave }: { chave: string }) {
   const todos = [...e.pessoas].sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome, 'pt'))
   const lista = todos.filter((d) => simples(d.nome).includes(p) && (!filtro || (filtro === 'fora' ? !!ausencia(d) : filtro === 'sem' ? !d.cargos.length : d.cargos.includes(filtro) || entra(d, filtro) || grupoDe(e, d)?.id === filtro)))
   const semCargo = todos.filter((d) => !d.cargos.length).length
+  const [escolhida, setOrdem] = useState(() => ORDENS.find((o) => o.v === localStorage.getItem(ORDEM))?.v ?? 'cargo')
+  const ordem = escolhida === 'grupo' && !e.grupos.length ? 'cargo' : escolhida
+  const porOrdem = (v: Ordem) => { setOrdem(v); try { localStorage.setItem(ORDEM, v) } catch { /* só não fica para a próxima vez */ } }
+  // Arrumadas por cargo, as pessoas aparecem debaixo do título, e em cada linha só fica o que falta dizer.
+  const partes: { id: string; t: string; cor: Cor; gente: Pessoa[] }[] = (ordem === 'nome' ? [{ id: '', t: '', cor: 'cinza' as Cor, gente: lista }]
+    : ordem === 'grupo' ? [...gruposPorOrdem(e).map((g) => ({ id: g.id, t: g.nome, cor: corDoGrupo(e, g.id), gente: lista.filter((d) => grupoDe(e, d)?.id === g.id) })), { id: '', t: 'Sem grupo', cor: 'cinza' as Cor, gente: lista.filter((d) => !grupoDe(e, d)) }]
+    : [...ordenarCargos(e.cargos).filter((c) => c.tipo !== 'funcao').map((c) => ({ id: c.id, t: pluralDoCargo(c), cor: corDoCargo(c), gente: lista.filter((d) => cargoPrincipal(d, e.cargos)?.id === c.id) })), { id: '', t: 'Sem nomeação nem situação', cor: 'cinza' as Cor, gente: lista.filter((d) => !cargoPrincipal(d, e.cargos)) }]
+  ).filter((s) => s.gente.length)
   const usados = ordenarCargos(e.cargos).filter((c) => e.pessoas.some((d) => d.cargos.includes(c.id)))
   const escolhiveis = ordenarCargos(e.cargos).filter((c) => c.tipo !== 'funcao')
 
@@ -124,29 +137,40 @@ export function Pessoas({ chave }: { chave: string }) {
             </div>
           )}
           <div className="quadro" style={{ '--n': meses.length } as React.CSSProperties}>
-            <div className="quadro-topo"><small>Saídas que cada um dirigiu</small><div aria-hidden="true">{meses.map((m) => <span key={m}>{nomeMes(m).slice(0, 3)}</span>)}</div></div>
-            <ul>
-              {lista.map((d) => {
-                const g = grupoDe(e, d), fora = ausencia(d), total = meses.reduce((n, m) => n + conta(d.id, m), 0)
-                return (
-                  <li key={d.id}>
-                    <button type="button" className={d.ativo ? '' : 'pausa'} onClick={() => setAberto(d.id)}>
-                      <span className="quem">
-                        <strong>{d.nome || 'Sem nome'}</strong>
-                        {d.cargos.length || g ? <span className="linha-etiquetas">{g && <span className="etiquetas"><i className="de-grupo" data-cor={corDoGrupo(e, g.id)}>{g.nome}</i></span>}<EtiquetasCargos pessoa={d} /></span> : <small>Sem cargo escolhido</small>}
-                        {d.entra.length > 0 && <small>{[participacoes(e).filter((x) => entra(d, x.id)).map((x) => x.nome).join(', '), entra(d, SAIDAS) && disponibilidade(d)].filter(Boolean).join(' · ')}</small>}
-                        {fora && <small className="fora">{fora}</small>}
-                      </span>
-                      {(entra(d, SAIDAS) || total > 0) && (
-                        <span className="contas" role="img" aria-label={`${total} saídas nos últimos ${meses.length} meses`}>
-                          {meses.map((m) => { const n = conta(d.id, m); return <i key={m} data-n={Math.min(n, 4)}>{n || ''}</i> })}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+            <div className="quadro-topo">
+              <div className="opcoes vista" role="group" aria-label="Arrumar por">{ORDENS.filter((o) => o.v !== 'grupo' || e.grupos.length).map((o) => <button type="button" key={o.v} aria-pressed={ordem === o.v} onClick={() => porOrdem(o.v)}>{o.t}</button>)}</div>
+              <p>Saídas que cada um dirigiu em cada mês</p>
+              <div className="meses" aria-hidden="true">{meses.map((m) => <span key={m}>{nomeMes(m).slice(0, 3)}</span>)}</div>
+            </div>
+            {partes.map((s) => (
+              <section key={s.id}>
+                {s.t && <h2 data-cor={s.cor}><i className="pinta" />{s.t}<small>{s.gente.length}</small></h2>}
+                <ul>
+                  {s.gente.map((d) => {
+                    const g = grupoDe(e, d), fora = ausencia(d), total = meses.reduce((n, m) => n + conta(d.id, m), 0)
+                    const mais = [participacoes(e).filter((x) => x.id !== SAIDAS && entra(d, x.id)).map((x) => x.nome).join(', '), entra(d, SAIDAS) && disponibilidade(d)].filter(Boolean).join(' · ')
+                    return (
+                      <li key={d.id}>
+                        <button type="button" className={d.ativo ? '' : 'pausa'} onClick={() => setAberto(d.id)}>
+                          <span className="quem">
+                            <strong>{d.nome || 'Sem nome'}</strong>
+                            <span className="linha-etiquetas"><EtiquetasCargos pessoa={d} sem={ordem === 'cargo' ? s.id : undefined} />{g && ordem !== 'grupo' && <span className="etiquetas"><i className="de-grupo" data-cor={corDoGrupo(e, g.id)}>{g.nome}</i></span>}</span>
+                            {mais && <small>{mais}</small>}
+                            {fora && <small className="fora">{fora}</small>}
+                          </span>
+                          {(entra(d, SAIDAS) || total > 0) && (
+                            <span className="contas" role="img" aria-label={`${total} saídas nos últimos ${meses.length} meses`}>
+                              {meses.map((m) => { const n = conta(d.id, m); return <i key={m} data-n={Math.min(n, 4)} title={`${n === 0 ? 'Nenhuma saída' : n === 1 ? '1 saída' : `${n} saídas`} em ${nomeMes(m)}`}>{n || ''}</i> })}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            ))}
+            <p className="legenda">O número diz quantas saídas a pessoa dirigiu nesse mês. Quanto mais escuro, mais vezes. Vazio quer dizer nenhuma.</p>
           </div>
           {!lista.length && <p className="nada grande">Ninguém corresponde a essa procura.</p>}
         </>
@@ -159,9 +183,17 @@ export function Pessoas({ chave }: { chave: string }) {
   )
 }
 
+/** Um cargo numa linha. A cor só enche quando a pessoa o tem, para se ver logo o que está escolhido. */
+function LinhaCargo({ nome, cor, tem, tocar }: { nome: string; cor: Cor; tem: boolean; tocar: () => void }) {
+  return <li><button type="button" className="linha-cargo" data-cor={cor} aria-pressed={tem} onClick={tocar}><span className="marca-cargo"><Icone n="certo" t={18} /></span>{nome}</button></li>
+}
+
 function EscolherCargos({ pessoa }: { pessoa: Pessoa }) {
   const e = useEstado()
   const [novo, setNovo] = useState<{ tipo: TipoCargo; nome: string }>()
+  const [juntar, setJuntar] = useState(false)
+  const cargos = ordenarCargos(e.cargos), tem = (c: Cargo) => pessoa.cargos.includes(c.id), trocar = (c: Cargo) => mudar((x) => trocarCargo(x, pessoa.id, c))
+  const nomeacoes = cargos.filter((c) => c.tipo === 'nomeacao'), nomeado = nomeacoes.find(tem), funcoes = cargos.filter((c) => c.tipo === 'funcao'), minhas = funcoes.filter(tem)
   const criar = () => {
     const nome = novo!.nome.trim()
     if (!nome) { setNovo(undefined); return }
@@ -176,22 +208,31 @@ function EscolherCargos({ pessoa }: { pessoa: Pessoa }) {
   }
   return (
     <>
-      {TIPOS_CARGO.map((t) => (
-        <Grupo key={t.v} rotulo={t.t}>
-          <div className="opcoes" role="group" aria-label={t.t}>
-            {ordenarCargos(e.cargos).filter((c) => c.tipo === t.v).map((c) => (
-              <button type="button" key={c.id} data-cor={corDoCargo(c)} aria-pressed={pessoa.cargos.includes(c.id)} onClick={() => mudar((x) => trocarCargo(x, pessoa.id, c))}>{c.nome}</button>
-            ))}
-            {novo?.tipo !== t.v && <button type="button" className="outro" onClick={() => setNovo({ tipo: t.v, nome: '' })}><Icone n="mais" t={18} />Outro</button>}
+      <div className="dois-cargos">
+        <Grupo rotulo="Nomeação"><ul className="lista-cargos">{[...nomeacoes].map((c) => <LinhaCargo key={c.id} nome={c.nome} cor={corDoCargo(c)} tem={tem(c)} tocar={() => trocar(c)} />)}<LinhaCargo nome="Nenhuma" cor="cinza" tem={!nomeado} tocar={() => nomeado && trocar(nomeado)} /></ul></Grupo>
+        <Grupo rotulo="Serviço de campo"><ul className="lista-cargos">{cargos.filter((c) => c.tipo === 'situacao').map((c) => <LinhaCargo key={c.id} nome={c.nome} cor={corDoCargo(c)} tem={tem(c)} tocar={() => trocar(c)} />)}</ul></Grupo>
+      </div>
+      <Grupo rotulo="Responsabilidades">
+        {minhas.length > 0 ? (
+          <ul className="minhas-funcoes">{minhas.map((c) => <li key={c.id} data-cor={corDoCargo(c)}><span>{c.nome}</span><BotaoIcone icone="fechar" rotulo={`Tirar ${c.nome}`} onClick={() => trocar(c)} /></li>)}</ul>
+        ) : !juntar && <p className="nada">Não tem nenhuma.</p>}
+        {juntar && (
+          <div className="por-assunto">
+            {porAssunto(funcoes).map((a) => <div key={a.t}><h4>{a.t}</h4><ul className="lista-cargos">{a.cargos.map((c) => <LinhaCargo key={c.id} nome={c.nome} cor={corDoCargo(c)} tem={tem(c)} tocar={() => trocar(c)} />)}</ul></div>)}
           </div>
-          {novo?.tipo === t.v && (
-            <form className="linha-campo" onSubmit={(ev) => { ev.preventDefault(); criar() }}>
-              <input type="text" autoFocus value={novo.nome} placeholder="Nome do cargo" aria-label="Nome do cargo novo" onChange={(ev) => setNovo({ ...novo, nome: ev.target.value })} />
-              <Botao type="submit">Criar</Botao>
-            </form>
-          )}
-        </Grupo>
-      ))}
+        )}
+        <div className="botoes">
+          <Botao tipo="leve" icone={juntar ? 'certo' : 'mais'} aria-expanded={juntar} onClick={() => setJuntar(!juntar)}>{juntar ? 'Já está' : 'Juntar responsabilidades'}</Botao>
+          {!novo && <Botao tipo="leve" icone="editar" onClick={() => setNovo({ tipo: 'funcao', nome: '' })}>Criar outro cargo</Botao>}
+        </div>
+      </Grupo>
+      {novo && (
+        <form className="criar-cargo" onSubmit={(ev) => { ev.preventDefault(); criar() }}>
+          <Campo rotulo="Nome do cargo novo"><input type="text" autoFocus value={novo.nome} placeholder="Por exemplo, Limpeza do salão" onChange={(ev) => setNovo({ ...novo, nome: ev.target.value })} /></Campo>
+          <Opcoes rotulo="Tipo" opcoes={TIPOS_CARGO.map((t) => ({ v: t.v, t: t.t }))} ativas={[novo.tipo]} escolher={(v) => setNovo({ ...novo, tipo: v })} />
+          <div className="botoes"><Botao tipo="forte" type="submit">{novo.nome.trim() ? 'Criar e dar' : 'Fechar'}</Botao></div>
+        </form>
+      )}
     </>
   )
 }
@@ -263,6 +304,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
           <h3>Nas saídas ao campo</h3>
           <Interruptor rotulo="Está disponível" ajuda="Desliga para uma pausa. Continua na lista." valor={d.ativo} mudar={(v) => alterar((x) => { x.ativo = v })} />
           <Grupo rotulo="Quando pode"><GrelhaDias pessoa={d} alterar={alterar} /></Grupo>
+          {e.feriados.length > 0 && <Interruptor rotulo="Pode nos feriados" ajuda="Mesmo que calhem num dia em que costuma não poder." valor={d.feriados} mudar={(v) => alterar((x) => { x.feriados = v })} />}
           <Grupo rotulo="Máximo por mês">
             <Opcoes rotulo="Máximo por mês" opcoes={[{ v: 0, t: 'Sem limite' }, { v: 1, t: '1' }, { v: 2, t: '2' }, { v: 3, t: '3' }, { v: 4, t: '4' }]} ativas={[d.maxMes]} escolher={(v) => alterar((x) => { x.maxMes = v })} />
           </Grupo>

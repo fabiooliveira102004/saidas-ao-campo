@@ -1,8 +1,10 @@
 import { entra, SAIDAS } from './participa'
 import { respostaDe } from './respostas'
-import { deIso, diaSemana, diasEntre, inicioSemana, partesMes } from './calendario'
-import { noDia, parteDoDia } from './disponivel'
-import type { Dia, Pessoa, Estado, Mes, Nome, Resposta, Saida } from './tipos'
+import { deIso, diaSemana, diasEntre, inicioSemana, juntarPalavras, paraIso, parteDoDia, partesMes } from './calendario'
+import { noDia } from './disponivel'
+import { grupoDe, gruposPorOrdem } from './grupos'
+import { eDoFeriado, gruposDoLugar } from './horario'
+import type { Dia, Pessoa, Estado, Mes, Nome, Saida } from './tipos'
 
 export const vazio = (n: Nome | undefined) => !n || (!n.d && !n.t?.trim())
 
@@ -17,11 +19,12 @@ export function textoNome(n: Nome | undefined, pessoas: Pessoa[], naFolha = fals
 
 export const ausenteEm = (d: Pessoa, data: string) => d.ausencias.find((a) => a.de <= data && data <= (a.ate || a.de))
 
-/** Razão para não poder, ou undefined se pode. */
-export function impedimento(d: Pessoa, data: string, hora: string): string | undefined {
+/** Razão para não poder, ou undefined se pode. Num feriado não conta o dia da semana, porque quem trabalha está livre. */
+export function impedimento(d: Pessoa, data: string, hora: string, feriado = false): string | undefined {
   const a = ausenteEm(d, data)
   if (a) return 'Ausente neste dia'
   if (!d.ativo) return 'Em pausa'
+  if (feriado) return d.feriados ? undefined : 'Não pode nos feriados'
   const dia = diaSemana(data), parte = parteDoDia(hora)
   if (!d[parte].includes(dia)) return d[parte === 'manhas' ? 'tardes' : 'manhas'].includes(dia) ? `${noDia(dia)} só pode de ${parte === 'manhas' ? 'tarde' : 'manhã'}` : 'Não costuma poder neste dia da semana'
   return undefined
@@ -59,13 +62,27 @@ export interface Candidato {
   ultima?: string
   mesmoDia: boolean
   mesmaSemana: boolean
+  /** Não é de nenhum dos grupos que saem deste lugar. Diz de qual é. */
+  deFora?: string
 }
 
 /** Meses anteriores que entram na conta. Os mais antigos pesam cada vez menos. */
 const MEMORIA = 6
 
+/** O que se sabe de um lugar antes de olhar para as pessoas. */
+interface DoLugar { /** Os grupos que saem dali. Sem nenhum, é de todos. */ grupos: string[]; feriado: boolean }
+function doLugar(e: Estado, dia: Dia, saida: Saida, indice: number): DoLugar {
+  const g = gruposDoLugar(e, dia, indice, saida.hora)
+  // Enquanto ninguém desses grupos dirigir saídas, a casa é de todos. Senão eram todos de fora e isso não ajudava a escolher.
+  const grupos = e.pessoas.some((d) => entra(d, SAIDAS) && g.includes(grupoDe(e, d)?.id ?? '')) ? g : []
+  return { grupos, feriado: eDoFeriado(e, dia, saida.hora) }
+}
+
+/** Quem é de outro grupo só vai quando não há ninguém livre dos grupos dali. Pesa mais do que tudo o resto junto. */
+const OUTRO_GRUPO = 5000
+
 /** Quão indicada é esta pessoa para este lugar. Quanto menor o custo, melhor. */
-function avaliar(d: Pessoa, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, indice: number, respostas: Resposta[]): Candidato {
+function avaliar(d: Pessoa, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, indice: number, { respostas }: Estado, { grupos, feriado }: DoLugar, meu?: { id: string; nome: string }): Candidato {
   const mesAtual = indiceMes(dia.data.slice(0, 7)), semana = inicioSemana(dia.data), ds = diaSemana(dia.data)
   let noMes = 0, recentes = 0, peso = 0, iguais = 0, distancia = 84, mesmoDia = false, mesmaSemana = false
   let ultima: string | undefined
@@ -83,18 +100,20 @@ function avaliar(d: Pessoa, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, in
     if (u.data === dia.data) mesmoDia = true
     else if (inicioSemana(u.data) === semana) mesmaSemana = true
   }
-  let impedido = impedimento(d, dia.data, saida.hora)
+  let impedido = impedimento(d, dia.data, saida.hora, feriado)
   if (!impedido && respostaDe(respostas, { data: dia.data, hora: saida.hora, saida: saida.id, indice }, d.id)?.pode === false) impedido = 'Avisou que não pode'
   if (!impedido && d.maxMes > 0 && noMes >= d.maxMes) impedido = d.maxMes === 1 ? 'Já tem a saída do mês' : `Já tem as ${d.maxMes} saídas do mês`
-  const custo = noMes * 100 + peso * 26 + iguais * 12 - distancia + (mesmoDia ? 1000 : 0) + (mesmaSemana ? 160 : 0)
-  return { pessoa: d, custo, impedido, noMes, recentes, iguais, ultima, mesmoDia, mesmaSemana }
+  const deFora = grupos.length && !grupos.includes(meu?.id ?? '') ? (meu ? `É do ${meu.nome}` : 'Ainda não tem grupo') : undefined
+  const custo = noMes * 100 + peso * 26 + iguais * 12 - distancia + (mesmoDia ? 1000 : 0) + (mesmaSemana ? 160 : 0) + (deFora ? OUTRO_GRUPO : 0)
+  return { pessoa: d, custo, impedido, noMes, recentes, iguais, ultima, mesmoDia, mesmaSemana, deFora }
 }
 
 /** Ordena quem dirige do mais indicado para o menos, para um lugar concreto. */
 export function candidatos(estado: Estado, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, indice: number): Candidato[] {
+  const l = doLugar(estado, dia, saida, indice)
   return estado.pessoas
     .filter((d) => entra(d, SAIDAS))
-    .map((d) => avaliar(d, mapa, dia, saida, indice, estado.respostas))
+    .map((d) => avaliar(d, mapa, dia, saida, indice, estado, l, grupoDe(estado, d)))
     .sort((a, b) => Number(!!a.impedido) - Number(!!b.impedido) || a.custo - b.custo || a.pessoa.nome.localeCompare(b.pessoa.nome, 'pt'))
 }
 
@@ -102,6 +121,7 @@ export function candidatos(estado: Estado, mapa: Map<string, Uso[]>, dia: Dia, s
 export function razao(c: Candidato, data: string): string {
   if (c.impedido) return c.impedido
   if (c.mesmoDia) return 'Já dirige neste dia'
+  if (c.deFora) return c.deFora
   if (c.mesmaSemana) return 'Já dirige nesta semana'
   const partes: string[] = []
   if (c.noMes) partes.push(c.noMes === 1 ? '1 saída este mês' : `${c.noMes} saídas este mês`)
@@ -125,6 +145,8 @@ function acaso(semente: number) {
 /**
  * Preenche os lugares vazios. Nunca escolhe quem está ausente nem quem já dirige nesse dia.
  *
+ * Numa casa escolhe entre os grupos que saem de lá, e só vai buscar alguém de outro se não houver ninguém livre desses.
+ *
  * 1. Começa pelos lugares com menos gente disponível e dá cada um a quem tem dirigido menos,
  *    a contar com os seis meses anteriores e com há quanto tempo foi a última vez.
  * 2. Depois experimenta trocas entre dois lugares e fica com as que melhoram o conjunto.
@@ -134,6 +156,7 @@ function acaso(semente: number) {
 export function distribuir(estado: Estado, chave: string, semente = 0): Resultado {
   const mes = structuredClone(estado.meses[chave])
   const gente = estado.pessoas.filter((d) => entra(d, SAIDAS))
+  const grupo = new Map(gente.map((d) => [d.id, grupoDe(estado, d)]))
   const sorte = acaso(semente)
   const gosto = new Map(gente.map((d, i) => [d.id, semente ? sorte() * 24 : i * 0.01]))
   const todos = mes.dias.filter((d) => !d.anulado).flatMap((dia) => dia.saidas.flatMap((saida) => saida.nomes.map((_, indice) => ({ dia, saida, indice }))))
@@ -141,7 +164,10 @@ export function distribuir(estado: Estado, chave: string, semente = 0): Resultad
   const uso = (l: { dia: Dia; saida: Saida; indice: number }) => ({ data: l.dia.data, diaId: l.dia.id, saidaId: l.saida.id, saida: l.saida.id, indice: l.indice, hora: l.saida.hora })
   const lugares = todos
     .filter((l) => vazio(l.saida.nomes[l.indice]))
-    .map((l) => ({ ...l, livres: gente.filter((d) => !impedimento(d, l.dia.data, l.saida.hora) && respostaDe(estado.respostas, uso(l), d.id)?.pode !== false).length }))
+    .map((l) => {
+      const onde = doLugar(estado, l.dia, l.saida, l.indice)
+      return { ...l, onde, livres: gente.filter((d) => !impedimento(d, l.dia.data, l.saida.hora, onde.feriado) && (!onde.grupos.length || onde.grupos.includes(grupo.get(d.id)?.id ?? '')) && respostaDe(estado.respostas, uso(l), d.id)?.pode !== false).length }
+    })
     .sort((a, b) => a.livres - b.livres || a.dia.data.localeCompare(b.dia.data) || a.saida.hora.localeCompare(b.saida.hora) || a.indice - b.indice)
   type Lugar = (typeof lugares)[number]
 
@@ -150,7 +176,7 @@ export function distribuir(estado: Estado, chave: string, semente = 0): Resultad
   const por = (l: Lugar, id: string) => { l.saida.nomes[l.indice] = { d: id, a: 1 }; mapa.set(id, [...(mapa.get(id) ?? []), uso(l)]) }
   const tirar = (l: Lugar, id: string) => { l.saida.nomes[l.indice] = {}; mapa.set(id, (mapa.get(id) ?? []).filter((u) => u.saidaId !== l.saida.id || u.indice !== l.indice)) }
   const custo = (l: Lugar, id: string) => {
-    const c = avaliar(pessoa.get(id)!, mapa, l.dia, l.saida, l.indice, estado.respostas)
+    const c = avaliar(pessoa.get(id)!, mapa, l.dia, l.saida, l.indice, estado, l.onde, grupo.get(id))
     return c.impedido || c.mesmoDia ? Infinity : c.custo + gosto.get(id)!
   }
 
@@ -201,7 +227,7 @@ export interface Aviso { nivel: 'falta' | 'erro' | 'atencao'; texto: string; cur
 
 const quando = (iso: string) => `dia ${deIso(iso).getDate()}`
 
-export function verificar(estado: Estado, chave: string): Aviso[] {
+export function verificar(estado: Estado, chave: string, hoje = paraIso(new Date())): Aviso[] {
   const mes = estado.meses[chave]
   if (!mes) return []
   const avisos: Aviso[] = []
@@ -218,9 +244,12 @@ export function verificar(estado: Estado, chave: string): Aviso[] {
         }
         const nome = textoNome(n, estado.pessoas)
         const d = n.d ? estado.pessoas.find((x) => x.id === n.d) : undefined
-        const razaoNao = d && impedimento(d, dia.data, s.hora)
+        const razaoNao = d && impedimento(d, dia.data, s.hora, eDoFeriado(estado, dia, s.hora))
         if (razaoNao) avisos.push({ nivel: ausenteEm(d, dia.data) ? 'erro' : 'atencao', texto: `${nome} no ${quando(dia.data)}. ${razaoNao}`, curto: razaoNao, ...base })
         if (n.d && respostaDe(estado.respostas, { data: dia.data, hora: s.hora, saida: s.id, indice }, n.d)?.pode === false) avisos.push({ nivel: 'erro', texto: `${nome} avisou que não pode no ${quando(dia.data)} às ${s.hora}`, curto: 'Avisou que não pode', ...base })
+        // O que já passou não se discute. Os grupos podem ter mudado desde aí.
+        const deles = d && dia.data >= hoje ? gruposDoLugar(estado, dia, indice, s.hora) : [], meu = d && grupoDe(estado, d)
+        if (meu && deles.length && !deles.includes(meu.id)) avisos.push({ nivel: 'atencao', texto: `${nome} é do ${meu.nome} e ${dia.locais[indice] || 'dali'} é ${deles.length === 1 ? 'do' : 'dos grupos'} ${juntarPalavras(gruposPorOrdem(estado).filter((g) => deles.includes(g.id)).map((g) => (deles.length === 1 ? g.nome : g.nome.replace(/^grupo /i, ''))))}, no ${quando(dia.data)}`, curto: `É do ${meu.nome}`, ...base })
         const k = n.d ?? nome.trim().toLocaleLowerCase('pt')
         porPessoa.set(k, [...(porPessoa.get(k) ?? []), { data: dia.data, hora: s.hora, nome, ...base }])
       })

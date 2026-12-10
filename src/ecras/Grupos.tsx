@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { deIso, DIAS, diasEntre, juntarPalavras, maiuscula, MESES, novoId, paraIso } from '../dados/calendario'
 import { acabarGrupo, corDoGrupo, darPapel, grupoDe, gruposPorOrdem, mudarDeGrupo, PAPEIS, papelDe, pessoasDoGrupo, semGrupo, type Papel } from '../dados/grupos'
+import { casaDoGrupo, casas, porGrupoEm } from '../dados/horario'
 import { mudar, useEstado } from '../dados/loja'
 import { dataParaVisita, grupoSeguinte, proximaVisita, ultimaVisita } from '../dados/servico'
 import type { Grupo } from '../dados/tipos'
@@ -19,7 +20,7 @@ export function Grupos() {
   const podePessoas = usePode('pessoas'), podeServico = usePode('servico')
   const [aberto, setAberto] = useState<string>()
   const [por, setPor] = useState<string | true>()
-  const grupos = gruposPorOrdem(e), soltas = semGrupo(e)
+  const grupos = gruposPorOrdem(e), soltas = semGrupo(e), hoje = paraIso(new Date())
   const criar = (n = 1) => {
     const ids = Array.from({ length: n }, novoId)
     mudar((x) => {
@@ -53,6 +54,7 @@ export function Grupos() {
                   <button type="button" className="abrir-grupo" onClick={() => setAberto(g.id)}><h2>{g.nome || 'Sem nome'}</h2><small>{gente.length ? pessoas(gente.length) : 'Ainda sem ninguém'}</small><Icone n="direita" t={20} /></button>
                   <dl>
                     {PAPEIS.map(({ v, curto }) => { const p = e.pessoas.find((x) => x.id === g[v]); return (p || v === 'responsavel') && <div key={v}><dt>{curto}</dt><dd className={p ? '' : 'falta'}>{p?.nome ?? 'Por escolher'}</dd></div> })}
+                    {casaDoGrupo(e, g.id, hoje).length > 0 && <div><dt>Sai de</dt><dd>{juntarPalavras(casaDoGrupo(e, g.id, hoje))}</dd></div>}
                   </dl>
                   {outros.length > 0 && <p>{juntarPalavras(outros.map((p) => p.nome))}</p>}
                   {podePessoas && <Botao tipo="leve" icone="pessoas" onClick={() => setPor(g.id)}>{gente.length ? 'Mudar as pessoas' : 'Escolher as pessoas'}</Botao>}
@@ -117,7 +119,8 @@ function Visitas() {
 
 function EditarGrupo({ id, fechar, por }: { id: string; fechar: () => void; por: () => void }) {
   const e = useEstado()
-  const podePessoas = usePode('pessoas'), podeServico = usePode('servico')
+  const podePessoas = usePode('pessoas'), podeServico = usePode('servico'), podePrograma = usePode('programa')
+  const hoje = paraIso(new Date()), sitios = casas(e, hoje), minhas = casaDoGrupo(e, id, hoje)
   const [escolher, setEscolher] = useState<Papel>()
   const [aAcabar, setAAcabar] = useState(false)
   const g = e.grupos.find((x) => x.id === id)
@@ -145,6 +148,11 @@ function EditarGrupo({ id, fechar, por }: { id: string; fechar: () => void; por:
         <Caixa rotulo="Pessoas do grupo">
           {gente.length > 0 && <p className="nomes-juntos">{juntarPalavras(gente.map((p) => p.nome))}</p>}
           <Botao tipo="leve" icone="pessoas" onClick={por}>{gente.length ? 'Mudar as pessoas' : 'Escolher as pessoas'}</Botao>
+        </Caixa>
+      )}
+      {podePrograma && sitios.length > 0 && (
+        <Caixa rotulo="Sai de" ajuda="A casa de onde este grupo sai. Nas saídas de lá, a proposta escolhe entre as pessoas dele.">
+          <div className="opcoes" role="group" aria-label="Sai de">{sitios.map((s) => { const sim = minhas.includes(s); return <button type="button" key={s} aria-pressed={sim} onClick={() => mudar((x) => porGrupoEm(x, id, s, !sim, { de: hoje }, novoId))}>{s}</button> })}</div>
         </Caixa>
       )}
       {podeServico && (

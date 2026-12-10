@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { gerarMes } from '../dados/calendario'
+import { mesDe } from '../dados/calendario'
 import { FOLHA_PADRAO } from '../dados/leitores'
 import { mudar, useEstado } from '../dados/loja'
 import type { ConfigFolha, Modelo } from '../dados/tipos'
@@ -29,10 +29,10 @@ export function AspetoFolha({ chave }: { chave: string }) {
   const largo = useLargo(1080)
   const [vista, setVista] = useState<'ajustes' | 'folha'>('ajustes')
   const f = e.folha
-  const mes = e.meses[chave] ?? gerarMes(chave, e.regras)
+  const mes = e.meses[chave] ?? mesDe(e, chave)
   const por = <K extends keyof ConfigFolha>(k: K, v: ConfigFolha[K], fusao = false) => mudar((x) => { x.folha[k] = v }, fusao ? `folha${k}` : '')
   const classico = f.modelo === 'classico'
-  const folha = <Folha mes={mes} pessoas={e.pessoas} cfg={f} />
+  const folha = <Folha concelho={e.opcoes.feriado} mes={mes} pessoas={e.pessoas} cfg={f} />
   return (
     <div className="com-folha">
       <div className="lado-lista">
@@ -48,7 +48,7 @@ export function AspetoFolha({ chave }: { chave: string }) {
             <div className="modelos" role="group" aria-label="Modelo">
               {MODELOS.map((m) => (
                 <button type="button" key={m.v} aria-pressed={f.modelo === m.v} onClick={() => por('modelo', m.v)}>
-                  <Folha mes={mes} pessoas={e.pessoas} cfg={{ ...f, modelo: m.v }} />
+                  <Folha concelho={e.opcoes.feriado} mes={mes} pessoas={e.pessoas} cfg={{ ...f, modelo: m.v }} />
                   <strong>{m.t}</strong><small>{m.d}</small>
                 </button>
               ))}
@@ -78,6 +78,7 @@ export function AspetoFolha({ chave }: { chave: string }) {
             <Interruptor rotulo="Dias e locais em maiúsculas" valor={f.maiusculas} mudar={(v) => por('maiusculas', v)} />
             {classico && <Interruptor rotulo="Faixa cinzenta entre semanas" valor={f.faixas} mudar={(v) => por('faixas', v)} />}
             {classico && <Interruptor rotulo="Linha vazia por baixo do cabeçalho" valor={f.linhaVazia} mudar={(v) => por('linhaVazia', v)} />}
+            <Interruptor rotulo="Destacar os feriados" ajuda="O dia aparece a amarelo, com a palavra feriado." valor={f.destacarFeriados} mudar={(v) => por('destacarFeriados', v)} />
             <Interruptor rotulo="Mostrar os dias sem saída" valor={f.mostrarAnulados} mudar={(v) => por('mostrarAnulados', v)} />
             <Campo rotulo="Texto quando falta o dirigente" ajuda="Vazio deixa a casa em branco."><input type="text" value={f.textoPorAtribuir} placeholder="Por exemplo, a confirmar" onChange={(ev) => por('textoPorAtribuir', ev.target.value, true)} /></Campo>
             <Campo rotulo="Rodapé"><input type="text" value={f.rodape} placeholder="Por exemplo, o nome da congregação" onChange={(ev) => por('rodape', ev.target.value, true)} /></Campo>

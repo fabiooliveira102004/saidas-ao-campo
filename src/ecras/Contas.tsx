@@ -1,11 +1,12 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { pedir, type Conta } from '../dados/api'
 import { ACESSOS, acessoSugerido } from '../dados/cargos'
-import { estadoAtual } from '../dados/loja'
-import { sincronizar, useNuvem } from '../dados/nuvem'
+import { estadoAtual, useEstado } from '../dados/loja'
+import { sincronizar, soContas, useNuvem } from '../dados/nuvem'
+import { simples } from '../dados/nomes'
 import type { Acesso, Pessoa } from '../dados/tipos'
 import { podePartilharTexto, partilharTexto } from '../folha/exportar'
-import { Botao, Campo, dizer, Grupo, Interruptor } from '../ui/base'
+import { Botao, Campo, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
 /** As contas pedem-se ao servidor quando são precisas e nunca ficam guardadas no aparelho, porque têm emails. */
@@ -25,12 +26,17 @@ export function useContas(ligado: boolean): { contas?: Conta[]; falhou: boolean 
 }
 export const esquecerContas = () => { guardadas = undefined }
 
-export const resumoAcesso = (pode: Acesso[]) => (pode.length === ACESSOS.length ? 'Pode tudo' : pode.length ? ACESSOS.filter((a) => pode.includes(a.v)).map((a) => a.t).join(', ') : 'Só vê os programas publicados')
+/** Os três casos do costume. O resto escolhe-se um a um. */
+const PERFIS: { v: string; t: string; pode: Acesso[] }[] = [{ v: 'ver', t: 'Só ver o programa', pode: [] }, { v: 'administrador', t: 'Administrador', pode: ['contas'] }, { v: 'tudo', t: 'Tratar de tudo', pode: ACESSOS.map((a) => a.v) }]
+const mesmos = (a: Acesso[], b: Acesso[]) => [...a].sort().join() === [...b].sort().join()
+
+export const resumoAcesso = (pode: Acesso[]) => (pode.length === ACESSOS.length ? 'Trata de tudo' : mesmos(pode, ['contas']) ? 'Administrador, só vê os nomes' : pode.length ? ACESSOS.filter((a) => pode.includes(a.v)).map((a) => a.t).join(', ') : 'Só vê os programas publicados')
 const enderecoConvite = (t: string) => `${location.origin}${location.pathname}#convite=${t}`
 
 export function EscolherAcesso({ pode, mudar }: { pode: Acesso[]; mudar: (p: Acesso[]) => void }) {
   return (
-    <Grupo rotulo="O que pode fazer na app" ajuda="Sem nada ligado vê só os programas publicados, as suas saídas e diz quando não pode.">
+    <Grupo rotulo="O que pode fazer na app" ajuda="Toda a gente vê os programas publicados e as suas saídas, e diz quando não pode.">
+      <Opcoes rotulo="O que pode fazer" opcoes={PERFIS.map((p) => ({ v: p.v, t: p.t }))} ativas={PERFIS.filter((p) => mesmos(p.pode, pode)).map((p) => p.v)} escolher={(v) => mudar([...PERFIS.find((p) => p.v === v)!.pode])} />
       {ACESSOS.map((a) => <Interruptor key={a.v} rotulo={a.t} ajuda={a.ajuda} valor={pode.includes(a.v)} mudar={(v) => mudar(v ? [...pode, a.v] : pode.filter((x) => x !== a.v))} />)}
     </Grupo>
   )
@@ -45,10 +51,10 @@ export function ContaDaPessoa({ pessoa, porGuardar }: { pessoa: Pessoa; porGuard
   if (!gere) return null
   if (falhou) return <Grupo rotulo="Conta na app"><p className="nada">Sem ligação ao servidor. O email e a conta aparecem quando houver internet.</p></Grupo>
   if (!contas) return <Grupo rotulo="Conta na app"><p className="nada">A ver se já tem conta.</p></Grupo>
-  return <Formulario key={pessoa.id} pessoa={pessoa} conta={contas.find((c) => c.pessoa === pessoa.id)} porGuardar={porGuardar} />
+  return <Formulario key={pessoa.id} pessoa={pessoa} conta={contas.find((c) => c.pessoa === pessoa.id)} outras={contas.filter((c) => c.pessoa !== pessoa.id)} porGuardar={porGuardar} />
 }
 
-function Formulario({ pessoa, conta, porGuardar }: { pessoa: Pessoa; conta?: Conta; porGuardar: RefObject<(() => Promise<boolean>) | null> }) {
+function Formulario({ pessoa, conta, outras, porGuardar }: { pessoa: Pessoa; conta?: Conta; outras: Conta[]; porGuardar: RefObject<(() => Promise<boolean>) | null> }) {
   const n = useNuvem()
   const cargos = pessoa.cargos.join()
   const sugerido = () => acessoSugerido(pessoa, estadoAtual().cargos)
@@ -61,6 +67,8 @@ function Formulario({ pessoa, conta, porGuardar }: { pessoa: Pessoa; conta?: Con
   const [certeza, setCerteza] = useState(false)
   const souEu = n.sessao?.eu?.pessoa === pessoa.id
   useEffect(() => { if (!conta && !mexeu) setPode(sugerido()) }, [cargos])
+  // Quem administra pode sempre voltar a dar o acesso, por isso avisa-se e não se proíbe.
+  const semPrograma = !!conta?.pode.includes('programa') && !pode.includes('programa') && !outras.some((c) => c.pode.includes('programa') && c.ultimaEntrada)
   const mudou = !conta || email.trim().toLowerCase() !== conta.email || [...pode].sort().join() !== [...conta.pode].sort().join()
 
   const fazer = async (f: () => Promise<void>) => {
@@ -89,6 +97,7 @@ function Formulario({ pessoa, conta, porGuardar }: { pessoa: Pessoa; conta?: Con
         <input type="email" value={email} placeholder="nome@exemplo.pt" autoComplete="off" onChange={(ev) => setEmail(ev.target.value)} />
       </Campo>
       {(conta || email.trim()) && <EscolherAcesso pode={pode} mudar={(p) => { setPode(p); setMexeu(true) }} />}
+      {semPrograma && <p className="faixa falta"><Icone n="aviso" t={20} />Assim ninguém fica a fazer o programa. Dá primeiro esse acesso a outra pessoa, e espera que ela entre.</p>}
       {erro && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />{erro}</p>}
       {(conta || email.trim()) && mudou && <Botao tipo="forte" disabled={aEnviar || !email.trim()} onClick={guardar}>{aEnviar ? 'A guardar' : conta ? 'Guardar a conta' : 'Criar a conta'}</Botao>}
       {convite && texto && (
@@ -112,6 +121,43 @@ function Formulario({ pessoa, conta, porGuardar }: { pessoa: Pessoa; conta?: Con
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+/** Só o nome, a conta e o que ela pode. É tudo o que quem administra precisa de ver. */
+function JanelaConta({ pessoa, fechar }: { pessoa: Pessoa; fechar: () => void }) {
+  const porGuardar = useRef<(() => Promise<boolean>) | null>(null)
+  return <Janela titulo={pessoa.nome || 'Pessoa'} fechar={fechar} antes={async () => (porGuardar.current ? porGuardar.current() : true)}><ContaDaPessoa pessoa={pessoa} porGuardar={porGuardar} /></Janela>
+}
+
+/** Quem tem conta e o que cada um pode fazer. Serve a quem administra sem ver os cargos nem o programa. */
+export function PaginaContas() {
+  const e = useEstado(), n = useNuvem()
+  const { contas, falhou } = useContas(true)
+  const [aberta, setAberta] = useState<string>()
+  const [procura, setProcura] = useState('')
+  const pessoas = [...e.pessoas].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), contaDe = (id: string) => contas?.find((c) => c.pessoa === id)
+  const com = pessoas.filter((p) => contaDe(p.id)), sem = pessoas.filter((p) => !contaDe(p.id)), achadas = sem.filter((p) => simples(p.nome).includes(simples(procura)))
+  const pessoa = e.pessoas.find((p) => p.id === aberta)
+  const linha = (p: Pessoa) => {
+    const c = contaDe(p.id)
+    return <li key={p.id}><button type="button" onClick={() => setAberta(p.id)}><span><strong>{p.nome || 'Sem nome'}</strong>{c && <small>{resumoAcesso(c.pode)}</small>}{c && !c.ultimaEntrada && <small className="fora">{c.convite ? 'Ainda não entrou' : 'O convite passou do prazo'}</small>}</span><Icone n="direita" t={18} /></button></li>
+  }
+  return (
+    <div className="pagina estreita contas">
+      <header className="cabeca-pagina"><h1>Contas e acessos</h1><p>{soContas(n) ? 'És administrador. Dás e tiras acessos, e das outras pessoas só vês o nome.' : 'Quem entra na app e o que pode fazer.'}</p></header>
+      {falhou && !contas ? <p className="faixa falta"><Icone n="semrede" t={20} />Sem ligação ao servidor. As contas aparecem quando houver internet.</p> : !contas ? <p className="nada">A abrir.</p> : (
+        <>
+          <section><h2>Têm conta</h2><ul className="lista">{com.map(linha)}</ul></section>
+          <section>
+            <h2>Sem conta</h2>
+            {sem.length > 8 && <input type="search" value={procura} placeholder="Procurar" aria-label="Procurar quem não tem conta" onChange={(ev) => setProcura(ev.target.value)} />}
+            {achadas.length ? <ul className="lista">{achadas.map(linha)}</ul> : <p className="nada">{sem.length ? 'Ninguém com esse nome.' : 'Toda a gente da lista tem conta.'}</p>}
+          </section>
+        </>
+      )}
+      {pessoa && <JanelaConta pessoa={pessoa} fechar={() => setAberta(undefined)} />}
     </div>
   )
 }

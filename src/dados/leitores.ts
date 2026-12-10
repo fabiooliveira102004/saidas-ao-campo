@@ -2,7 +2,7 @@ import { novoId } from './calendario'
 import { TODOS_ACESSOS } from './cargos'
 import { CORES } from './cores'
 import { SAIDAS } from './participa'
-import type { Ausencia, Cargo, ConfigFolha, Dia, DiaSemana, Escala, Grupo, Mes, Nome, Opcoes, Pessoa, Regra, Resposta, Tarefa, Territorio, Turno, Visita } from './tipos'
+import type { Ausencia, Cargo, ConfigFolha, Dia, DiaSemana, Escala, Grupo, Local, Mes, Nome, Opcoes, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita } from './tipos'
 
 /*
  * Tudo o que vem de fora passa por aqui, seja de uma cópia, de um PDF ou do servidor. Cada função aceita qualquer coisa e
@@ -13,7 +13,7 @@ export const FOLHA_PADRAO: ConfigFolha = {
   modelo: 'classico', papel: 'a4', letra: 'serif',
   titulo: 'SAÍDAS AO CAMPO - {MÊS} {ANO}', cabDia: 'DIA', cabLocal: 'LOCAL/DIRIGENTE',
   cor: '#215C98', corDia: '#104861', maiusculas: true, tamanho: 12, alturaLinha: 18.24, linhas: 1.2,
-  faixas: true, linhaVazia: true, icone: 'conversa', rodape: '', mostrarAnulados: true, textoPorAtribuir: '',
+  faixas: true, linhaVazia: true, icone: 'conversa', rodape: '', mostrarAnulados: true, destacarFeriados: true, textoPorAtribuir: '',
 }
 
 const objeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
@@ -56,6 +56,7 @@ export function lerPessoa(x: unknown): Pessoa {
     ativo: d.ativo !== false,
     ...lerQuando(d),
     maxMes: Math.max(0, Math.min(31, Math.trunc(Number(d.maxMes)) || 0)),
+    feriados: d.feriados !== false,
     ausencias: semVazios(lista(d.ausencias).map(lerAusencia)),
   }
 }
@@ -97,6 +98,7 @@ export function lerEscala(x: unknown): Escala {
   return {
     id: id(s.id), nome: curto(s.nome, 60), lugares: lugares.length ? lugares : [''],
     dias: [...new Set(lista(s.dias))].filter((n) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 6) as Escala['dias'],
+    ...(s.reunioes === true && { reunioes: true }),
     feita: objeto(s.feita) ? Object.fromEntries(Object.entries(s.feita).filter(([d]) => DATA.test(d)).map(([d, n]) => [d, lista(n).slice(0, 12).map(lerNome)])) : {},
   }
 }
@@ -109,12 +111,38 @@ export function lerOpcoes(x: unknown): Opcoes {
   return /^\d{2}-\d{2}$/.test(f) ? { feriado: f } : {}
 }
 
-export function lerRegra(x: unknown): Regra {
+const horas = (x: unknown) => lista(x).map((h) => texto(h)).filter((h) => HORA.test(h))
+const semana = (x: unknown) => (Math.abs(Math.trunc(Number(x)) || 0) % 7) as DiaSemana
+
+export function lerReuniao(x: unknown): Reuniao | undefined {
   const r = objeto(x) ? x : {}
+  return (r.tipo === 'meio' || r.tipo === 'fim') && HORA.test(texto(r.hora)) ? { id: id(r.id), tipo: r.tipo, dia: semana(r.dia), hora: texto(r.hora), local: curto(r.local), de: data(r.de), ate: data(r.ate) } : undefined
+}
+export function lerSaidaFeriados(x: unknown): SaidaFeriados | undefined {
+  const f = objeto(x) ? x : {}, h = horas(f.horas)
+  return h.length ? { id: id(f.id), horas: h, local: curto(f.local), fora: [...new Set(lista(f.fora).filter((k) => typeof k === 'string'))].slice(0, 30) as string[], so: f.so === true, de: data(f.de), ate: data(f.ate) } : undefined
+}
+export function lerPausa(x: unknown): Pausa | undefined {
+  const p = objeto(x) ? x : {}, de = data(p.de), ate = data(p.ate)
+  return de && ate && ate >= de && (p.parte === 'manhas' || p.parte === 'tardes') ? { id: id(p.id), dia: semana(p.dia), parte: p.parte, de, ate } : undefined
+}
+/** Só se aceitam endereços https, porque isto vira uma ligação em que se toca. */
+export const mapaCerto = (x: unknown) => { const t = texto(x).trim(); try { const u = new URL(t); return u.protocol === 'https:' && t.length <= 2000 ? t : undefined } catch { return undefined } }
+/** Três fotografias pequenas cabem num registo. Uma maior fazia o servidor recusar o local inteiro. */
+export const MAX_FOTOS = 3, MAX_FOTO = 110_000
+const fotosCertas = (x: unknown) => lista(x).filter((f): f is string => typeof f === 'string' && f.length <= MAX_FOTO && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(f)).slice(0, MAX_FOTOS)
+
+export function lerLocal(x: unknown): Local | undefined {
+  const l = objeto(x) ? x : {}, nome = curto(l.nome), fotos = fotosCertas(l.fotos)
+  return nome.trim() ? { id: id(l.id), nome, mapa: mapaCerto(l.mapa), ...(fotos.length && { fotos }) } : undefined
+}
+
+export function lerRegra(x: unknown): Regra {
+  const r = objeto(x) ? x : {}, locais = lista(r.locais).slice(0, 4).map((l) => texto(l).slice(0, 120))
+  const grupos = locais.map((_, i) => [...new Set(lista(lista(r.grupos)[i]).filter((g) => typeof g === 'string' && g))] as string[])
   const numeros = (l: unknown) => lista(l).map(Number).filter((n) => Number.isInteger(n) && n >= -1 && n <= 12)
   return {
-    id: id(r.id), dia: (Math.abs(Math.trunc(Number(r.dia)) || 0) % 7) as Regra['dia'],
-    horas: lista(r.horas).map((h) => texto(h)).filter((h) => HORA.test(h)), locais: lista(r.locais).slice(0, 4).map((l) => texto(l).slice(0, 120)),
+    id: id(r.id), dia: semana(r.dia), horas: horas(r.horas), locais, ...(grupos.some((g) => g.length) && { grupos }),
     ocorrencias: numeros(r.ocorrencias), meses: numeros(r.meses), ativa: r.ativa !== false, de: data(r.de), ate: data(r.ate),
   }
 }

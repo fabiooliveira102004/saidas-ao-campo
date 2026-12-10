@@ -7,7 +7,7 @@ import { alternarEntra, entra } from '../dados/participa'
 import type { DiaSemana, Escala, Estado } from '../dados/tipos'
 import { podePartilharTexto, partilharTexto } from '../folha/exportar'
 import { usePode } from '../rotas'
-import { Botao, BotaoIcone, Campo, dizer, Grupo, Janela, Opcoes } from '../ui/base'
+import { Botao, BotaoIcone, Campo, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { EscolherPessoa } from './EscolherPessoa'
 import { MudarMes } from './Programa'
@@ -15,7 +15,7 @@ import { MudarMes } from './Programa'
 const aDe = (e: Estado, id: string) => e.escalas.find((x) => x.id === id)!
 const dataLonga = (iso: string) => `${maiuscula(DIAS[deIso(iso).getDay()])}, ${numeroDia(iso)} de ${nomeMes(iso.slice(0, 7))}`
 
-export const textoEscala = (e: Estado, s: Escala, chave: string) => [`*${s.nome}, ${nomeMes(chave)}*`, ...datasDaEscala(s, chave).map((d) =>
+export const textoEscala = (e: Estado, s: Escala, chave: string) => [`*${s.nome}, ${nomeMes(chave)}*`, ...datasDaEscala(e, s, chave).map((d) =>
   `\n*${maiuscula(DIAS[deIso(d).getDay()])}, ${numeroDia(d)}*\n${s.lugares.map((l, i) => { const n = lugarDe(s, d, i); return `${s.lugares.length > 1 && l ? `${l}, ` : ''}${vazio(n) ? 'por escolher' : textoNome(n, e.pessoas)}` }).join('\n')}`)].join('\n')
 
 /** Escalas que se repetem, como o som ou os indicadores. A app reparte os lugares por quem entra em cada uma. */
@@ -31,7 +31,7 @@ export function Escalas() {
 
   const criar = (i?: (typeof IDEIAS)[number]) => {
     const id = novoId()
-    mudar((x) => { x.escalas.push({ id, nome: i?.nome ?? '', lugares: [...(i?.lugares ?? [''])], dias: [4, 0], feita: {} }) })
+    mudar((x) => { x.escalas.push({ id, nome: i?.nome ?? '', lugares: [...(i?.lugares ?? [''])], dias: [4, 0], ...(x.reunioes.length && { reunioes: true }), feita: {} }) })
     setQual(id); setEditar(id)
   }
   const fecharEditar = () => {
@@ -42,7 +42,7 @@ export function Escalas() {
   const ideias = IDEIAS.filter((i) => !e.escalas.some((x) => x.nome === i.nome))
   const novas = ideias.length > 0 && <div className="atalhos">{ideias.map((i) => <button type="button" key={i.nome} onClick={() => criar(i)}>{i.nome}</button>)}</div>
 
-  const datas = s ? datasDaEscala(s, chave) : []
+  const datas = s ? datasDaEscala(e, s, chave) : []
   const faltam = s ? datas.filter((d) => d >= hoje).flatMap((d) => s.lugares.map((_, i) => lugarDe(s, d, i))).filter(vazio).length : 0
   const quantos = s ? e.pessoas.filter((p) => entra(p, s.id)).length : 0
   const repartir = () => {
@@ -140,7 +140,8 @@ function EditarEscala({ id, fechar }: { id: string; fechar: () => void }) {
   return (
     <Janela titulo={s.nome || 'Escala nova'} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => tirarEscala(x, id)); dizer('Escala tirada.', true); fechar() }}>Tirar</Botao>}>
       <Campo rotulo="Nome"><input type="text" autoFocus={!s.nome} value={s.nome} placeholder="Por exemplo, Som e vídeo" onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
-      <Grupo rotulo="Dias"><Opcoes rotulo="Dias" opcoes={ORDEM_DIAS.map((x) => ({ v: x, t: DIAS_CURTOS[x], nome: DIAS[x] }))} ativas={s.dias} escolher={(v: DiaSemana) => alterar((x) => { x.dias = x.dias.includes(v) ? x.dias.filter((y) => y !== v) : [...x.dias, v] })} /></Grupo>
+      {(e.reunioes.length > 0 || s.reunioes) && <Interruptor rotulo="Nos dias das reuniões" ajuda="Se o horário das reuniões mudar, a escala muda também." valor={!!s.reunioes} mudar={(v) => alterar((x) => { if (v) x.reunioes = true; else delete x.reunioes })} />}
+      {!s.reunioes && <Grupo rotulo="Dias"><Opcoes rotulo="Dias" opcoes={ORDEM_DIAS.map((x) => ({ v: x, t: DIAS_CURTOS[x], nome: DIAS[x] }))} ativas={s.dias} escolher={(v: DiaSemana) => alterar((x) => { x.dias = x.dias.includes(v) ? x.dias.filter((y) => y !== v) : [...x.dias, v] })} /></Grupo>}
       <Grupo rotulo="Lugares" ajuda="Um por cada pessoa que faz falta.">
         {s.lugares.map((l, i) => (
           <div className="linha-campo" key={i}>

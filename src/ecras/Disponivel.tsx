@@ -1,9 +1,9 @@
 import { useRef } from 'react'
 import { DIAS, DIAS_CURTOS, maiuscula, ORDEM_DIAS, paraIso } from '../dados/calendario'
-import { PARTES, pode, porVaga, quandoPode, vagasComSaida, type Parte, type Vaga } from '../dados/disponivel'
+import { PARTES, pode, porVaga, quandoPode, vagasComSaida, type Vaga } from '../dados/disponivel'
 import { mudar, useEstado } from '../dados/loja'
 import { entra, SAIDAS } from '../dados/participa'
-import type { DiaSemana, Pessoa } from '../dados/tipos'
+import type { DiaSemana, Parte, Pessoa } from '../dados/tipos'
 import { Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
@@ -75,22 +75,25 @@ export function QuandoPodem({ fechar, abrir }: { fechar: () => void; abrir: (id:
   const vagas = vagasComSaida(e, paraIso(new Date()))
   const gente = e.pessoas.filter((p) => entra(p, SAIDAS) && p.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
   const ler = (c: string) => { const i = c.lastIndexOf('/'); return { p: e.pessoas.find((x) => x.id === c.slice(0, i))!, v: paraVaga(c.slice(i + 1)) } }
-  const pintar = usePintar((c) => { const { p, v } = ler(c); return pode(p, v) }, (c, sim) => { const { p, v } = ler(c); mudar((x) => porVaga(x.pessoas.find((y) => y.id === p.id)!, v, sim), 'quem-pode') })
+  // A última coluna são os feriados, que não dependem do dia da semana.
+  const eFeriado = (c: string) => c.endsWith('/feriados'), feriados = e.feriados.some((f) => !f.ate || f.ate >= paraIso(new Date()))
+  const pintar = usePintar((c) => { const { p, v } = ler(c); return eFeriado(c) ? p.feriados : pode(p, v) }, (c, sim) => { const { p, v } = ler(c); mudar((x) => { const y = x.pessoas.find((z) => z.id === p.id)!; if (eFeriado(c)) y.feriados = sim; else porVaga(y, v, sim) }, 'quem-pode') })
   return (
     <Janela larga titulo="Quando podem" sub="Desliga onde a pessoa não pode dirigir. Aparecem só as partes da semana em que há saídas." fechar={fechar}>
-      {!vagas.length || !gente.length ? <p className="nada">{gente.length ? 'Faz primeiro a semana-tipo, para se saber em que dias há saídas.' : 'Ainda não há ninguém marcado para as saídas ao campo.'}</p> : (
+      {!vagas.length || !gente.length ? <p className="nada">{gente.length ? 'Faz primeiro o horário, para se saber em que dias há saídas.' : 'Ainda não há ninguém marcado para as saídas ao campo.'}</p> : (
         <div className="quem-pode" {...pintar}>
           <table>
-            <thead><tr><th scope="col">Nome</th>{vagas.map((v) => <th scope="col" key={v.dia + v.parte}><span>{DIAS_CURTOS[v.dia]}</span><small>{v.parte === 'manhas' ? 'manhã' : 'tarde'}</small></th>)}</tr></thead>
+            <thead><tr><th scope="col">Nome</th>{vagas.map((v) => <th scope="col" key={v.dia + v.parte}><span>{DIAS_CURTOS[v.dia]}</span><small>{v.parte === 'manhas' ? 'manhã' : 'tarde'}</small></th>)}{feriados && <th scope="col"><span>fer</span><small>todos</small></th>}</tr></thead>
             <tbody>
               {gente.map((p) => (
                 <tr key={p.id}>
                   <th scope="row"><button type="button" onClick={() => abrir(p.id)}>{p.nome}<small>{quandoPode(p)}</small></button></th>
                   {vagas.map((v) => { const k = `${p.id}/${v.dia}|${v.parte}`; return <td key={k}><button type="button" data-casa={k} data-parte={v.parte} className="casa" aria-pressed={pode(p, v)} aria-label={`${p.nome}, ${dizer(v).toLowerCase()}`}><Icone n="certo" t={20} /></button></td> })}
+                  {feriados && <td><button type="button" data-casa={`${p.id}/feriados`} data-parte="feriados" className="casa" aria-pressed={p.feriados} aria-label={`${p.nome}, feriados`}><Icone n="certo" t={20} /></button></td>}
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr><th scope="row">Quantos podem</th>{vagas.map((v) => { const n = gente.filter((p) => pode(p, v)).length; return <td key={v.dia + v.parte} className={n < 3 ? 'poucos' : ''}>{n}</td> })}</tr></tfoot>
+            <tfoot><tr><th scope="row">Quantos podem</th>{vagas.map((v) => { const n = gente.filter((p) => pode(p, v)).length; return <td key={v.dia + v.parte} className={n < 3 ? 'poucos' : ''}>{n}</td> })}{feriados && <td>{gente.filter((p) => p.feriados).length}</td>}</tr></tfoot>
           </table>
         </div>
       )}
