@@ -49,12 +49,21 @@ export function tarefasDoMes(e: Estado, chave: string, hoje = paraIso(new Date()
     if (t.data) {
       const feita = t.feitas.length > 0
       if (t.data.startsWith(chave) || (!feita && t.data < `${chave}-01` && chave === hoje.slice(0, 7))) r.push({ tarefa: t, data: t.data, feita, atrasada: !feita && t.data < hoje })
-    } else if (!t.meses.length || t.meses.includes(mes)) {
+    } else if ((!t.meses.length || t.meses.includes(mes)) && !(t.desde && chave < t.desde)) {
       const data = `${chave}-${String(Math.min(t.dia ?? 1, diasNoMes(chave))).padStart(2, '0')}`, feita = t.feitas.includes(chave)
       r.push({ tarefa: t, data, feita, atrasada: !feita && data < hoje })
     }
   }
   return r.sort((a, b) => Number(a.feita) - Number(b.feita) || a.data.localeCompare(b.data))
+}
+/** Muda o dia em que se repete. Se este mês esse dia já passou, começa no mês que vem. O que já estava atrasado continua. */
+export function mudarDia(t: Tarefa, dia: number, hoje = paraIso(new Date())) {
+  const este = hoje.slice(0, 7), passou = (d: number) => Math.min(d, diasNoMes(este)) < Number(hoje.slice(8))
+  const atrasada = !t.data && t.dia !== undefined && passou(t.dia) && !(t.desde && t.desde > este)
+  delete t.data
+  t.dia = dia
+  if (passou(dia) && !atrasada) t.desde = somarMeses(este, 1)
+  else if (!passou(dia)) delete t.desde
 }
 export function marcarTarefa(t: Tarefa, chave: string, feita: boolean) {
   const k = t.data ? t.data.slice(0, 7) : chave

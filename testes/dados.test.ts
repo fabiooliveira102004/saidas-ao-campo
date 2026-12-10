@@ -5,7 +5,7 @@ import { candidatos, distribuir, usos, verificar } from '../src/dados/distribuir
 import regras from '../acessos.json'
 import { porLugar, preencherEscala } from '../src/dados/escalas'
 import { estadoExemplo, estadoVazio, lerEstado } from '../src/dados/inicial'
-import { lerPessoa } from '../src/dados/leitores'
+import { lerOpcoes, lerPessoa, lerTarefa } from '../src/dados/leitores'
 import { LISTAS } from '../src/dados/listas'
 import { abrirCopia, juntarPessoas, novaPessoa, parecida, tirarPessoa } from '../src/dados/pessoas'
 import { diferencas, publicar, situacao } from '../src/dados/publicar'
@@ -13,8 +13,11 @@ import { corDoCargo } from '../src/dados/cargos'
 import { acabarGrupo, darPapel, mudarDeGrupo, pessoasDoGrupo, semGrupo, trocarCargo } from '../src/dados/grupos'
 import { lerCargo } from '../src/dados/leitores'
 import { aplicar, igual, juntar, lerRegisto, montar, registos } from '../src/dados/registos'
-import { dataParaVisita, grupoSeguinte, livres, marcarTarefa, mesATratar, situacaoTerritorio, tarefasDoMes } from '../src/dados/servico'
+import { dataParaVisita, grupoSeguinte, livres, marcarTarefa, mesATratar, mudarDia, situacaoTerritorio, tarefasDoMes } from '../src/dados/servico'
+import { arrumar, marcar, paraLigar, paraWhatsApp, temWhatsApp } from '../src/dados/telefone'
 import type { Estado, Mes, Pessoa, Regra } from '../src/dados/tipos'
+import { mesComNomes } from '../src/dados/distribuir'
+import { participacaoNasSaidas } from '../src/dados/participacao'
 
 const cheio = (chave = '2026-12') => { const e = estadoExemplo(new Date(2026, 11, 10)); e.meses[chave] = gerarMes(chave, e.regras); e.meses[chave] = distribuir(e, chave).mes; return e }
 const limpo = (x: unknown) => JSON.parse(JSON.stringify(x))
@@ -131,7 +134,7 @@ describe('publicar', () => {
   it('quem avisou que não pode aparece como erro', () => {
     const e = cheio(), d = e.meses['2026-12'].dias[0], s = d.saidas[0]
     e.respostas = [{ id: 'r', mes: '2026-12', saida: s.id, indice: 0, pessoa: s.nomes[0].d!, pode: false }]
-    expect(verificar(e, '2026-12').find((a) => a.curto === 'Avisou que não pode')).toMatchObject({ nivel: 'erro', diaId: d.id })
+    expect(verificar(e, '2026-12', '2026-12-01').find((a) => a.curto === 'Avisou que não pode')).toMatchObject({ nivel: 'erro', diaId: d.id })
     expect(candidatos(e, usos(e.meses), d, s, 0).find((c) => c.pessoa.id === s.nomes[0].d)!.impedido).toBe('Avisou que não pode')
     expect(distribuir(e, '2026-12', 3).mes.dias[0].saidas[0].nomes[0].d).not.toBe(s.nomes[0].d)
   })
@@ -160,6 +163,24 @@ describe('serviço', () => {
     marcarTarefa(e.tarefas[1], '2026-12', true)
     expect(tarefasDoMes(e, '2026-12', hoje).map((t) => t.tarefa.id)).toEqual(['t'])
     expect(tarefasDoMes(e, '2027-01', hoje)[0].feita).toBe(false)
+  })
+  it('um lembrete criado para um dia que já passou começa no mês que vem', () => {
+    const e = estadoVazio(), novo = { id: 'n', titulo: 'N', dia: 9, meses: [], feitas: [] } as Estado['tarefas'][number]
+    e.tarefas = [novo]
+    const ve = (k: string) => tarefasDoMes(e, k, '2026-12-09').map((t) => [t.data, t.atrasada])
+    mudarDia(novo, 5, '2026-12-09')
+    expect([ve('2026-12'), ve('2027-01')]).toEqual([[], [['2027-01-05', false]]])
+    expect(lerTarefa(structuredClone(novo))).toEqual(novo)
+    mudarDia(novo, 20, '2026-12-09')
+    expect([ve('2026-12'), novo.desde]).toEqual([[['2026-12-20', false]], undefined])
+    // Um que já vinha atrasado continua a dizer que está.
+    const velho = { id: 'v', titulo: 'V', dia: 1, meses: [], feitas: [] } as Estado['tarefas'][number]
+    e.tarefas = [velho]; mudarDia(velho, 3, '2026-12-09')
+    expect(ve('2026-12')).toEqual([['2026-12-03', true]])
+  })
+  it('os avisos desligados guardam-se e o que não se conhece não entra', () => {
+    expect(lerOpcoes({ feriado: '07-11', calados: ['visitas', 'x', 3] })).toEqual({ feriado: '07-11', calados: ['visitas'] })
+    expect(lerOpcoes({ calados: [] })).toEqual({})
   })
   it('a meio do mês passa a tratar do seguinte', () => {
     const e = estadoVazio()
@@ -193,7 +214,7 @@ describe('distribuição com história', () => {
     expect(plano(outra).every(Boolean)).toBe(true)
     const contas = e.pessoas.filter((p) => p.entra.includes('saidas')).map((p) => plano(outra).filter((x) => x === p.id).length)
     expect(Math.max(...contas) - Math.min(...contas)).toBeLessThanOrEqual(2)
-    expect(verificar({ ...e, meses: { '2026-12': outra } }, '2026-12')).toEqual([])
+    expect(verificar({ ...e, meses: { '2026-12': outra } }, '2026-12', '2026-12-01')).toEqual([])
   })
   it('quem não dirige nunca é escolhido', () => {
     const e = cheio(), nao = new Set(e.pessoas.filter((p) => !p.entra.includes('saidas')).map((p) => p.id))
@@ -251,7 +272,7 @@ describe('respostas e mudanças', () => {
     const e = estadoExemplo(new Date(2026, 11, 10)); e.meses['2026-12'] = gerarMes('2026-12', e.regras); e.meses['2026-12'] = distribuir(e, '2026-12').mes
     const d = e.meses['2026-12'].dias[0], s = d.saidas[0], quem = s.nomes[0].d!
     e.respostas = [{ id: 'r', mes: '2026-12', saida: s.id, indice: 0, pessoa: quem, pode: false, data: d.data, hora: s.hora }]
-    const avisou = () => verificar(e, '2026-12').some((a) => a.curto === 'Avisou que não pode')
+    const avisou = () => verificar(e, '2026-12', '2026-12-01').some((a) => a.curto === 'Avisou que não pode')
     expect(avisou()).toBe(true)
     s.hora = '18:45'
     expect(avisou()).toBe(false)
@@ -392,5 +413,49 @@ describe('grupos da congregação', () => {
     expect(corDoCargo(c)).toBe('roxo')
     expect(corDoCargo(lerCargo({ ...c, cor: 'rosa' }))).toBe('rosa')
     expect(corDoCargo(lerCargo({ ...c, cor: 'url(x)' }))).toBe('roxo')
+  })
+})
+
+describe('telefone', () => {
+  it('arruma os de cá e deixa os de fora com o indicativo', () => {
+    expect(['912345678', '912 345 678', '+351912345678', '00351 912 345 678', '252100200'].map(arrumar)).toEqual(['912 345 678', '912 345 678', '912 345 678', '912 345 678', '252 100 200'])
+    expect([arrumar('0033 6 12 34 56 78'), marcar('0033 6 12 34 56 78')]).toEqual(['+33 6 12 34 56 78', '+33612345678'])
+    expect(['', '91234', '1234567890', '+351 91234', undefined].map(marcar)).toEqual([undefined, undefined, undefined, undefined, undefined])
+  })
+  it('abre a conversa certa e nunca num fixo', () => {
+    expect([temWhatsApp('912345678'), temWhatsApp('252100200'), temWhatsApp('')]).toEqual([true, false, false])
+    expect(paraWhatsApp('912 345 678', 'Olá Rui. Dia 5 & 6')).toBe('https://wa.me/351912345678?text=Ol%C3%A1%20Rui.%20Dia%205%20%26%206')
+    expect(paraLigar('252100200')).toBe('tel:+351252100200')
+  })
+  it('guarda-se na ficha e não vai dentro do PDF nem do Excel', () => {
+    const e = estadoVazio(), chave = '2026-12', p = lerPessoa({ id: 'a', nome: 'Rui Dias', telefone: '912 345 678' })
+    e.pessoas = [p]; e.meses[chave] = { chave, dias: [{ id: 'd', data: '2026-12-12', locais: ['Salão'], saidas: [{ id: 's', hora: '09:30', nomes: [{ d: 'a' }] }] }] }
+    expect(lerPessoa({ nome: 'A', telefone: ' 912 345 678<b> ' }).telefone).toBe('912 345 678')
+    expect('telefone' in JSON.parse(JSON.stringify(lerPessoa({ nome: 'A' })))).toBe(false)
+    const vai = JSON.stringify(mesComNomes(e.meses[chave], e))
+    expect([vai.includes('Rui Dias'), /912|telefone/.test(vai)]).toEqual([true, false])
+  })
+})
+
+describe('quem dirige mais e menos', () => {
+  const S = (id: string, mais: object = {}) => lerPessoa({ id, nome: id.toUpperCase(), entra: ['saidas'], manhas: [0, 1, 2, 3, 4, 5, 6], tardes: [0, 1, 2, 3, 4, 5, 6], ...mais })
+  const com = (nomes: Record<string, string>) => { const e = estadoVazio(); for (const [data, d] of Object.entries(nomes)) { const k = data.slice(0, 7); e.meses[k] ??= { chave: k, dias: [] }; e.meses[k].dias.push({ id: data, data, locais: ['Salão'], saidas: [{ id: 's' + data, hora: '09:30', nomes: [{ d }] }] }) } return e }
+  const sabados = ['2026-10-03', '2026-10-10', '2026-10-17', '2026-10-24', '2026-11-07', '2026-11-14', '2026-11-21', '2026-11-28', '2026-12-05', '2026-12-12', '2026-12-19', '2026-12-26']
+  const ver = (e: Estado, meses = 6) => Object.fromEntries(participacaoNasSaidas(e, meses, '2026-12-10').linhas.map((l) => [l.pessoa.id, [l.feitas.length, l.marcadas.length, Math.round(l.cabiam * 10) / 10, l.comparado]]))
+  it('separa o que já foi do que está marcado e reparte por igual', () => {
+    const e = com(Object.fromEntries(sabados.map((d, i) => [d, i < 8 ? 'a' : i < 11 ? 'b' : 'c']))); e.pessoas = [S('a'), S('b'), S('c')]
+    expect(ver(e)).toEqual({ a: [8, 0, 4, 'mais'], b: [1, 2, 4, 'normal'], c: [0, 1, 4, 'menos'] })
+    expect(ver(e, 1)).toEqual({ a: [0, 0, 1.3, 'menos'], b: [1, 2, 1.3, 'mais'], c: [0, 1, 1.3, 'normal'] })
+  })
+  it('quem só pode noutro dia, esteve fora ou está em pausa não aparece como quem faz menos', () => {
+    const e = com(Object.fromEntries(sabados.map((d, i) => [d, i % 2 ? 'a' : 'b'])))
+    e.pessoas = [S('a'), S('b'), S('c', { manhas: [0], tardes: [] }), S('d', { ausencias: [{ id: 'x', de: '2026-09-01', ate: '2026-12-31' }] }), S('p', { ativo: false }), S('n', { entra: [] })]
+    expect(ver(e)).toEqual({ a: [4, 2, 6, 'normal'], b: [5, 1, 6, 'normal'], c: [0, 0, 0, 'normal'], d: [0, 0, 0, 'normal'] })
+  })
+  it('os dias anulados e os nomes de fora não entram na conta', () => {
+    const e = com({ '2026-12-05': 'a', '2026-12-12': 'a', '2026-12-19': 'x' }); e.pessoas = [S('a'), S('b'), S('x', { entra: [] })]
+    e.meses['2026-12'].dias[1].anulado = { motivo: '' }
+    const q = participacaoNasSaidas(e, 6, '2026-12-10')
+    expect([q.total, q.outros, q.poucas]).toEqual([1, 1, true])
   })
 })

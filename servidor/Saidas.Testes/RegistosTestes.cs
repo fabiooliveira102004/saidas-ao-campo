@@ -68,7 +68,7 @@ public class RegistosTestes(Servidor s)
     {
         var a = s.NovoAparelho();
         await a.Criar();
-        await Task.WhenAll(Enumerable.Range(0, 12).Select(i => a.Bem(Post, "/sincronizar", new { desde = 0, mudancas = new[] { new { tipo = "pessoa", id = $"p{i}", @base = 0, dados = new { nome = $"P{i}" } } } })));
+        await Task.WhenAll(Enumerable.Range(0, 12).Select(i => a.Bem(Post, "/sincronizar", new { desde = 0, formato = 2, mudancas = new[] { new { tipo = "pessoa", id = $"p{i}", @base = 0, dados = new { nome = $"P{i}" } } } })));
         var novos = (await a.Trocar())["novos"]!.AsArray();
         Assert.Equal(12, novos.Count);
         Assert.Equal(12, novos.Select(x => (long)x!["versao"]!).Distinct().Count());
@@ -278,5 +278,30 @@ public class RegistosTestes(Servidor s)
     {
         var r = Ligacao.Arrumar(dada);
         foreach (var t in tem) Assert.Contains(t, r, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Uma_app_de_antes_nao_escreve()
+    {
+        var a = s.NovoAparelho();
+        await a.Criar();
+        // As primeiras não diziam o formato. Gravavam sem os campos que não conheciam e os outros perdiam-nos.
+        await a.Recusa(HttpStatusCode.UpgradeRequired, Post, "/sincronizar", new { desde = 0, mudancas = new[] { new { tipo = "pessoa", id = "x", @base = 0, dados = new { nome = "X" } } } });
+        Assert.DoesNotContain((await a.Trocar())["novos"]!.AsArray(), r => (string?)r!["id"] == "x");
+    }
+
+    [Fact]
+    public async Task O_telefone_nunca_chega_a_quem_so_ve_o_programa()
+    {
+        var a = s.NovoAparelho();
+        await a.Criar();
+        await a.Trocar(("pessoa", "dir", 0, new { nome = "Quem Dirige", telefone = "900 000 001" }), ("mes", "2026-12", 0, Mes("dir")));
+        var ver = await a.ComConta(s, "ver");
+        var r = (await ver.Bem(Get, "/meu")).ToJsonString();
+        Assert.Contains("Quem Dirige", r);
+        Assert.DoesNotContain("900 000 001", r);
+        Assert.DoesNotContain("telefone", r);
+        var contas = await a.ComConta(s, "adm", "contas");
+        Assert.DoesNotContain("900 000 001", (await contas.Trocar()).ToJsonString());
     }
 }

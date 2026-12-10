@@ -36,6 +36,8 @@ export function Janela({ titulo, sub, fechar, children, rodape, larga, fim, ante
     return () => porJanelas(janelas.filter((x) => x !== d))
   }, [])
   const sair = async () => {
+    // Há campos que só gravam quando se sai deles. Com a tecla Escape a janela fechava antes disso.
+    if (ref.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
     if (antes && !(await antes())) return
     const d = ref.current
     if (!d || matchMedia('(prefers-reduced-motion: reduce)').matches) return fechar()
@@ -166,4 +168,18 @@ export function EscolherFicheiro({ aceita, escolher, children, icone }: { aceita
       <input ref={ref} type="file" accept={aceita} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) escolher(f) }} />
     </>
   )
+}
+
+/**
+ * Uma data que se pode escrever à mão. A meio da escrita passa por datas que não são as que a pessoa quer, por isso só conta
+ * quando ela sai do campo. Com o dedo escolhe-se no calendário do telemóvel, que já dá a data inteira, e conta logo.
+ */
+export function CampoData({ rotulo, valor, min, limpa, classe, mudar: guardar }: { rotulo: string; valor: string; min?: string; /** Pode ficar vazia. */ limpa?: boolean; classe?: string; mudar: (v: string) => void }) {
+  const [aEscrever, setAEscrever] = useState<string>()
+  const v = aEscrever ?? valor, mal = !!min && !!v && v < min
+  const acabar = () => { if (aEscrever !== undefined && (aEscrever || limpa) && !mal && aEscrever !== valor) guardar(aEscrever); if (!mal) setAEscrever(undefined) }
+  const escrever = (n: string) => {
+    if (n && !(min && n < min) && matchMedia('(pointer: coarse)').matches) { setAEscrever(undefined); if (n !== valor) guardar(n) } else setAEscrever(n)
+  }
+  return <label className={classe}>{rotulo}<input type="date" value={v} min={min} aria-invalid={mal || undefined} onChange={(ev) => escrever(ev.target.value)} onBlur={acabar} onKeyDown={(ev) => { if (ev.key === 'Enter') acabar() }} />{mal && <small className="fora">É antes do primeiro dia</small>}</label>
 }

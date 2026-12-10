@@ -215,7 +215,7 @@ function semanasLimpas(c: Contexto) {
 function lista(c: Contexto) {
   const { p, cfg, x0, H } = c
   const topo = 104
-  const linhas = c.semanas.map((s) => s.flatMap((d) => (d.anulado || !d.saidas.length ? [{ d, j: -1, i: 0 }] : d.saidas.flatMap((x, j) => x.nomes.map((_, i) => ({ d, j, i }))))))
+  const NOTA = -2, linhas = c.semanas.map((s) => s.flatMap((d) => [...(d.anulado || !d.saidas.length ? [{ d, j: -1, i: 0 }] : d.saidas.flatMap((x, j) => x.nomes.map((_, i) => ({ d, j, i })))), ...(d.nota?.trim() ? [{ d, j: NOTA, i: 0 }] : [])]))
   const n = linhas.flat().length + 1
   const alt = Math.min(27, (H - topo - (cfg.rodape.trim() ? 56 : 38)) / (n + (c.semanas.length - 1) * 0.35))
   const tam = Math.min((cfg.tamanho / 12) * 14.5, alt * 0.62)
@@ -240,7 +240,8 @@ function lista(c: Contexto) {
         p.caixa(`${numeroDia(d.data)}`, cols[0] + 8, y, 26, alt, { tam, negrito: true, cor: fer ? COR_FERIADO : cfg.corDia, alinhar: 'esq' })
         p.caixa(c.cx(ds + (fer ? ', feriado' : '')), cols[0] + 36, y, 88, alt, { tam: tam * 0.85, negrito: true, cor: fer ? COR_FERIADO : cfg.cor, alinhar: 'esq' })
       }
-      if (j < 0) {
+      if (j === NOTA) p.caixa(d.nota!.trim(), cols[1] + 8, y, cols[4] - cols[1] - 12, alt, { tam: tam * 0.85, cor: '#4A5560', alinhar: 'esq' })
+      else if (j < 0) {
         p.caixa(['Sem saída', d.anulado?.motivo].filter(Boolean).join(', '), cols[1] + 8, y, cols[4] - cols[1] - 12, alt, { tam, cor: '#5B6670', alinhar: 'esq' })
       } else {
         const s = d.saidas[j]

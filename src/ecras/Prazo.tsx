@@ -10,7 +10,7 @@ import { Icone } from '../ui/Icone'
 const dias = (n: number) => (n === 1 ? '1 dia' : `${n} dias`)
 export function frases(f: Efeito): string[] {
   const r: string[] = []
-  if (f.mudados.length) r.push(`Muda ${dias(f.mudados.length)} já ${f.mudados.length === 1 ? 'criado' : 'criados'}, ${dizerDatas(f.mudados)}. Quem lá estava escolhido continua.`)
+  if (f.mudados.length) r.push(`Muda ${dias(f.mudados.length)} já ${f.mudados.length === 1 ? 'criado' : 'criados'}, ${dizerDatas(f.mudados)}.${f.livres.length ? '' : ' Quem lá estava escolhido continua.'}`)
   if (f.novos.length) r.push(`Junta ${dias(f.novos.length)}, ${dizerDatas(f.novos)}.`)
   if (f.tirados.length) r.push(`Tira ${dias(f.tirados.length)} do programa, ${dizerDatas(f.tirados)}.`)
   if (f.livres.length) { const l = f.livres.slice(0, 4).map((x) => `${x.nome} a ${dataPorExtenso(x.data)}`); r.push(`${f.livres.length === 1 ? 'Deixa de dirigir' : 'Deixam de dirigir'} ${juntarPalavras(f.livres.length > 4 ? [...l, `mais ${f.livres.length - 4}`] : l)}.`) }

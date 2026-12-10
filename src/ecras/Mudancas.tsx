@@ -44,3 +44,16 @@ export function VersoesAntigas({ chave, fechar }: { chave: string; fechar: () =>
     </Janela>
   )
 }
+
+/** Num mês por fazer, se ele já existiu e foi apagado. Pergunta ao servidor uma vez e, se não houver nada ou não houver internet, não mostra nada. */
+export function RecuperarMes({ chave }: { chave: string }) {
+  const [ha, setHa] = useState(false)
+  const [aberto, setAberto] = useState(false)
+  useEffect(() => {
+    let vale = true
+    setHa(false)
+    pedir<unknown[]>('GET', `/antigos/mes/${chave}`).then((l) => { if (vale) setHa(l.length > 0) }, () => {})
+    return () => { vale = false }
+  }, [chave])
+  return <>{ha && <button type="button" className="ligacao" onClick={() => setAberto(true)}>Este mês foi apagado. Recuperar como estava</button>}{aberto && <VersoesAntigas chave={chave} fechar={() => setAberto(false)} />}</>
+}

@@ -24,7 +24,8 @@ const HORA = /^\d{2}:\d{2}$/
 
 /** Ids que vieram de fora. O resto recebe um novo. */
 const id = (x: unknown) => (typeof x === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(x) ? x : novoId())
-const curto = (x: unknown, max = 120) => texto(x).slice(0, max)
+/** Um símbolo cortado ao meio deixa meia letra, que a base de dados recusa. */
+const curto = (x: unknown, max = 120) => texto(x).slice(0, max).replace(/[\uD800-\uDBFF]$/, '')
 const data = (x: unknown) => (DATA.test(texto(x)) ? texto(x) : undefined)
 const lerNome = (x: unknown): Nome => (objeto(x) ? { ...(typeof x.d === 'string' ? { d: x.d } : {}), ...(typeof x.t === 'string' ? { t: curto(x.t) } : {}), ...(x.a === 1 && typeof x.d === 'string' ? { a: 1 as const } : {}) } : {})
 const semVazios = <T,>(l: (T | undefined)[]) => l.filter((x) => x !== undefined) as T[]
@@ -48,7 +49,7 @@ function lerQuando(d: Record<string, unknown>): Pick<Pessoa, 'manhas' | 'tardes'
 export function lerPessoa(x: unknown): Pessoa {
   const d = objeto(x) ? x : {}
   return {
-    id: id(d.id), nome: curto(d.nome), curto: curto(d.curto) || undefined,
+    id: id(d.id), nome: curto(d.nome), curto: curto(d.curto) || undefined, telefone: curto(d.telefone, 30).replace(/[^\d+ ]/g, '').trim() || undefined,
     cargos: [...new Set(lista(d.cargos).filter((c) => typeof c === 'string'))].slice(0, 30) as string[],
     grupo: texto(d.grupo) || undefined,
     // As cópias antigas só sabiam se a pessoa dirigia. Agora isso é uma das coisas em que ela entra.
@@ -90,6 +91,7 @@ export function lerTarefa(x: unknown): Tarefa {
   return {
     id: id(t.id), titulo: curto(t.titulo, 200), ...(d ? { data: d } : { dia: Math.max(1, Math.min(31, Math.trunc(Number(t.dia)) || 1)) }),
     meses: lista(t.meses).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 12), feitas: lista(t.feitas).filter((f) => /^\d{4}-\d{2}$/.test(texto(f))) as string[],
+    ...(!d && /^\d{4}-\d{2}$/.test(texto(t.desde)) && { desde: texto(t.desde) }),
   }
 }
 export function lerEscala(x: unknown): Escala {
@@ -107,8 +109,8 @@ export function lerResposta(x: unknown): Resposta | undefined {
   return texto(r.saida) && texto(r.pessoa) && typeof r.pode === 'boolean' ? { id: id(r.id), mes: texto(r.mes), saida: texto(r.saida), indice: Math.trunc(Number(r.indice)) || 0, pessoa: texto(r.pessoa), pode: r.pode, ...(texto(r.data) && { data: texto(r.data) }), ...(texto(r.hora) && { hora: texto(r.hora) }) } : undefined
 }
 export function lerOpcoes(x: unknown): Opcoes {
-  const f = objeto(x) ? texto(x.feriado) : ''
-  return /^\d{2}-\d{2}$/.test(f) ? { feriado: f } : {}
+  const f = objeto(x) ? texto(x.feriado) : '', calados = (['visitas', 'territorios'] as const).filter((a) => objeto(x) && lista(x.calados).includes(a))
+  return { ...(/^\d{2}-\d{2}$/.test(f) && { feriado: f }), ...(calados.length && { calados }) }
 }
 
 const horas = (x: unknown) => lista(x).map((h) => texto(h)).filter((h) => HORA.test(h))

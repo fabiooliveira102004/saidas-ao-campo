@@ -1,14 +1,14 @@
 import { useCallback, useMemo, useState } from 'react'
 import { acertarDatas, DIAS, DIAS_CURTOS, juntarPalavras as juntar, maiuscula, novoId, ORDEM_DIAS, paraIso } from '../dados/calendario'
 import { PARTES, type Vaga } from '../dados/disponivel'
-import { gruposDoLocal, juntarIguais, localDe, mudarFeriados, porGrupoEm, REUNIOES, salao, trocarNoTempo, type Prazo } from '../dados/horario'
+import { ateAoSeguinte, gruposDoLocal, juntarIguais, localDe, mudarFeriados, mudarReuniao, porGrupoEm, REUNIOES, salao, type Prazo } from '../dados/horario'
 import { mapaCerto, MAX_FOTOS } from '../dados/leitores'
 import { mudar, useEstado } from '../dados/loja'
 import { dataPorExtenso, efeito, locaisEmUso, mudarLocal, mudarNomeDoLocal } from '../dados/mudancas'
 import { simples } from '../dados/nomes'
 import { igual } from '../dados/registos'
 import type { Estado, Pausa, Reuniao, SaidaFeriados, TipoReuniao } from '../dados/tipos'
-import { ir } from '../rotas'
+import { ir, usePode } from '../rotas'
 import { Botao, BotaoIcone, Campo, dizer, EscolherFicheiro, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
 import { lerFoto } from '../ui/foto'
 import { Icone } from '../ui/Icone'
@@ -30,11 +30,12 @@ export function EditarReuniao({ tipo, reuniao, quando, fechar }: { tipo: TipoReu
   const guardar = () => {
     if (reuniao && igual(r, reuniao)) return true
     if (reuniao) { setPergunta('mudar'); return false }
-    mudar((x) => { x.reunioes.push({ ...r, local: r.local.trim() }) })
+    mudar((x) => mudarReuniao(x, undefined, { ...r, local: r.local.trim() }, { desde: quando.inicio ?? '' }, novoId))
     dizer('Reunião guardada.', true)
     return true
   }
-  const aplicar = (x: Estado, p: Prazo) => { trocarNoTempo(x.reunioes, reuniao!.id, pergunta === 'tirar' ? undefined : { ...r, local: r.local.trim() }, p, novoId); juntarIguais(x.reunioes) }
+  const podeEscalas = usePode('escalas')
+  const aplicar = (x: Estado, p: Prazo) => mudarReuniao(x, reuniao!.id, pergunta === 'tirar' ? undefined : { ...r, local: r.local.trim() }, p, novoId, podeEscalas)
   return (
     <Janela titulo={qual.t} antes={guardar} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => (reuniao ? setPergunta('tirar') : fechar())}>{reuniao ? 'Tirar' : 'Não juntar'}</Botao>}>
       <Grupo rotulo="Dia da semana"><Opcoes rotulo="Dia da semana" opcoes={ORDEM_DIAS.map((d) => ({ v: d, t: DIAS_CURTOS[d], nome: DIAS[d] }))} ativas={[r.dia]} escolher={(v) => setR({ ...r, dia: v })} /></Grupo>
@@ -43,7 +44,7 @@ export function EditarReuniao({ tipo, reuniao, quando, fechar }: { tipo: TipoReu
       <LocaisConhecidos />
       {pergunta && (
         <PerguntarPrazo titulo={pergunta === 'tirar' ? 'Deixa de haver' : 'Mudar a reunião'} sub={pergunta === 'tirar' ? qual.t : `${maiuscula(DIAS[r.dia])} às ${r.hora}`} acao={pergunta === 'tirar' ? 'Tirar' : 'Mudar'} acaba={pergunta === 'tirar'}
-          inicio={quando.inicio} limite={reuniao?.ate} semPrograma="As saídas ao campo não mudam. As escalas que seguem as reuniões passam para os dias novos." aplicar={aplicar} feito={fechar} voltar={() => setPergunta(undefined)} largar={pergunta === 'mudar' ? { t: 'Deixar como estava', f: fechar } : undefined} />
+          inicio={quando.inicio} limite={reuniao?.ate} semPrograma={pergunta === 'tirar' ? 'As saídas ao campo não mudam.' : podeEscalas ? 'As saídas ao campo não mudam. As escalas que seguem as reuniões passam para os dias novos, com quem já lá estava.' : 'As saídas ao campo não mudam. Avisa quem faz as escalas, para passar quem já lá estava para o dia novo.'} aplicar={aplicar} feito={fechar} voltar={() => setPergunta(undefined)} largar={pergunta === 'mudar' ? { t: 'Deixar como estava', f: fechar } : undefined} />
       )}
     </Janela>
   )
@@ -58,7 +59,7 @@ export function EditarFeriados({ como, quando, fechar }: { como?: SaidaFeriados;
   const guardar = () => {
     if (como && igual(pronta, como)) return true
     if (perguntar) { setPergunta('mudar'); return false }
-    mudar((x) => { x.feriados.push(pronta) })
+    mudar((x) => { const { ate } = ateAoSeguinte(x.feriados, { desde: '' }); x.feriados.push({ ...pronta, ...(ate && { ate }) }) })
     return true
   }
   return (

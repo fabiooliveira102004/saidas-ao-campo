@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { pedir } from '../dados/api'
 import { deIso, MESES, nomeMes, novoId, paraIso, somarMeses } from '../dados/calendario'
 import { alternarCargo, cargoPrincipal, cargosDe, corDoCargo, ordenarCargos, pluralDoCargo, porAssunto, TIPOS_CARGO } from '../dados/cargos'
+import { arrumar, marcar, paraLigar, paraWhatsApp, temWhatsApp } from '../dados/telefone'
 import type { Cor } from '../dados/cores'
 import { quandoPode } from '../dados/disponivel'
 import { corDoGrupo, grupoDe, gruposPorOrdem, mudarDeGrupo, papelDe, pessoasDoGrupo, trocarCargo } from '../dados/grupos'
@@ -11,7 +12,7 @@ import { simples } from '../dados/nomes'
 import { juntarPessoas, mesmoNome, novaPessoa, parecida, quantosPorVir, tirarPessoa } from '../dados/pessoas'
 import { alternarEntra, entra, participacoes, SAIDAS } from '../dados/participa'
 import type { Cargo, Pessoa, TipoCargo } from '../dados/tipos'
-import { Botao, BotaoIcone, Campo, dizer, Grupo, Interruptor, Janela, Opcoes, Secao, useLargo } from '../ui/base'
+import { Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Interruptor, Janela, Opcoes, Secao, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { Cargos } from './Cargos'
 import { ContaDaPessoa, lerContas } from './Contas'
@@ -56,6 +57,7 @@ export function Pessoas({ chave }: { chave: string }) {
   const pode = usePode('pessoas'), veGrupos = podeVer(ROTAS.find((r) => r.v === 'grupos')!, useNuvem())
   const [duvida, setDuvida] = useState<{ nome: string; existe: Pessoa }>()
   const largo = useLargo(700)
+  const [aCriar, setACriar] = useState(false)
   const meses = Array.from({ length: largo ? 6 : 3 }, (_, i) => somarMeses(chave, i - (largo ? 5 : 2)))
   const mapa = useMemo(() => usos(e.meses), [e.meses])
   const conta = (id: string, m: string) => (mapa.get(id) ?? []).filter((u) => u.data.startsWith(m)).length
@@ -98,6 +100,7 @@ export function Pessoas({ chave }: { chave: string }) {
       </header>
       {(pode || veGrupos) && (
         <div className="botoes-pagina">
+          {pode && !largo && e.pessoas.length > 0 && <Botao icone="mais" aria-expanded={aCriar} onClick={() => setACriar(!aCriar)}>Nova pessoa</Botao>}
           {pode && <Botao icone="lembrete" onClick={() => (todos.length > 1 ? setDar(true) : setVerCargos(true))}>Cargos</Botao>}
           {veGrupos && <Botao icone="grupos" onClick={() => ir('grupos')}>Grupos</Botao>}
           {pode && <Botao icone="semana" onClick={() => setQuando(true)}>Quando podem</Botao>}
@@ -106,8 +109,8 @@ export function Pessoas({ chave }: { chave: string }) {
       {pode && semCargo > 2 && (
         <div className="faixa aviso-leve"><Icone n="pessoas" t={20} /><span>{semCargo} pessoas ainda não têm cargo. Escolhes o cargo e tocas em quem o tem.</span><Botao tipo="forte" onClick={() => setDar(true)}>Dar cargos</Botao></div>
       )}
-      {pode && <form className="juntar" onSubmit={(ev) => { ev.preventDefault(); juntar(partir(novo)) }}>
-        <input type="text" value={novo} placeholder="Nome da pessoa" aria-label="Nome da pessoa" onChange={(ev) => { setNovo(ev.target.value); setDuvida(undefined) }}
+      {pode && (largo || aCriar || !e.pessoas.length) && <form className="juntar" onSubmit={(ev) => { ev.preventDefault(); juntar(partir(novo)) }}>
+        <input type="text" value={novo} autoFocus={aCriar} placeholder="Nome da pessoa" aria-label="Nome da pessoa" onChange={(ev) => { setNovo(ev.target.value); setDuvida(undefined) }}
           onPaste={(ev) => { const t = ev.clipboardData.getData('text'); if (/\n/.test(t.trim())) { ev.preventDefault(); juntar(partir(t)) } }} />
         <select value={cargo} aria-label="Cargo" onChange={(ev) => setCargo(ev.target.value)}>
           {escolhiveis.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
@@ -237,6 +240,32 @@ function EscolherCargos({ pessoa }: { pessoa: Pessoa }) {
   )
 }
 
+/** Ligar ou abrir a conversa, quando há número para isso. */
+function Contactar({ telefone }: { telefone?: string }) {
+  if (!marcar(telefone)) return null
+  return (
+    <div className="contactar">
+      <a className="botao" href={paraLigar(telefone!)}><Icone n="telefone" t={20} /><span>Ligar</span></a>
+      {temWhatsApp(telefone) && <a className="botao" href={paraWhatsApp(telefone!)} target="_blank" rel="noreferrer"><Icone n="mensagem" t={20} /><span>WhatsApp</span></a>}
+    </div>
+  )
+}
+
+/** Só fica guardado ao sair do campo, já arrumado, para não seguir um número a meio para os outros aparelhos. */
+function Telefone({ valor = '', guardar }: { valor?: string; guardar: (v: string | undefined) => void }) {
+  const [aEscrever, setAEscrever] = useState<string>()
+  const v = aEscrever ?? valor
+  const acabar = () => { if (aEscrever === undefined) return; const n = arrumar(aEscrever); if (n !== valor) guardar(n || undefined); setAEscrever(undefined) }
+  return (
+    <div className="telefone">
+      <Campo rotulo="Telefone" ajuda={aEscrever === undefined && v && !marcar(v) ? 'Parece faltar algum algarismo.' : v ? undefined : 'Só se quiseres. Serve para ligar ou mandar o recado com um toque.'}>
+        <input type="tel" inputMode="tel" autoComplete="off" maxLength={30} value={v} placeholder="912 345 678" onChange={(ev) => setAEscrever(ev.target.value.replace(/[^\d+ ]/g, ''))} onBlur={acabar} onKeyDown={(ev) => { if (ev.key === 'Enter') acabar() }} />
+      </Campo>
+      <Contactar telefone={v} />
+    </div>
+  )
+}
+
 export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () => void; trocar?: (id: string) => void }) {
   const e = useEstado()
   const n = useNuvem()
@@ -283,6 +312,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
     <Janela titulo={d.nome || 'Pessoa'} sub={sub} fechar={fechar} antes={async () => (porGuardar.current ? porGuardar.current() : true)}>
       <p className="nada">Quem trata das pessoas é que muda o nome, os cargos e aquilo em que entra.</p>
       {d.entra.length > 0 && <Grupo rotulo="Entra em"><span className="entradas">{participacoes(e).filter((x) => entra(d, x.id)).map((x) => <i key={x.id}>{x.nome}</i>)}</span></Grupo>}
+      <Contactar telefone={d.telefone} />
       <ContaDaPessoa pessoa={d} porGuardar={porGuardar} />
       {podePrograma && ausencias}
     </Janela>
@@ -291,6 +321,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
     <Janela titulo={d.nome || 'Pessoa'} sub={sub} fechar={fechar} antes={async () => (porGuardar.current ? porGuardar.current() : true)}
       rodape={!souEu && (!temConta || geraContas) && <Botao tipo="perigo" icone="lixo" onClick={() => void tirar()}>{certeza ? 'Tirar a pessoa e a conta' : 'Tirar da lista'}</Botao>}>
       <Campo rotulo="Nome"><input type="text" value={d.nome} onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
+      <Telefone valor={d.telefone} guardar={(v) => alterar((x) => { x.telefone = v })} />
       <Secao titulo="Cargos" resumo={cargos.map((c) => c.nome).join(', ') || 'Nenhum'} aberta={verCargos || !cargos.length} alternar={() => setVerCargos(!verCargos)}>
         <EscolherCargos pessoa={d} />
       </Secao>
@@ -335,14 +366,6 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
       )}
     </Janela>
   )
-}
-
-/** Uma data que se pode escrever à mão. A meio da escrita passa por datas que não são as que a pessoa quer, por isso só conta quando ela sai do campo. */
-function CampoData({ rotulo, valor, min, mudar: guardar }: { rotulo: string; valor: string; min?: string; mudar: (v: string) => void }) {
-  const [aEscrever, setAEscrever] = useState<string>()
-  const v = aEscrever ?? valor, mal = !!min && !!v && v < min
-  const acabar = () => { if (aEscrever && !mal && aEscrever !== valor) guardar(aEscrever); if (!mal) setAEscrever(undefined) }
-  return <label>{rotulo}<input type="date" value={v} min={min} aria-invalid={mal || undefined} onChange={(ev) => setAEscrever(ev.target.value)} onBlur={acabar} onKeyDown={(ev) => { if (ev.key === 'Enter') acabar() }} />{mal && <small className="fora">É antes do primeiro dia</small>}</label>
 }
 
 export function Ausencias({ lista, mudar: alterar }: { lista: Pessoa['ausencias']; mudar: (f: (l: Pessoa['ausencias']) => void, fusao?: string) => void }) {

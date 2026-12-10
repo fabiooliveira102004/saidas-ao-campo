@@ -20,14 +20,41 @@ interface Memoria {
   /** Já recebeu tudo uma vez. Uma congregação acabada de criar não tem nada para dar, por isso contar registos não chega. */
   recebeu?: boolean
   comConta?: string[]
+  /** O formato dos registos quando isto foi escrito. */
+  formato: number
+  /** O que esta conta podia fazer da última vez que tudo correu bem. */
+  pode?: string
 }
-const memoriaVazia = (): Memoria => ({ base: {}, ate: 0, acessos: '' })
-const lerMemoria = (): Memoria => { try { return { ...memoriaVazia(), ...JSON.parse(localStorage.getItem(CHAVE) ?? '{}') } } catch { return memoriaVazia() } }
+/** Sobe no acessos.json quando os registos ganham campos ou tipos novos. */
+const FORMATO = regras.formato
+const memoriaVazia = (): Memoria => ({ base: {}, ate: 0, acessos: '', formato: FORMATO })
+/** Quando a memória não cabe no aparelho, fica aqui até a app fechar. Perdê-la fazia parecer que era a primeira vez. */
+let viva: Memoria | undefined
+
+/** Uma fotografia já está no estado. Na memória basta uma marca dela, senão cada uma ocupava o dobro. */
+const marcaDe = (foto: string) => { let h = 0; for (let i = 0; i < foto.length; i++) h = Math.imul(h ^ foto.charCodeAt(i), 0x01000193); return `marca:${foto.length}:${(h >>> 0).toString(36)}` }
+type ComFotos = { fotos?: string[] } | undefined
+const semFotos = (m: Memoria): Memoria => ({ ...m, base: Object.fromEntries(Object.entries(m.base).map(([k, b]) => { const f = (b.d as ComFotos)?.fotos; return [k, f ? { ...b, d: { ...(b.d as object), fotos: f.map(marcaDe) } } : b] })) })
+const comFotos = (m: Memoria): Memoria => {
+  for (const l of estadoAtual().locais) {
+    const f = (m.base[`local/${l.id}`]?.d as ComFotos)?.fotos
+    if (!f || !l.fotos) continue
+    const marcas = new Map(l.fotos.map((x) => [marcaDe(x), x]))
+    f.forEach((x, i) => { f[i] = marcas.get(x) ?? x })
+  }
+  return m
+}
+const lerMemoria = (): Memoria => {
+  if (viva) return viva
+  try { const x = JSON.parse(localStorage.getItem(CHAVE) ?? 'null'); return x ? comFotos({ ...memoriaVazia(), formato: 1, ...x }) : memoriaVazia() } catch { return memoriaVazia() }
+}
+const guardarMemoria = (m: Memoria) => { try { localStorage.setItem(CHAVE, JSON.stringify(semFotos(m))); viva = undefined } catch { viva = m } }
+const esquecerMemoria = () => { viva = undefined; localStorage.removeItem(CHAVE) }
 
 /** Ainda não recebeu nada do servidor. Até lá não se envia nem se deixa trabalhar, porque o que chegar ocupa o lugar do que cá está. */
 const porReceber = (m: Memoria) => !m.recebeu && m.ate === 0 && !Object.keys(m.base).length && !m.trazer
 // Se o que estava neste aparelho se perdeu ou não se lê, comparar com o servidor parecia que se tinha apagado tudo. Recebe de novo.
-if (!temGuardado()) localStorage.removeItem(CHAVE)
+if (!temGuardado()) esquecerMemoria()
 
 /** acabou = a sessão terminou e este aparelho tem dados dessa conta, por isso só abre depois de entrar outra vez. */
 export type Ligacao = 'a-ver' | 'sem-servidor' | 'sem-rede' | 'fora' | 'dentro' | 'acabou'
@@ -78,13 +105,24 @@ function acabou(s?: Sessao) {
   por({ ligacao: 'acabou', sessao, aReceber: false })
 }
 
+/** A sessão como o servidor diz que está. Quem deixou de ter acesso a tudo não fica com os nomes no aparelho. */
+function sessaoNova(s: Sessao) {
+  guardarSessao(s)
+  por({ ligacao: s.ligado ? 'dentro' : 'fora', sessao: s })
+  if (!s.ligado || editor(s)) return
+  const e = estadoAtual()
+  esquecerMemoria()
+  if (e.pessoas.length || Object.keys(e.meses).length || e.locais.length) substituir(estadoVazio())
+}
+
 export async function verSessao(): Promise<void> {
   try {
     const s = await pedir<Sessao>('GET', '/sessao')
     localStorage.setItem(CHAVE_SERVIDOR, '1')
     if (!s.ligado && nuvem.sessao?.eu) { acabou(s); return }
-    guardarSessao(s)
-    por({ ligacao: s.ligado ? 'dentro' : 'fora', sessao: s })
+    // Alguém entrou com outra conta e a app fechou-se antes de dar por isso. O que cá está é da conta de antes.
+    if (s.ligado && nuvem.sessao?.eu && nuvem.sessao.eu.pessoa !== s.eu?.pessoa) { await entrou(); return }
+    sessaoNova(s)
     if (s.ligado && editor(s)) await sincronizar()
   } catch (x) {
     if (nuvem.ligacao === 'dentro') { por({ estado: 'sem-rede' }); return }
@@ -96,7 +134,8 @@ export async function verSessao(): Promise<void> {
 
 const TIPOS: Record<string, { ler: string[]; escrever: string[]; soNome?: string[] } | undefined> = regras.registos
 /** Com os acessos da sessão de agora. */
-const possoVer = (chave: string) => { const t = TIPOS[chave.slice(0, chave.indexOf('/'))]; return !!t && [...t.ler, ...(t.soNome ?? [])].some((a) => nuvem.sessao?.eu?.pode.includes(a as never)) }
+const veCom = (chave: string, pode: string[]) => { const t = TIPOS[chave.slice(0, chave.indexOf('/'))]; return !!t && [...t.ler, ...(t.soNome ?? [])].some((a) => pode.includes(a)) }
+const possoVer = (chave: string) => veCom(chave, nuvem.sessao?.eu?.pode ?? [])
 const possoEscrever = (chave: string) => { const t = TIPOS[chave.slice(0, chave.indexOf('/'))]?.escrever ?? []; return t.some((a) => nuvem.sessao?.eu?.pode.includes(a as never)) }
 
 function porEnviar(m: Memoria) {
@@ -132,19 +171,29 @@ async function umaVolta() {
   const m = lerMemoria(), acessosAntes = m.acessos
   // A primeira vez só recebe. Se enviasse, os cargos e a folha de origem iam por cima dos que lá estão.
   const primeira = porReceber(m)
-  const enviar = primeira ? [] : porEnviar(m)
+  // Esta versão conhece coisas que a de antes deitava fora. Lê outra vez o que cá estava e pede tudo, antes de enviar.
+  const atualizada = m.formato !== FORMATO
+  if (atualizada) { for (const [chave, b] of Object.entries(m.base)) b.d = lerRegisto(chave, b.d); m.ate = 0; m.formato = FORMATO }
+  // Com acessos novos, o que cá está dessas listas é de origem e não do que lá está. Também só se recebe.
+  const tinha = m.recebeu && m.acessos ? m.acessos.split(',') : undefined, acessosDeAgora = [...(nuvem.sessao?.eu?.pode ?? [])].sort().join(',')
+  const jaVia = (chave: string) => !tinha || veCom(chave, tinha)
+  const enviar = primeira || atualizada || (tinha && m.pode !== acessosDeAgora) ? [] : porEnviar(m)
+  // O que estava por seguir numa lista que entretanto deixou de ser desta conta perde-se, e isso diz-se.
+  const perdidas = tinha ? [...registos(estadoAtual())].filter(([chave, d]) => jaVia(chave) && !possoEscrever(chave) && TIPOS[chave.slice(0, chave.indexOf('/'))]?.escrever.some((a) => tinha.includes(a)) && !igual(m.base[chave]?.d, d)).length : 0
   por({ estado: enviar.length ? 'a-guardar' : nuvem.estado === 'guardado' ? 'guardado' : 'a-guardar', aReceber: primeira })
   let r: Trocado
   try {
     r = await pedir<Trocado>('POST', '/sincronizar', {
-      desde: m.ate, acessos: m.acessos,
+      desde: m.ate, acessos: m.acessos, formato: FORMATO,
       mudancas: enviar.map((x) => ({ tipo: x.chave.slice(0, x.chave.indexOf('/')), id: x.chave.slice(x.chave.indexOf('/') + 1), base: x.base, dados: x.dados })),
     })
   } catch (x) {
     if (x instanceof SemRede) { por({ estado: 'sem-rede', aReceber: primeira }); return }
     if (x instanceof ErroDoServidor && x.estado === 401) { acabou(); return }
     // Se perdeu o acesso a meio, a sessão nova diz o que ainda pode fazer.
-    if (x instanceof ErroDoServidor && x.estado === 403) { const s = await pedir<Sessao>('GET', '/sessao').catch(() => undefined); if (s) { guardarSessao(s); por({ sessao: s }) } }
+    if (x instanceof ErroDoServidor && x.estado === 403) { const s = await pedir<Sessao>('GET', '/sessao').catch(() => undefined); if (s?.ligado) sessaoNova(s); if (s?.ligado && !editor(s)) return }
+    // O servidor já tem uma versão mais nova do que a que está aberta. Abre-a sozinha, uma vez.
+    if (x instanceof ErroDoServidor && x.estado === 426 && abrirVersaoNova()) return
     console.error(x)
     por({ estado: 'erro', erro: (x as Error).message, aReceber: primeira })
     return
@@ -155,7 +204,7 @@ async function umaVolta() {
   const chegadas: Chegada[] = [], vieram = new Set<string>(), aqui = registos(estadoAtual())
   // O que o servidor recusou volta ao que lá está, e no que esta conta não pode escrever manda sempre o servidor. Sem
   // isto, uma mudança que nunca pode seguir ficava aqui para sempre a tapar as novidades.
-  const antesDe = (chave: string) => (recusados.has(chave) ? undefined : possoEscrever(chave) ? m.base[chave]?.d : aqui.get(chave))
+  const antesDe = (chave: string) => (recusados.has(chave) ? undefined : possoEscrever(chave) && jaVia(chave) ? m.base[chave]?.d : aqui.get(chave))
   for (const n of r.novos) {
     const chave = `${n.tipo}/${n.id}`, agora = lerRegisto(chave, n.dados)
     vieram.add(chave)
@@ -165,9 +214,10 @@ async function umaVolta() {
   // Numa volta completa, o que não veio foi apagado ou deixou de se poder ver.
   if (r.tudo) for (const chave of Object.keys(m.base)) if (!vieram.has(chave)) { chegadas.push({ chave, antes: antesDe(chave), agora: undefined }); delete m.base[chave] }
   // O que está aqui e esta conta já não pode ver nem mudar também sai, mesmo que nunca tenha chegado ao servidor.
-  if (r.tudo && !primeira) for (const chave of aqui.keys()) if (!vieram.has(chave) && !possoVer(chave) && !chegadas.some((c) => c.chave === chave)) chegadas.push({ chave, antes: aqui.get(chave), agora: undefined })
+  if (r.tudo && !primeira) for (const chave of aqui.keys()) if (!vieram.has(chave) && (!possoVer(chave) || !jaVia(chave)) && !chegadas.some((c) => c.chave === chave)) chegadas.push({ chave, antes: aqui.get(chave), agora: undefined })
   m.ate = r.ate
   m.acessos = r.acessos
+  m.pode = acessosDeAgora
   m.recebeu = true
   m.comConta = r.comConta ?? []
   delete m.trazer
@@ -179,12 +229,12 @@ async function umaVolta() {
   // Com outros acessos, desfazer trazia de volta o que esta conta já não pode ver.
   if (r.tudo && m.acessos !== acessosAntes) semVolta()
   // Se o estado não coube no aparelho, a memória também não avança, para as duas continuarem a dizer o mesmo.
-  if (!lojaAtual().falhaGuardar) try { localStorage.setItem(CHAVE, JSON.stringify(m)) } catch { /* na volta seguinte vem tudo de novo */ }
-  por({ estado: 'guardado', erro: undefined, aReceber: false, comConta: m.comConta, recado: recusados.size ? 'Quem tem conta na app só sai da lista depois de lhe tirares a conta.' : undefined })
+  if (!lojaAtual().falhaGuardar) guardarMemoria(m)
+  por({ estado: 'guardado', erro: undefined, aReceber: false, comConta: m.comConta, recado: recusados.size ? 'Quem tem conta na app só sai da lista depois de lhe tirares a conta.' : perdidas ? 'A tua conta deixou de poder mudar algumas coisas. O que tinhas mudado nelas e ainda não tinha seguido ficou sem efeito.' : undefined })
   // Deram ou tiraram acessos a esta conta. O menu e os botões vêm da sessão, por isso pede-se outra vez.
   if (r.acessos !== [...(nuvem.sessao?.eu?.pode ?? [])].sort().join(',')) {
     const s = await pedir<Sessao>('GET', '/sessao').catch(() => undefined)
-    if (s?.ligado) { guardarSessao(s); por({ sessao: s }) }
+    if (s?.ligado) sessaoNova(s)
   }
   if (r.conflitos.length || porEnviar(m).length) outraVez = true
 }
@@ -198,6 +248,17 @@ export async function emDia(): Promise<boolean> {
     if (nuvem.estado === 'guardado' && !faltaEnviar()) return true
   }
   return false
+}
+
+const CHAVE_ABRIU = 'saidas-abriu-versao-nova'
+/** Uma vez em cada dez minutos, para nunca ficar a abrir sem parar se a versão nova ainda não chegou a este aparelho. */
+function abrirVersaoNova(): boolean {
+  try {
+    if (lojaAtual().falhaGuardar || Date.now() - Number(sessionStorage.getItem(CHAVE_ABRIU) ?? 0) < 600_000) return false
+    sessionStorage.setItem(CHAVE_ABRIU, String(Date.now()))
+  } catch { return false }
+  location.reload()
+  return true
 }
 
 let relogio: ReturnType<typeof setTimeout>
@@ -243,13 +304,15 @@ export async function entrou(nova?: { levar: boolean; eu?: Pessoa }) {
     substituir(estadoVazio())
   }
   if (nova?.eu) substituir({ ...estadoAtual(), pessoas: [...estadoAtual().pessoas, nova.eu] })
-  localStorage.setItem(CHAVE, JSON.stringify({ ...memoriaVazia(), trazer: !!nova }))
+  guardarMemoria({ ...memoriaVazia(), trazer: !!nova })
   guardarSessao(s)
   por({ ligacao: 'dentro', sessao: s, estado: 'a-guardar', aReceber: !nova && editor(s) })
   await sincronizar()
 }
 
-export const faltaEnviar = () => { const m = lerMemoria(); return nuvem.ligacao === 'dentro' && editor() && !porReceber(m) ? porEnviar(m).length : 0 }
+export const faltaEnviar = () => (nuvem.ligacao === 'dentro' ? porSeguir() : 0)
+/** O mesmo, com a sessão acabada. É o que se perdia se outra pessoa entrasse neste aparelho. */
+export const porSeguir = () => { const m = lerMemoria(); return editor() && !porReceber(m) ? porEnviar(m).length : 0 }
 
 /** Sai e limpa este aparelho, para o próximo que o use não ver os nomes. */
 export async function sair() {
@@ -259,7 +322,7 @@ export async function sair() {
   limparAparelho()
 }
 export function limparAparelho() {
-  localStorage.removeItem(CHAVE)
+  esquecerMemoria()
   localStorage.removeItem('saidas-meu')
   localStorage.removeItem(ANTES)
   for (const k of Object.keys(localStorage)) if (k.startsWith('saidas-ao-campo-ilegivel')) localStorage.removeItem(k)

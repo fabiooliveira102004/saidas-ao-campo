@@ -132,3 +132,137 @@ describe('contas com acesso parcial e falhas de ligação', () => {
     expect(mudancasDeAusencias(l, [l[0], { ...l[1], ate: '2026-12-07' }, { id: 'n', de: '2026-12-20', ate: '2026-12-21' }])).toEqual({ ausencias: [{ ...l[1], ate: '2026-12-07' }, { id: 'n', de: '2026-12-20', ate: '2026-12-21' }], conhecidas: ['c'] })
   })
 })
+
+describe('o que a revisão encontrou', () => {
+  it('depois de uma versão antiga, recebe primeiro e não escreve por cima do que ela não conhecia', async () => {
+    pode = ['programa', 'pessoas']
+    outroPoe('pessoa/rui', { ...P('rui', 'Rui'), manhas: [6], tardes: [], feriados: false }); outroPoe('local/l1', { id: 'l1', nome: 'Casa', mapa: 'https://maps.app.goo.gl/x' })
+    const a = await carregar(); await a.entrou(); await esperar()
+    // Como a app de antes deixava isto escrito. Sem os campos novos, sem os locais e já à frente deles.
+    const m = JSON.parse(guardado.get('saidas-nuvem')!), e = JSON.parse(guardado.get('saidas-ao-campo')!)
+    for (const p of [m.base['pessoa/rui'].d, e.pessoas[0]]) { delete p.manhas; delete p.tardes; delete p.feriados }
+    delete m.base['local/l1']; delete m.formato; e.locais = []
+    guardado.set('saidas-nuvem', JSON.stringify(m)); guardado.set('saidas-ao-campo', JSON.stringify(e)); recebidas = []
+    vi.resetModules(); vi.stubGlobal('window', { addEventListener: () => {} })
+    const b = await carregar(); await b.sincronizar(); await esperar()
+    expect(recebidas).toEqual([])
+    expect(b.estadoAtual().pessoas[0]).toMatchObject({ manhas: [6], tardes: [], feriados: false })
+    expect(b.estadoAtual().locais.map((l) => l.nome)).toEqual(['Casa'])
+    b.mudar((x) => { x.pessoas[0].nome = 'Rui Dias' }); await b.sincronizar(); await esperar()
+    expect(reg.get('pessoa/rui')!.d).toMatchObject({ nome: 'Rui Dias', manhas: [6] })
+  })
+  it('quem recebe mais acessos com a app fechada não repõe a folha nem os cargos de origem', async () => {
+    pode = ['contas']; outroPoe('geral/folha', { titulo: 'O nosso programa' }); outroPoe('cargo/anciao', { id: 'anciao', nome: 'Anciãos da casa', tipo: 'nomeacao' }); outroPoe('pessoa/rui', { ...P('rui', 'Rui'), manhas: [6] })
+    const a = await carregar(); await a.entrou(); await esperar()
+    pode = ['contas', 'pessoas', 'programa']; recebidas = []
+    vi.resetModules(); vi.stubGlobal('window', { addEventListener: () => {} })
+    const b = await carregar(); await b.verSessao(); await esperar()
+    // O que o servidor não tinha pode ir. O que lá estava, não.
+    expect(recebidas.map((m) => `${m.tipo}/${m.id}`).filter((k) => /cargo|pessoa|folha/.test(k))).toEqual([])
+    expect(reg.get('geral/folha')!.d.titulo).toBe('O nosso programa')
+    expect(b.estadoAtual().folha.titulo).toBe('O nosso programa')
+    expect(b.estadoAtual().cargos.map((c) => c.nome)).toEqual(['Anciãos da casa'])
+    expect(b.estadoAtual().pessoas[0].manhas).toEqual([6])
+  })
+  it('quem fica sem acessos não fica com os nomes no aparelho', async () => {
+    pode = ['programa', 'pessoas']; outroPoe('pessoa/rui', P('rui', 'Rui'))
+    const a = await carregar(); await a.entrou(); await esperar()
+    expect(guardado.get('saidas-ao-campo')).toContain('Rui')
+    pode = []; await a.verSessao(); await esperar()
+    expect([guardado.get('saidas-ao-campo')?.includes('Rui'), guardado.has('saidas-nuvem')]).toEqual([false, false])
+  })
+  it('se outra conta entrou e a app se fechou a meio, não mistura as duas', async () => {
+    pode = ['programa', 'pessoas']; outroPoe('pessoa/rui', P('rui', 'Rui'))
+    const a = await carregar(); await a.entrou(); await esperar()
+    eu = { pessoa: 'outro', email: 'b@x.test' }; pode = ['pessoas']; reg.clear(); outroPoe('pessoa/ana', P('ana', 'Ana'))
+    vi.resetModules(); vi.stubGlobal('window', { addEventListener: () => {} })
+    const b = await carregar(); recebidas = []; await b.verSessao(); await esperar()
+    expect(b.estadoAtual().pessoas.map((p) => p.nome)).toEqual(['Ana'])
+    expect(recebidas.filter((m) => m.id === 'rui')).toEqual([])
+  })
+  it('as fotografias não se guardam duas vezes, e mexer noutra coisa do local não as estraga', async () => {
+    const foto = 'data:image/jpeg;base64,' + 'A'.repeat(4000)
+    pode = ['programa', 'pessoas']; outroPoe('local/l1', { id: 'l1', nome: 'Casa', fotos: [foto] })
+    const a = await carregar(); await a.entrou(); await esperar()
+    expect(guardado.get('saidas-nuvem')).not.toContain('AAAA')
+    recebidas = []; await a.sincronizar(); await esperar(); expect(recebidas).toEqual([])
+    a.mudar((e) => { e.locais[0].nome = 'Casa nova' }); await a.sincronizar(); await esperar()
+    expect(reg.get('local/l1')!.d).toMatchObject({ nome: 'Casa nova', fotos: [foto] })
+    outroPoe('local/l1', { id: 'l1', nome: 'Casa nova', fotos: [] }); await a.sincronizar(); await esperar()
+    expect(a.estadoAtual().locais[0].fotos ?? []).toEqual([])
+  })
+  it('sem espaço para a memória, o que se mudou não volta atrás', async () => {
+    pode = ['programa', 'pessoas']; outroPoe('pessoa/rui', P('rui', 'Rui'))
+    const por = localStorage.setItem
+    localStorage.setItem = (k: string, v: string) => { if (k === 'saidas-nuvem' && v.includes('"recebeu"')) throw new Error('cheio'); por(k, v) }
+    const a = await carregar(); await a.entrou(); await esperar()
+    a.mudar((e) => { e.pessoas[0].nome = 'Rui Dias' }); await a.sincronizar(); await esperar()
+    expect(a.estadoAtual().pessoas[0].nome).toBe('Rui Dias')
+    expect(reg.get('pessoa/rui')!.d.nome).toBe('Rui Dias')
+  })
+  it('uma mudança que já não pode seguir diz-se', async () => {
+    pode = ['programa', 'pessoas']; outroPoe('pessoa/rui', P('rui', 'Rui'))
+    const a = await carregar(); await a.entrou(); await esperar()
+    falha = 'rede'; a.mudar((e) => { e.pessoas[0].nome = 'Rui Dias' }); await a.sincronizar(); await esperar()
+    falha = undefined; pode = ['programa']; await a.verSessao(); await esperar()
+    expect(a.nuvemAtual().recado).toContain('ficou sem efeito')
+    expect(a.estadoAtual().pessoas[0].nome).toBe('Rui')
+  })
+  it('se os registos ganharem campos ou tipos, o formato tem de subir', async () => {
+    const { novaPessoa } = await import('../src/dados/pessoas'), { LISTAS } = await import('../src/dados/listas'), { estadoVazio } = await import('../src/dados/inicial'), e = estadoVazio()
+    // Se isto falhar, sobe o "formato" no acessos.json e no pedido dos testes do servidor, e só depois muda o que está aqui.
+    expect({ formato: regras.formato, pessoa: Object.keys(novaPessoa('A')).sort(), folha: Object.keys(e.folha).sort(), opcoes: Object.keys(e.opcoes).sort(), listas: Object.keys(LISTAS).sort() }).toMatchInlineSnapshot(`
+      {
+        "folha": [
+          "alturaLinha",
+          "cabDia",
+          "cabLocal",
+          "cor",
+          "corDia",
+          "destacarFeriados",
+          "faixas",
+          "icone",
+          "letra",
+          "linhaVazia",
+          "linhas",
+          "maiusculas",
+          "modelo",
+          "mostrarAnulados",
+          "papel",
+          "rodape",
+          "tamanho",
+          "textoPorAtribuir",
+          "titulo",
+        ],
+        "formato": 2,
+        "listas": [
+          "cargo",
+          "escala",
+          "feriado",
+          "grupo",
+          "local",
+          "pausa",
+          "resposta",
+          "reuniao",
+          "tarefa",
+          "territorio",
+          "turno",
+          "visita",
+        ],
+        "opcoes": [],
+        "pessoa": [
+          "ativo",
+          "ausencias",
+          "cargos",
+          "entra",
+          "feriados",
+          "id",
+          "manhas",
+          "maxMes",
+          "nome",
+          "tardes",
+        ],
+      }
+    `)
+  })
+})

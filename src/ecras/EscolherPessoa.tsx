@@ -23,14 +23,18 @@ interface Props {
   primeiro?: string
   /** Estas pessoas aparecem antes das outras. */
   antes?: string[]
+  /** E estas logo a seguir. */
+  depois?: string[]
+  /** Para deixar o lugar vazio. */
+  tirar?: { t: string; f: () => void }
 }
 
-export function EscolherPessoa({ titulo, sub, ativas, varias, escolher, fechar, info, podeCriar = true, primeiro, antes = [] }: Props) {
+export function EscolherPessoa({ titulo, sub, ativas, varias, escolher, fechar, info, podeCriar = true, primeiro, antes = [], depois = [], tirar }: Props) {
   const e = useEstado()
   const [procura, setProcura] = useState('')
   const comTeclado = useLargo(800)
   const p = simples(procura)
-  const lista = e.pessoas.filter((x) => simples(x.nome).includes(p)).sort((a, b) => Number(antes.includes(b.id)) - Number(antes.includes(a.id)) || (primeiro ? Number(entra(b, primeiro)) - Number(entra(a, primeiro)) : 0) || a.nome.localeCompare(b.nome, 'pt'))
+  const lista = e.pessoas.filter((x) => simples(x.nome).includes(p)).sort((a, b) => Number(antes.includes(b.id)) - Number(antes.includes(a.id)) || Number(depois.includes(b.id)) - Number(depois.includes(a.id)) || (primeiro ? Number(entra(b, primeiro)) - Number(entra(a, primeiro)) : 0) || a.nome.localeCompare(b.nome, 'pt'))
   const um = (id: string) => { escolher(id); if (!varias) fechar() }
   const criar = () => {
     const n = novaPessoa(procura.trim(), { entra: [] })
@@ -40,7 +44,7 @@ export function EscolherPessoa({ titulo, sub, ativas, varias, escolher, fechar, 
     um(n.id)
   }
   return (
-    <Janela titulo={titulo} sub={sub} fechar={fechar}>
+    <Janela titulo={titulo} sub={sub} fechar={fechar} rodape={tirar && <Botao tipo="leve" onClick={() => { tirar.f(); fechar() }}>{tirar.t}</Botao>}>
       <input className="procura" type="search" autoFocus={comTeclado} value={procura} placeholder="Procurar pessoa" aria-label="Procurar pessoa" onChange={(ev) => setProcura(ev.target.value)}
         onKeyDown={(ev) => { if (ev.key === 'Enter' && lista.length && p) { ev.preventDefault(); um(lista[0].id); setProcura('') } }} />
       <ul className="candidatos">

@@ -2,7 +2,10 @@ import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
 
-/** Faz o sw.js com a lista exata dos ficheiros, para a app abrir sem internet logo à segunda vez. */
+/**
+ * Faz o sw.js com a lista exata dos ficheiros, para a app abrir sem internet logo à segunda vez. O servidor adormece e demora
+ * quase um minuto a acordar. Se não responder em três segundos, ou responder com a página de espera, abre a que já cá está.
+ */
 const semRede = (): Plugin => ({
   name: 'sem-rede',
   apply: 'build',
@@ -16,7 +19,7 @@ self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('saidas-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())))
 self.addEventListener('fetch',e=>{const r=e.request;const u=new URL(r.url);if(r.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith(new URL('./api/',self.registration.scope).pathname)||u.pathname.endsWith('/saude'))return
 const juntar=(k,x)=>{if(x.ok){const y=x.clone();e.waitUntil(caches.open(V).then(c=>c.put(k,y)))}return x}
-if(r.mode==='navigate'){e.respondWith(fetch(r).then(x=>juntar('./',x)).catch(()=>caches.match('./')));return}
+if(r.mode==='navigate'){const daqui=()=>caches.match('./');let serviu=false;const rede=fetch(r).then(async x=>{if(serviu)return x;if(x.ok)return juntar('./',x);return(await daqui())||x});e.respondWith(Promise.race([rede,new Promise(f=>setTimeout(f,3000)).then(async()=>{const x=await daqui();if(x)serviu=true;return x||rede})]).catch(async()=>(await daqui())||Response.error()));return}
 e.respondWith(caches.match(r,{ignoreVary:true,ignoreSearch:true}).then(x=>x||fetch(r).then(y=>juntar(r,y))))})
 `,
     })

@@ -6,7 +6,7 @@ import { feriadosCom, feriadosEntre, gruposDoLocal, gruposVivos, juntarIguais, l
 import { mudar, useEstado } from '../dados/loja'
 import { dataPorExtenso, locaisEmUso } from '../dados/mudancas'
 import type { Datado, DiaSemana, Pausa, Regra, Reuniao, SaidaFeriados, TipoReuniao } from '../dados/tipos'
-import { Botao, BotaoIcone, dizer, Interruptor } from '../ui/base'
+import { Botao, BotaoIcone, CampoData, dizer, Interruptor } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { EditarRegra, quandoVale } from './EditarRegra'
 import { EditarFeriados, EditarLocal, EditarReuniao, JuntarPausa, naParte, type NoAno } from './HorarioJanelas'
@@ -137,7 +137,7 @@ export function Horario() {
               <Botao icone="mais" onClick={() => setAberto({ t: 'feriados' })}>Há saída nos feriados</Botao>
             </>
           )}
-          <label className="feriado do-concelho">Feriado do concelho<input type="date" value={e.opcoes.feriado ? `${ano}-${e.opcoes.feriado}` : ''} onChange={(ev) => { const v = ev.target.value; mudar((x) => acertarDatas(x, hoje, () => { if (v) x.opcoes.feriado = v.slice(5); else delete x.opcoes.feriado }), 'feriado') }} /></label>
+          <CampoData rotulo="Feriado do concelho" classe="feriado do-concelho" limpa valor={e.opcoes.feriado ? `${ano}-${e.opcoes.feriado}` : ''} mudar={(v) => mudar((x) => acertarDatas(x, hoje, () => { if (v) x.opcoes.feriado = v.slice(5); else delete x.opcoes.feriado }))} />
         </section>
 
         {locais.length > 0 && (

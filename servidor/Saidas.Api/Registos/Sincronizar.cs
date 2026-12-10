@@ -8,7 +8,7 @@ using Saidas.Api.Dados;
 namespace Saidas.Api.Registos;
 
 public sealed record Mudanca(string? Tipo, string? Id, long Base, JsonElement? Dados);
-public sealed record PedidoSincronizar(long Desde, string? Acessos, Mudanca[]? Mudancas);
+public sealed record PedidoSincronizar(long Desde, string? Acessos, Mudanca[]? Mudancas, int Formato = 0);
 public sealed record RegistoLido(string Tipo, string Id, long Versao, JsonNode? Dados);
 public sealed record Resposta(long Ate, string Acessos, bool Tudo, RegistoLido[] Novos, string[] Conflitos, string[] Recusados, string[]? ComConta);
 
@@ -38,6 +38,7 @@ internal static partial class Sincronizar
     {
         var eu = c.Eu();
         if (eu.Pode.Length == 0) throw new Recusa(403, "A tua conta só vê os programas publicados.");
+        if (p.Formato < Acessos.Formato) throw new Recusa(426, "Há uma versão nova da app. Fecha-a e volta a abrir.");
         var mudancas = p.Mudancas ?? [];
         if (mudancas.Length > MaxMudancas) throw new Recusa(413, "São demasiadas mudanças de uma vez.");
         foreach (var m in mudancas) Validar(m, eu);

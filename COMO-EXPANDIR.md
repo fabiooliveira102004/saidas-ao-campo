@@ -32,6 +32,8 @@ O servidor e a app leem este mesmo ficheiro. O acesso novo aparece sozinho na fi
 
 Nas pessoas há ainda `soNome`. Quem só tem esse acesso recebe o nome e mais nada, e o servidor corta o resto antes de enviar. É assim que o administrador dá acessos sem ver cargos, grupos ou disponibilidade.
 
+Sobe também o número `formato`, no cimo do ficheiro, sempre que um registo ganhe um campo ou apareça um registo novo. Uma app antiga ainda aberta apagava o que não conhece, e com o número mudado o servidor manda-a atualizar primeiro. Há um teste que falha se isto ficar esquecido.
+
 ### 2. `src/dados/tipos.ts`, como é
 
 ```ts

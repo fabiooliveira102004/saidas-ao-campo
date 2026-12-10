@@ -61,7 +61,13 @@ internal static class Entradas
         api.MapGet("/sessao", Sessao);
 
         var dentro = api.MapGroup("").AddEndpointFilter<ComSessao>();
-        dentro.MapPost("/sair", async (SignInManager<Utilizador> entrada) => { await entrada.SignOutAsync(); return Results.Ok(new { bem = true }); });
+        dentro.MapPost("/sair", async (HttpContext c, SignInManager<Utilizador> entrada) =>
+        {
+            await entrada.SignOutAsync();
+            // As fotografias dos locais ficavam guardadas no navegador de quem já saiu.
+            c.Response.Headers["Clear-Site-Data"] = "\"cache\"";
+            return Results.Ok(new { bem = true });
+        });
         dentro.MapPost("/senha", MudarSenha).RequireRateLimiting("entrar");
         dentro.MapGet("/contas", Listar);
         dentro.MapPut("/contas/{pessoa}", Guardar);

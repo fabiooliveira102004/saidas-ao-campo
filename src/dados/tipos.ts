@@ -32,6 +32,8 @@ export interface Pessoa {
   nome: string
   /** Como aparece na folha. Vazio = nome inteiro. */
   curto?: string
+  /** Opcional. Nunca sai no PDF nem chega a quem só vê o programa. */
+  telefone?: string
   cargos: string[]
   /** Grupo de serviço de campo. */
   grupo?: string
@@ -133,7 +135,11 @@ export interface Tarefa {
   meses: number[]
   /** Meses em que já está feita. */
   feitas: string[]
+  /** Primeiro mês em que conta, AAAA-MM. Um lembrete criado a meio do mês não aparece logo atrasado. */
+  desde?: string
 }
+/** Os avisos que a app faz sozinha e que se podem desligar. */
+export type Aviso = 'visitas' | 'territorios'
 
 /**
  * Uma escala que se repete, como o som ou os indicadores. Cada uma é também uma coisa em que as pessoas entram, e só
@@ -157,6 +163,8 @@ export interface Resposta { id: string; mes: string; saida: string; indice: numb
 export interface Opcoes {
   /** Feriado do concelho, MM-DD. */
   feriado?: string
+  /** Avisos que não se querem no Início. */
+  calados?: Aviso[]
 }
 
 export type Modelo = 'classico' | 'semanas' | 'lista'

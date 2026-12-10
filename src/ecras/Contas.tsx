@@ -149,6 +149,7 @@ export function PaginaContas() {
       <header className="cabeca-pagina"><h1>Contas e acessos</h1><p>{soContas(n) ? 'És administrador. Dás e tiras acessos, e das outras pessoas só vês o nome.' : 'Quem entra na app e o que pode fazer.'}</p></header>
       {falhou && !contas ? <p className="faixa falta"><Icone n="semrede" t={20} />Sem ligação ao servidor. As contas aparecem quando houver internet.</p> : !contas ? <p className="nada">A abrir.</p> : (
         <>
+          {contas.filter((c) => c.pode.includes('contas') && c.ultimaEntrada).length === 1 && <p className="faixa aviso-leve"><Icone n="chave" t={20} /><span>Só uma pessoa que já entrou gere as contas. Se essa palavra-passe se perder, ninguém consegue fazer uma nova. Dá esse acesso a mais alguém de confiança.</span></p>}
           <section><h2>Têm conta</h2><ul className="lista">{com.map(linha)}</ul></section>
           <section>
             <h2>Sem conta</h2>

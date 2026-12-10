@@ -15,10 +15,12 @@ public static class Acessos
 
     /// <summary>SoNome é de quem precisa de saber que a pessoa existe e mais nada.</summary>
     private sealed record Regra(string[] Ler, string[] Escrever, string[]? SoNome);
-    private sealed record Ficheiro(Dictionary<string, JsonElement> Acessos, Dictionary<string, Regra> Registos);
+    private sealed record Ficheiro(int Formato, Dictionary<string, JsonElement> Acessos, Dictionary<string, Regra> Registos);
 
     private static readonly Ficheiro Lido = Ler();
     public static string[] Todos { get; } = [.. Lido.Acessos.Keys];
+    /// <summary>Sobe quando os registos ganham campos ou tipos. Uma app de antes não os conhece, e ao gravar deitava-os fora.</summary>
+    public static int Formato => Lido.Formato;
 
     private static Ficheiro Ler()
     {

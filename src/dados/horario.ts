@@ -24,6 +24,12 @@ export function trocarNoTempo<T extends Datado>(lista: T[], qual: string | undef
   return { inicio, fim }
 }
 
+/** O que se cria agora acaba na véspera do que já estava marcado para depois. Senão valiam os dois ao mesmo tempo. */
+export function ateAoSeguinte(lista: Datado[], { desde, ate }: Prazo): Prazo {
+  const depois = lista.flatMap((x) => (x.de && x.de > desde ? [somarDias(x.de, -1)] : [])).sort()[0]
+  return { desde, ate: [ate, depois].filter((x) => x !== undefined).sort()[0] }
+}
+
 /** Duas versões seguidas que ficaram iguais passam a ser uma, para o horário não dizer que muda quando não muda. */
 export function juntarIguais<T extends Datado & { grupos?: string[][] }>(lista: T[]) {
   const forma = (x: T) => ({ ...x, id: '', de: '', ate: '', grupos: x.grupos?.map((g) => [...g].sort()) ?? [] })
@@ -116,6 +122,28 @@ export const REUNIOES: { v: TipoReuniao; t: string; curto: string; dia: Reuniao[
   { v: 'fim', t: 'Reunião do fim de semana', curto: 'Fim de semana', dia: 0, hora: '10:00' },
 ]
 export const reunioesEntre = (e: Estado, tipo: TipoReuniao, de: string, ate?: string) => e.reunioes.filter((r) => r.tipo === tipo && (!r.ate || r.ate >= de) && (!ate || !r.de || r.de <= ate)).sort((a, b) => (a.de ?? '').localeCompare(b.de ?? ''))
+/**
+ * Muda uma reunião a partir de uma data. Sem `qual` é uma que ainda não existia. As escalas que seguem as reuniões vão
+ * atrás dela, com quem já lá estava, se `escalas` o permitir.
+ */
+export function mudarReuniao(e: Estado, qual: string | undefined, agora: Reuniao | undefined, prazo: Prazo, novoId: () => string, escalas = true) {
+  const velha = structuredClone(e.reunioes.find((r) => r.id === qual))
+  if (!velha && agora) {
+    // Se a do ano que vem já estava escrita, esta vale até à véspera.
+    const { desde, ate } = ateAoSeguinte(e.reunioes.filter((r) => r.tipo === agora.tipo), prazo)
+    e.reunioes.push({ ...agora, ...(desde && { de: desde }), ...(ate && { ate }) })
+  } else trocarNoTempo(e.reunioes, qual, agora, prazo, novoId)
+  juntarIguais(e.reunioes)
+  if (!velha || !agora || velha.dia === agora.dia || !escalas) return
+  const salto = ((agora.dia - velha.dia + 10) % 7) - 3
+  for (const s of e.escalas.filter((x) => x.reunioes)) for (const data of Object.keys(s.feita).sort()) {
+    if (data < prazo.desde || (prazo.ate && data > prazo.ate) || diaSemana(data) !== velha.dia || !valeEm(velha, data) || haReuniao(e, data, velha.dia)) continue
+    const nova = somarDias(data, salto), cheia = (d: string) => s.feita[d]?.some((n) => n.d || n.t)
+    if (!cheia(data) || cheia(nova) || !haReuniao(e, nova, diaSemana(nova))) continue
+    s.feita[nova] = s.feita[data]
+    delete s.feita[data]
+  }
+}
 export const haReuniao = (e: Pick<Estado, 'reunioes'>, data: string, dia: number) => e.reunioes.some((r) => r.dia === dia && valeEm(r, data))
 
 const minutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3))
@@ -133,7 +161,7 @@ export const reuniaoNaSaida = (e: Pick<Estado, 'reunioes'>, r: Regra, de: string
 
 export const feriadosEntre = (e: Estado, de: string, ate?: string) => e.feriados.filter((f) => (!f.ate || f.ate >= de) && (!ate || !f.de || f.de <= ate)).sort((a, b) => (a.de ?? '').localeCompare(b.de ?? ''))
 export function mudarFeriados(e: Estado, qual: string | undefined, agora: SaidaFeriados | undefined, prazo: Prazo, novoId: () => string) {
-  acertarDatas(e, prazo.desde, () => { trocarNoTempo(e.feriados, qual, agora, prazo, novoId) })
+  acertarDatas(e, prazo.desde, () => { trocarNoTempo(e.feriados, qual, agora, qual ? prazo : ateAoSeguinte(e.feriados, prazo), novoId) })
 }
 /** Se nesta altura não há saída nessa parte da semana. */
 export const pausaEm = (e: Estado, dia: DiaSemana, parte: Parte, de: string, ate: string) => e.pausas.find((p) => p.dia === dia && p.parte === parte && p.de <= ate && p.ate >= de)

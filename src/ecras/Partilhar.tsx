@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { tituloMes } from '../dados/calendario'
 import { verificar } from '../dados/distribuir'
 import { useEstado } from '../dados/loja'
+import { paraWhatsApp } from '../dados/telefone'
 import { excelDoMes, guardar, imagemDoMes, mapasDoMes, mensagens, pdfDoMes, podePartilhar, textoGrupo } from '../folha/exportar'
 import { Botao, dizer, Interruptor, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
@@ -83,13 +84,13 @@ export function Partilhar({ chave, fechar }: { chave: string; fechar: () => void
         <section className="por-dirigente">
           <div>
             <h3>Recado para cada dirigente</h3>
-            <p>Só com os dias de cada um, para ninguém se esquecer.</p>
+            <p>Só com os dias de cada um, para ninguém se esquecer. Com o telefone na ficha, abre logo a conversa dessa pessoa.</p>
           </div>
           <ul>
             {lista.map((m) => (
               <li key={m.id}>
                 <span><strong>{m.nome}</strong> {m.vezes === 1 ? '1 saída' : `${m.vezes} saídas`}{m.resposta && `, ${m.resposta}`}</span>
-                {partilha && <Botao tipo="leve" icone="enviar" aria-label={`Enviar a ${m.nome}`} onClick={() => enviar({ text: m.texto })} />}
+                {m.telefone ? <a className="botao leve" href={paraWhatsApp(m.telefone, m.texto)} target="_blank" rel="noreferrer" aria-label={`Enviar a ${m.nome} no WhatsApp`}><Icone n="mensagem" t={20} /><span>WhatsApp</span></a> : partilha && <Botao tipo="leve" icone="enviar" aria-label={`Enviar a ${m.nome}`} onClick={() => enviar({ text: m.texto })} />}
                 <Botao tipo="leve" icone="copiar" aria-label={`Copiar o recado de ${m.nome}`} onClick={() => copiar(m.texto, `Recado de ${m.nome} copiado.`)} />
               </li>
             ))}

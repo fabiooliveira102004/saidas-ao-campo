@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { deIso, DIAS, diasNoMes, emparelhar, feriado, maiuscula, MESES, novoId, ordenar } from '../dados/calendario'
 import { mapaDe } from '../dados/horario'
 import { mudar, useEstado } from '../dados/loja'
+import { igual } from '../dados/registos'
 import { diaPorExtenso, efeito, mudancasDoDia, mudarSaida, type Mudanca } from '../dados/mudancas'
 import type { Dia, Estado } from '../dados/tipos'
 import { Botao, BotaoIcone, Campo, dizer, Grupo, Interruptor, Janela } from '../ui/base'
@@ -42,7 +43,10 @@ export function EditarDia({ chave, diaId, fechar }: { chave: string; diaId: stri
   const alterar = (f: (d: Dia) => void, fusao = '') => mudar((x) => f(x.meses[chave].dias.find((d) => d.id === diaId)!), fusao && `${diaId}${fusao}`)
   const data = deIso(dia.data)
   const f = feriado(dia.data, e.opcoes.feriado)
+  /** Um espaço a mais no fim fazia do mesmo sítio outro. */
+  const limpo = { ...dia, locais: dia.locais.map((l) => l.trim()) }
   const sair = () => {
+    if (!igual(limpo.locais, dia.locais)) alterar((d) => { d.locais = limpo.locais }, 'ordem')
     const certo = [...dia.saidas].sort((a, b) => a.hora.localeCompare(b.hora))
     if (certo.some((s, i) => s !== dia.saidas[i])) mudar((x) => { const m = x.meses[chave]; m.dias.find((d) => d.id === diaId)!.saidas.sort((a, b) => a.hora.localeCompare(b.hora)); m.dias = ordenar(m.dias) }, 'ordem')
     fechar()
@@ -50,7 +54,7 @@ export function EditarDia({ chave, diaId, fechar }: { chave: string; diaId: stri
   /** Se mudou o local ou a hora de um dia que vem do horário, pode ser para ficar assim. */
   const perguntar = () => {
     if (dia.anulado || inicial.anulado || dia.data !== inicial.data) return true
-    const m = mudancasDoDia(e, inicial, dia, eram.length === dia.locais.length ? eram : emparelhar(inicial.locais, dia.locais))
+    const m = mudancasDoDia(e, inicial, limpo, eram.length === dia.locais.length ? eram : emparelhar(inicial.locais, limpo.locais))
     if (m.length) setSeguintes(m)
     return !m.length
   }

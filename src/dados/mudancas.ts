@@ -1,4 +1,4 @@
-import { acertarDatas, DIAS, deIso, gerarMes, juntarPalavras, mesmosLocais, MESES, noFeriado, novoId, numeroDia, ordenar, regraVale, somarDias } from './calendario'
+import { acertarDatas, DIAS, deIso, emPausa, gerarMes, idsLivres, juntarPalavras, mesmosLocais, MESES, noFeriado, novoId, numeroDia, ordenar, regraVale, somarDias } from './calendario'
 import { textoNome, vazio } from './distribuir'
 import { feriadosEntre, gruposDepois, locaisDe, localDe, regrasDoDia, regrasEntre, trocarNoTempo, type Prazo } from './horario'
 import { igual } from './registos'
@@ -27,7 +27,12 @@ export const tudoIgual = (r: Regra): Origem => ({ locais: r.locais.map((_, i) =>
  */
 export function mudarSaida(e: Estado, mudanca: Mudanca, prazo: Prazo) {
   const especial = (data: string) => !!noFeriado(e, data)
-  acertarDatas(e, prazo.desde, () => mudarNaSemana(e, mudanca, prazo, especial), especial)
+  const velha = e.regras.find((r) => r.id === mudanca.regra), { agora, de } = mudanca
+  const veio = !velha || !agora || velha.dia !== agora.dia ? [] : agora.horas.flatMap((h, j) => locaisDe(agora).flatMap((l, i): [string, string][] => {
+    const hora = velha.horas[de.horas[j] ?? -1], local = locaisDe(velha)[de.locais[i] ?? (agora.locais.length ? -1 : 0)]
+    return hora === undefined || local === undefined ? [] : [[`${h} ${l}`, `${hora} ${local}`]]
+  }))
+  acertarDatas(e, prazo.desde, () => mudarNaSemana(e, mudanca, prazo, especial), especial, veio)
 }
 
 function mudarNaSemana(e: Estado, { regra, agora, de }: Mudanca, { desde, ate }: Prazo, especial: (data: string) => boolean) {
@@ -37,12 +42,16 @@ function mudarNaSemana(e: Estado, { regra, agora, de }: Mudanca, { desde, ate }:
   if (fim && fim < inicio) return
   const dentro = (data: string) => data >= inicio && (!fim || data <= fim)
   // Antes de mexer no horário, vê que dias já criados são desta saída.
-  const meus = new Map<string, { chave: string; dia: Dia; outros: Regra[] }>()
+  const meus = new Map<string, { chave: string; dia: Dia; outros: Regra[]; jeito: number }>()
   if (velha) for (const m of Object.values(e.meses)) for (const dia of m.dias) {
-    if (!dentro(dia.data) || meus.has(dia.data) || especial(dia.data)) continue
+    if (!dentro(dia.data) || especial(dia.data)) continue
     const donos = regrasDoDia(e, dia)
-    if (donos.some((r) => r.id === velha.id)) meus.set(dia.data, { chave: m.chave, dia, outros: donos.filter((r) => r.id !== velha.id) })
+    if (!donos.some((r) => r.id === velha.id)) continue
+    // Na mesma data pode haver outra saída, do horário ou posta à mão. A que muda é a mais parecida com a que o horário dizia.
+    const jeito = 2 * Number(mesmosLocais(dia.locais, locaisDe(velha))) + dia.saidas.filter((s) => velha.horas.includes(s.hora)).length / velha.horas.length
+    if (jeito > (meus.get(dia.data)?.jeito ?? -1)) meus.set(dia.data, { chave: m.chave, dia, jeito, outros: donos.filter((r) => r.id !== velha.id && mesmosLocais(locaisDe(r), locaisDe(velha))) })
   }
+  const parada = (data: string, hora: string) => emPausa(e, data, hora)
 
   // O que valia até aqui acaba na véspera, e o que é só por uns tempos dá lugar ao que era.
   const tinha = new Set(e.regras.map((r) => r.id)), onde = { inicio: '', fim: undefined as string | undefined, ...trocarNoTempo(e.regras, regra, agora, { desde, ate }, novoId) }
@@ -61,24 +70,26 @@ function mudarNaSemana(e: Estado, { regra, agora, de }: Mudanca, { desde, ate }:
     for (const n of gerarMes(m.chave, [nova!], { ...e, feriados: [] }).dias) {
       if (especial(n.data)) continue
       const irmao = velha && somarDias(n.data, -salto)
-      if (velha && irmao && !especial(irmao) && regraVale(velha, irmao) && dentro(irmao) && e.meses[irmao.slice(0, 7)]) {
-        const meu = meus.get(irmao)
+      const meu = irmao ? meus.get(irmao) : undefined
+      if (velha && irmao && !especial(irmao) && regraVale(velha, irmao) && dentro(irmao) && e.meses[irmao.slice(0, 7)] && (meu || velha.horas.some((h) => !parada(irmao, h)))) {
         // Se alguém já tinha tirado este dia do programa, não volta a aparecer.
         if (!meu || feitos.has(irmao)) continue
         feitos.add(irmao)
         let dia = meu.dia
-        const dosOutros = dia.saidas.filter((s) => !velha.horas.includes(s.hora) && meu.outros.some((r) => r.horas.includes(s.hora)))
-        if (dosOutros.length && dosOutros.length < dia.saidas.length && (irmao !== n.data || !mesmosLocais(locaisDe(velha), locaisDe(nova!)))) {
-          dia = { ...structuredClone(dia), id: novoId(), saidas: dia.saidas.filter((s) => !dosOutros.includes(s)) }
-          meu.dia.saidas = dosOutros
+        // O que também é de outra saída do horário fica onde está. O que só era desta vai com ela.
+        const daOutra = (s: Dia['saidas'][number]) => meu.outros.some((r) => r.horas.includes(s.hora)), ficam = dia.saidas.filter(daOutra)
+        if (ficam.length && (irmao !== n.data || !mesmosLocais(locaisDe(velha), locaisDe(nova!)))) {
+          const vao = dia.saidas.filter((s) => !daOutra(s) || velha.horas.includes(s.hora)).map((s) => (daOutra(s) ? { id: novoId(), hora: s.hora, nomes: s.nomes.map(() => ({})) } : structuredClone(s)))
+          dia = { ...structuredClone(dia), id: novoId(), saidas: vao }
+          meu.dia.saidas = ficam
         } else e.meses[meu.chave].dias = e.meses[meu.chave].dias.filter((d) => d !== dia)
         dia.data = n.data
-        acertar(dia, velha, nova!, de)
+        acertar(dia, velha, nova!, de, { era: irmao, parada })
         if (dia.saidas.length) m.dias.push(dia)
       } else {
         const ja = m.dias.find((d) => d.data === n.data && mesmosLocais(d.locais, n.locais))
         if (ja) ja.saidas = [...ja.saidas, ...n.saidas.filter((s) => !ja.saidas.some((x) => x.hora === s.hora))].sort((a, b) => a.hora.localeCompare(b.hora))
-        else m.dias.push(n)
+        else m.dias.push(idsLivres(n, Object.values(e.meses).flatMap((x) => x.dias)))
       }
     }
   }
@@ -87,7 +98,7 @@ function mudarNaSemana(e: Estado, { regra, agora, de }: Mudanca, { desde, ate }:
 }
 
 /** Passa um dia já criado para a forma nova. O que só neste dia era diferente continua diferente. */
-function acertar(d: Dia, velha: Regra, nova: Regra, de: Origem) {
+function acertar(d: Dia, velha: Regra, nova: Regra, de: Origem, { era, parada }: { era: string; parada: (data: string, hora: string) => boolean }) {
   const antes = locaisDe(velha), agora = locaisDe(nova)
   const sucessor = (k: number) => { const j = de.locais.indexOf(k); return j < 0 ? undefined : j }
   let lugares: { nome: string; k?: number }[] = mesmosLocais(d.locais, antes)
@@ -95,13 +106,15 @@ function acertar(d: Dia, velha: Regra, nova: Regra, de: Origem) {
     : d.locais.flatMap((nome, k) => { const v = antes.indexOf(nome); if (v < 0) return [{ nome, k }]; const j = sucessor(v); return j === undefined ? [] : [{ nome: agora[j], k }] })
   if (!lugares.length) lugares = agora.map((nome) => ({ nome }))
   d.locais = lugares.map((l) => l.nome)
-  d.saidas = d.saidas.filter((s) => { const k = velha.horas.indexOf(s.hora); return k < 0 || de.horas.includes(k) })
+  // Uma hora que passa para uma altura em que não há saída sai do programa, como sairia se o mês fosse criado agora.
+  d.saidas = d.saidas.filter((s) => { const k = velha.horas.indexOf(s.hora), j = de.horas.indexOf(k); return k < 0 || (j >= 0 && (parada(era, s.hora) || !parada(d.data, nova.horas[j]))) })
   for (const s of d.saidas) {
     const k = velha.horas.indexOf(s.hora)
     if (k >= 0) s.hora = nova.horas[de.horas.indexOf(k)]
     s.nomes = lugares.map(({ k: l }) => (l === undefined ? {} : (s.nomes[l] ?? {})))
   }
-  nova.horas.forEach((hora, j) => { if (de.horas[j] === undefined && !d.saidas.some((s) => s.hora === hora)) d.saidas.push({ id: novoId(), hora, nomes: lugares.map(() => ({})) }) })
+  const falta = (k: number | undefined) => k === undefined || parada(era, velha.horas[k])
+  nova.horas.forEach((hora, j) => { if (falta(de.horas[j]) && !parada(d.data, hora) && !d.saidas.some((s) => s.hora === hora)) d.saidas.push({ id: novoId(), hora, nomes: lugares.map(() => ({})) }) })
   d.saidas.sort((a, b) => a.hora.localeCompare(b.hora))
 }
 

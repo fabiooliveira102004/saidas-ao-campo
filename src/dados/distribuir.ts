@@ -233,15 +233,16 @@ export interface Aviso { nivel: 'falta' | 'erro' | 'atencao'; texto: string; cur
 
 const quando = (iso: string) => `dia ${deIso(iso).getDate()}`
 
+/** O que falta resolver num mês. O que já passou não se discute, e por isso não aparece. */
 export function verificar(estado: Estado, chave: string, hoje = paraIso(new Date())): Aviso[] {
   const mes = estado.meses[chave]
   if (!mes) return []
   const avisos: Aviso[] = []
   const porPessoa = new Map<string, { data: string; hora: string; diaId: string; saidaId: string; indice: number; nome: string }[]>()
   for (const dia of mes.dias) {
-    if (dia.anulado) continue
+    if (dia.anulado || dia.data < hoje) continue
     for (const s of dia.saidas) {
-      const r = dia.data >= hoje ? reuniaoEmCima(estado, dia.data, s.hora) : undefined
+      const r = reuniaoEmCima(estado, dia.data, s.hora)
       if (r) avisos.push({ nivel: 'atencao', texto: `A saída do ${quando(dia.data)} às ${s.hora} calha em cima da reunião das ${r.hora}`, curto: `Há reunião às ${r.hora}`, diaId: dia.id, saidaId: s.id })
       s.nomes.forEach((n, indice) => {
         const base = { diaId: dia.id, saidaId: s.id, indice }
@@ -253,11 +254,10 @@ export function verificar(estado: Estado, chave: string, hoje = paraIso(new Date
         const nome = textoNome(n, estado.pessoas)
         const d = n.d ? estado.pessoas.find((x) => x.id === n.d) : undefined
         const razaoNao = d && impedimento(d, dia.data, s.hora, eDoFeriado(estado, dia, s.hora))
-        if (razaoNao) avisos.push({ nivel: ausenteEm(d, dia.data) ? 'erro' : 'atencao', texto: `${nome} no ${quando(dia.data)}. ${razaoNao}`, curto: razaoNao, ...base })
-        if (n.d && dia.data >= hoje && noExpositor(estado, n.d, dia.data, s.hora)) avisos.push({ nivel: 'erro', texto: `${nome} está no testemunho público no ${quando(dia.data)} à hora da saída das ${s.hora}`, curto: 'Está no testemunho público', ...base })
+        if (razaoNao) avisos.push({ nivel: ausenteEm(d, dia.data) || !d.ativo ? 'erro' : 'atencao', texto: `${nome} no ${quando(dia.data)}. ${razaoNao}`, curto: razaoNao, ...base })
+        if (n.d && noExpositor(estado, n.d, dia.data, s.hora)) avisos.push({ nivel: 'erro', texto: `${nome} está no testemunho público no ${quando(dia.data)} à hora da saída das ${s.hora}`, curto: 'Está no testemunho público', ...base })
         if (n.d && respostaDe(estado.respostas, { data: dia.data, hora: s.hora, saida: s.id, indice }, n.d)?.pode === false) avisos.push({ nivel: 'erro', texto: `${nome} avisou que não pode no ${quando(dia.data)} às ${s.hora}`, curto: 'Avisou que não pode', ...base })
-        // O que já passou não se discute. Os grupos podem ter mudado desde aí.
-        const deles = d && dia.data >= hoje ? gruposDoLugar(estado, dia, indice, s.hora) : [], meu = d && grupoDe(estado, d)
+        const deles = d ? gruposDoLugar(estado, dia, indice, s.hora) : [], meu = d && grupoDe(estado, d)
         if (meu && deles.length && !deles.includes(meu.id)) avisos.push({ nivel: 'atencao', texto: `${nome} é do ${meu.nome} e ${dia.locais[indice] || 'dali'} é ${deles.length === 1 ? 'do' : 'dos grupos'} ${juntarPalavras(gruposPorOrdem(estado).filter((g) => deles.includes(g.id)).map((g) => (deles.length === 1 ? g.nome : g.nome.replace(/^grupo /i, ''))))}, no ${quando(dia.data)}`, curto: `É do ${meu.nome}`, ...base })
         const k = n.d ?? nome.trim().toLocaleLowerCase('pt')
         porPessoa.set(k, [...(porPessoa.get(k) ?? []), { data: dia.data, hora: s.hora, nome, ...base }])
@@ -280,3 +280,9 @@ export function verificar(estado: Estado, chave: string, hoje = paraIso(new Date
   const peso = { erro: 0, falta: 1, atencao: 2 }
   return avisos.sort((a, b) => peso[a.nivel] - peso[b.nivel])
 }
+
+/** Troca os números internos pelos nomes, para o PDF abrir em qualquer aparelho. A versão publicada não vai, porque só diz respeito a este. */
+export const mesComNomes = (mes: Mes, e: Estado): Mes => ({
+  chave: mes.chave,
+  dias: mes.dias.map((d) => ({ ...d, saidas: d.saidas.map((s) => ({ ...s, nomes: s.nomes.map((n) => (vazio(n) ? {} : { t: textoNome(n, e.pessoas) })) })) })),
+})

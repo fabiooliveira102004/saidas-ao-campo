@@ -2,18 +2,13 @@ import { versaoDe } from '../dados/publicar'
 import { deIso, DIAS, feriado, maiuscula, nomeMes, numeroDia, diaSemana, ordenar, tituloMes } from '../dados/calendario'
 import { mapaDe } from '../dados/horario'
 import { respostaDe } from '../dados/respostas'
-import { textoNome, usos, vazio } from '../dados/distribuir'
-import type { Estado, Mes } from '../dados/tipos'
+import { mesComNomes, textoNome, usos, vazio } from '../dados/distribuir'
+import { temWhatsApp } from '../dados/telefone'
+import type { Estado } from '../dados/tipos'
 import { compor, tituloFolha } from './compor'
 import { bytesLetras, familia, medidor } from './letras'
 
 export const nomeFicheiro = (chave: string, ext: string) => `Saídas ao campo - ${tituloMes(chave)}.${ext}`
-
-/** Troca os números internos pelos nomes, para o PDF abrir em qualquer aparelho. A versão publicada não vai, porque só diz respeito a este. */
-const mesComNomes = (mes: Mes, e: Estado): Mes => ({
-  chave: mes.chave,
-  dias: mes.dias.map((d) => ({ ...d, saidas: d.saidas.map((s) => ({ ...s, nomes: s.nomes.map((n) => (vazio(n) ? {} : { t: textoNome(n, e.pessoas) })) })) })),
-})
 
 export async function pdfDoMes(e: Estado, chave: string): Promise<File> {
   const { gerarPdf } = await import('./pdf')
@@ -63,7 +58,7 @@ export function textoGrupo(e: Estado, chave: string, comMapas = false): string {
   if (versao) linhas.push(versao)
   for (const d of ordenar(e.meses[chave].dias)) {
     const dia = `*${maiuscula(DIAS[diaSemana(d.data)])}, ${numeroDia(d.data)}${feriado(d.data, e.opcoes.feriado) ? ', feriado' : ''}*`
-    if (d.anulado) { linhas.push('', dia, ['Sem saída', d.anulado.motivo].filter(Boolean).join(', ')); continue }
+    if (d.anulado) { linhas.push('', dia, ['Sem saída', d.anulado.motivo].filter(Boolean).join(', '), ...(d.nota?.trim() ? [d.nota.trim()] : [])); continue }
     linhas.push('', d.locais.length === 1 && d.locais[0] ? `${dia}, ${d.locais[0]}` : dia)
     for (const s of d.saidas)
       s.nomes.forEach((n, i) => linhas.push([s.hora, d.locais.length > 1 ? `${d.locais[i]},` : '', vazio(n) ? 'por atribuir' : textoNome(n, e.pessoas)].filter(Boolean).join(' ')))
@@ -73,7 +68,7 @@ export function textoGrupo(e: Estado, chave: string, comMapas = false): string {
   return linhas.join('\n')
 }
 
-export interface MensagemPessoa { id: string; nome: string; vezes: number; texto: string; resposta: string }
+export interface MensagemPessoa { id: string; nome: string; telefone?: string; vezes: number; texto: string; resposta: string }
 
 export function mensagens(e: Estado, chave: string): MensagemPessoa[] {
   const mes = e.meses[chave]
@@ -89,7 +84,7 @@ export function mensagens(e: Estado, chave: string): MensagemPessoa[] {
     const dela = lista.map((u) => respostaDe(e.respostas, { ...u, saida: u.saidaId }, d.id))
     const sim = dela.filter((r) => r?.pode).length, nao = dela.some((r) => r && !r.pode)
     const resposta = nao ? 'avisou que não pode' : sim === lista.length ? 'confirmou' : sim ? `confirmou ${sim}` : e.respostas.some((r) => r.mes === chave) ? 'sem resposta' : ''
-    return { id: d.id, nome: d.nome, vezes: lista.length, resposta, texto: `${intro}\n\n${linhas.join('\n')}\n\nSe não puderes em algum dia, avisa-me. Obrigado.` }
+    return { id: d.id, nome: d.nome, telefone: temWhatsApp(d.telefone) ? d.telefone : undefined, vezes: lista.length, resposta, texto: `${intro}\n\n${linhas.join('\n')}\n\nSe não puderes em algum dia, avisa-me. Obrigado.` }
   })
 }
 

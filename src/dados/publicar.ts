@@ -1,4 +1,4 @@
-import { deIso, DIAS, emparelhar, maiuscula, MESES, numeroDia } from './calendario'
+import { deIso, DIAS, emparelhar, juntarPalavras, maiuscula, MESES, numeroDia } from './calendario'
 import { textoNome, vazio } from './distribuir'
 import { igual } from './registos'
 import type { Dia, Mes, Nome, Pessoa } from './tipos'
@@ -29,13 +29,18 @@ export function diferencas(m: Mes, pessoas: Pessoa[]): Diferenca[] {
   if (!m.publicado) return []
   const r: Diferenca[] = []
   const quem = (n: Nome | undefined) => (vazio(n) ? 'por atribuir' : textoNome(n, pessoas))
+  const com = (l: Nome[]) => (l.every(vazio) ? 'ainda por atribuir' : `com ${l.map(quem).join(' e ')}`)
   const antes = new Map(m.publicado.dias.map((d) => [d.id, d])), agora = new Map(m.dias.map((d) => [d.id, d]))
   for (const d of m.dias) {
     const a = antes.get(d.id)
     const por = (texto: string) => r.push({ data: d.data, texto })
     const horas = d.saidas.map((s) => s.hora).join(' e ')
-    if (!a) { por(`Nova saída às ${horas}${d.locais.length === 1 && d.locais[0] ? `, ${d.locais[0]}` : ''}${d.saidas[0] ? `, com ${d.saidas[0].nomes.map(quem).join(' e ')}` : ''}`); continue }
+    const onde = juntarPalavras(d.locais.filter(Boolean))
+    if (!a && d.anulado) { por(`Sem saída${d.anulado.motivo ? `, ${d.anulado.motivo}` : ''}`); continue }
+    if (!a) { por(`Nova saída ${d.saidas.map((s, i) => `às ${s.hora}${!i && onde ? `, ${onde}` : ''}, ${com(s.nomes)}`).join('. E ')}`); continue }
     if (d.anulado && !a.anulado) { por(`Deixa de haver saída${d.anulado.motivo ? `, ${d.anulado.motivo}` : ''}`); continue }
+    const nota = d.nota?.trim() ?? '', era = a.nota?.trim() ?? ''
+    if (nota !== era) por(nota || `Já não conta a nota que dizia ${era}`)
     if (d.anulado) continue
     if (a.anulado) { por(`Volta a haver saída às ${horas}`); continue }
     if (a.data !== d.data) por(`A saída passou do dia ${numeroDia(a.data)} para o dia ${numeroDia(d.data)}`)
@@ -44,7 +49,7 @@ export function diferencas(m: Mes, pessoas: Pessoa[]): Diferenca[] {
     a.locais.forEach((l, k) => { if (!de.includes(k)) { const quem1 = a.saidas.map((s) => s.nomes[k]).filter((n) => !vazio(n)).map(quem); por(`Deixa de haver saída em ${l || 'um dos locais'}${quem1.length ? `, onde dirigia ${[...new Set(quem1)].join(' e ')}` : ''}`) } })
     for (const s of d.saidas) {
       const b = a.saidas.find((x) => x.id === s.id)
-      if (!b) { por(`Nova saída às ${s.hora}, com ${s.nomes.map(quem).join(' e ')}`); continue }
+      if (!b) { por(`Nova saída às ${s.hora}, ${com(s.nomes)}`); continue }
       if (b.hora !== s.hora) por(`A saída das ${b.hora} passa para as ${s.hora}`)
       s.nomes.forEach((n, i) => {
         const x = de[i] === undefined ? undefined : b.nomes[de[i]!]

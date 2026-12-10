@@ -60,7 +60,7 @@ describe('distribuição', () => {
     e.meses['2026-09'] = r.mes
     expect(r.porResolver).toBe(0)
     expect(lugares(e).some(vazio)).toBe(false)
-    expect(verificar(e, '2026-09')).toEqual([])
+    expect(verificar(e, '2026-09', '2026-09-01')).toEqual([])
     const n = e.pessoas.filter((p) => p.entra.includes('saidas')).map((d) => usos(e.meses).get(d.id)?.length ?? 0)
     expect(Math.max(...n) - Math.min(...n)).toBeLessThanOrEqual(1)
   })
@@ -91,12 +91,12 @@ describe('distribuição', () => {
     const r = distribuir(e, '2026-09')
     expect(r.porResolver).toBeGreaterThan(0)
     e.meses['2026-09'] = r.mes
-    expect(verificar(e, '2026-09').some((a) => a.nivel === 'falta')).toBe(true)
+    expect(verificar(e, '2026-09', '2026-09-01').some((a) => a.nivel === 'falta')).toBe(true)
   })
   it('apanha a mesma pessoa em dois sítios à mesma hora, mesmo escrita à mão', () => {
     const e = preparar()
     e.meses['2026-09'].dias[3].saidas[0].nomes = [{ t: 'Fulano' }, { t: 'fulano ' }]
-    expect(verificar(e, '2026-09')[0]).toMatchObject({ nivel: 'erro' })
+    expect(verificar(e, '2026-09', '2026-09-01')[0]).toMatchObject({ nivel: 'erro' })
   })
 })
 

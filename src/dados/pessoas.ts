@@ -61,6 +61,7 @@ export function juntarPessoas(e: Estado, fica: string, sai: string) {
   a.entra = [...new Set([...a.entra, ...b.entra])]
   a.grupo ??= b.grupo
   a.curto ??= b.curto
+  a.telefone ??= b.telefone
   for (const g of e.grupos) { if (g.responsavel === sai) g.responsavel = fica; if (g.ajudante === sai) g.ajudante = fica }
   e.pessoas = e.pessoas.filter((p) => p.id !== sai)
   e.respostas = e.respostas.filter((r) => r.pessoa !== sai)

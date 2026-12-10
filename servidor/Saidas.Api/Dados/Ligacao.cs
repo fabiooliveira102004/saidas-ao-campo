@@ -23,6 +23,8 @@ public static class Ligacao
             SslMode = local ? SslMode.Prefer : SslMode.VerifyFull,
             MaxPoolSize = 10,
             Timeout = 20,
+            // O Neon adormece passados cinco minutos e corta as ligações paradas. Assim nunca se pega numa já cortada.
+            ConnectionIdleLifetime = 60,
         }.ConnectionString;
     }
 }

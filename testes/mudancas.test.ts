@@ -45,7 +45,7 @@ describe('uma casa muda', () => {
     const f = muda(e, (x) => mudarSaida(x, { regra: 'r', agora: R({ locais: ['Casa Bento', 'Casa Caio'] }), de: { locais: [0, undefined], horas: [0] } }, { desde: '2026-12-10' }))
     expect(nomes(e, '2026-12-13')).toEqual([b, undefined])
     expect(f.porAtribuir).toBe(3)
-    expect(verificar(e, '2026-12').filter((a) => a.nivel === 'falta')).toHaveLength(3)
+    expect(verificar(e, '2026-12', '2026-12-01').filter((a) => a.nivel === 'falta')).toHaveLength(3)
   })
   it('as duas passam a ser só uma terceira, e fica quem estava na que lhe deu lugar', () => {
     const e = com(R({})), [, b] = nomes(e, '2026-12-13')
