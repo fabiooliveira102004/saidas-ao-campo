@@ -1,0 +1,7 @@
+const V='saidas-c6e5569bc1',F=["./","./assets/index-ChiF2-cl.js","./assets/excel-DOZUOhPm.js","./assets/pdf-Dcv6JSVl.js","./assets/pdf-DipdKTYB.js","./assets/pdf.worker.min-BPK52Uye.js","./assets/Sans-Bold-BsPvrbXK.ttf","./assets/Sans-Regular-8pXS4zSN.ttf","./assets/Serif-Bold-CqRjlGHO.ttf","./assets/Serif-Regular-BlaS_ujX.ttf","./assets/atkinson-hyperlegible-next-latin-ext-wght-normal-C6vrW8VD.woff2","./assets/atkinson-hyperlegible-next-latin-wght-normal-BcXVPD7q.woff2","./assets/index-DLe5qb1u.css","./assets/pdf.worker.min-CIqJB0yW.mjs","./icone.svg","./icone-180.png","./icone-512.png","./app.webmanifest"]
+self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F)).then(()=>self.skipWaiting())))
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('saidas-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())))
+self.addEventListener('fetch',e=>{const r=e.request;const u=new URL(r.url);if(r.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith(new URL('./api/',self.registration.scope).pathname)||u.pathname.endsWith('/saude'))return
+const juntar=(k,x)=>{if(x.ok){const y=x.clone();e.waitUntil(caches.open(V).then(c=>c.put(k,y)))}return x}
+if(r.mode==='navigate'){e.respondWith(fetch(r).then(x=>juntar('./',x)).catch(()=>caches.match('./')));return}
+e.respondWith(caches.match(r,{ignoreVary:true,ignoreSearch:true}).then(x=>x||fetch(r).then(y=>juntar(r,y))))})
