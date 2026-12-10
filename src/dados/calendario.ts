@@ -1,4 +1,4 @@
-import type { Dia, DiaSemana, Mes, Nome, Regra } from './tipos'
+import type { Dia, DiaSemana, Mes, Regra } from './tipos'
 
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 export const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado']
@@ -88,18 +88,40 @@ export function gerarMes(chave: string, regras: Regra[]): Mes {
   return { chave, dias: ordenar(dias) }
 }
 
+/** Liga cada local de agora ao que lhe corresponde antes. Primeiro pelo nome, e os que sobram, se forem os mesmos de cada lado, pela ordem. */
+export function emparelhar(antes: string[], agora: string[]): (number | undefined)[] {
+  const livres = new Set(antes.keys())
+  const r = agora.map((l) => { const i = [...livres].find((k) => antes[k] === l); if (i !== undefined) livres.delete(i); return i })
+  const faltam = r.flatMap((x, i) => (x === undefined ? [i] : []))
+  if (faltam.length === livres.size) [...livres].forEach((k, i) => { r[faltam[i]] = k })
+  return r
+}
+
 /** Volta a gerar o mês pela semana-tipo e mantém os nomes onde o dia, a hora e o local coincidem. */
 export function regerarMes(antigo: Mes, regras: Regra[]): Mes {
   const novo = gerarMes(antigo.chave, regras)
-  const nomes = new Map<string, Nome>()
-  for (const d of antigo.dias) for (const s of d.saidas) s.nomes.forEach((n, i) => nomes.set(`${d.data}|${s.hora}|${d.locais[i]}`, n))
-  for (const d of novo.dias) {
-    for (const s of d.saidas) s.nomes = d.locais.map((l) => nomes.get(`${d.data}|${s.hora}|${l}`) ?? {})
-    const igual = antigo.dias.find((x) => x.data === d.data && mesmosLocais(x.locais, d.locais))
-    if (igual?.nota) d.nota = igual.nota
-    if (igual?.anulado) d.anulado = igual.anulado
+  // Cada dia novo fica com o que já lá estava, incluindo a nota e o aviso de que não há saída. Primeiro quem tem os mesmos
+  // locais, depois quem partilha algum, e por fim o que sobra nessa data, que é o caso de um local que mudou de nome.
+  const par = new Map<Dia, Dia>(), livres = new Set(antigo.dias)
+  for (const serve of [(a: Dia, b: Dia) => mesmosLocais(a.locais, b.locais), (a: Dia, b: Dia) => a.locais.some((l) => l && b.locais.includes(l)), () => true])
+    for (const d of novo.dias) {
+      const a = par.has(d) ? undefined : [...livres].find((x) => x.data === d.data && serve(x, d))
+      if (a) { par.set(d, a); livres.delete(a) }
+    }
+  for (const [d, a] of par) {
+    const de = emparelhar(a.locais, d.locais)
+    d.id = a.id
+    if (a.nota) d.nota = a.nota
+    if (a.anulado) d.anulado = a.anulado
+    for (const s of d.saidas) {
+      const b = a.saidas.find((x) => x.hora === s.hora)
+      if (!b) continue
+      // A saída que continua fica com o mesmo número, para as respostas de cada um não se perderem.
+      s.id = b.id
+      s.nomes = de.map((k) => (k === undefined ? {} : b.nomes[k] ?? {}))
+    }
   }
-  return novo
+  return antigo.publicado ? { ...novo, publicado: antigo.publicado } : novo
 }
 
 function pascoa(ano: number): string {
@@ -113,7 +135,7 @@ function pascoa(ano: number): string {
 }
 
 /** Feriados nacionais. Servem só de aviso, nunca mudam o programa sozinhos. */
-export function feriado(iso: string): string | undefined {
+export function feriado(iso: string, concelho?: string): string | undefined {
   const ano = Number(iso.slice(0, 4))
   const fixos: Record<string, string> = {
     '01-01': 'Ano Novo', '04-25': '25 de Abril', '05-01': 'Dia do Trabalhador', '06-10': 'Dia de Portugal',
@@ -124,5 +146,12 @@ export function feriado(iso: string): string | undefined {
   if (iso === somarDias(p, -2)) return 'Sexta-feira Santa'
   if (iso === p) return 'domingo de Páscoa'
   if (iso === somarDias(p, 60)) return 'Corpo de Deus'
-  return fixos[iso.slice(5)]
+  return fixos[iso.slice(5)] ?? (concelho && iso.slice(5) === concelho ? 'feriado do concelho' : undefined)
+}
+
+/** Uma data dita como se diz em voz alta. */
+export const quandoE = (iso: string, hoje = paraIso(new Date())) => {
+  const n = diasEntre(hoje, iso)
+  const d = deIso(iso)
+  return n === 0 ? 'Hoje' : n === 1 ? 'Amanhã' : n > 1 && n < 7 ? maiuscula(DIAS[d.getDay()]) : `${maiuscula(DIAS[d.getDay()])}, ${d.getDate()} de ${MESES[d.getMonth()]}`
 }

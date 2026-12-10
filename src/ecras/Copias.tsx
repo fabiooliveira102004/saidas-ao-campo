@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { deIso, MESES, paraIso, tituloMes } from '../dados/calendario'
 import { estadoVazio, lerEstado } from '../dados/inicial'
 import { estadoAtual, mudar, useEstado } from '../dados/loja'
+import { ANTES, nuvemAtual, podeTudo, useNuvem } from '../dados/nuvem'
+import { abrirCopia } from '../dados/pessoas'
 import { guardar } from '../folha/exportar'
 import { Botao, dizer, EscolherFicheiro } from '../ui/base'
 
@@ -14,18 +16,21 @@ export async function abrirFicheiro(f: File): Promise<string | undefined> {
     if (bytes[0] === 0x25 && bytes[1] === 0x50) {
       const { lerPdf } = await import('../folha/pdf')
       const lido = await lerPdf(bytes)
-      if (!lido) { dizer('Este PDF não foi feito por esta app, por isso não dá para editar.'); return }
+      if (!lido) { dizer('Este PDF não foi feito por esta app. Para trazer programas antigos vai a Meses anteriores.'); return }
       const primeira = !estadoAtual().regras.length && !Object.keys(estadoAtual().meses).length
       mudar((x) => {
         if (primeira) x.folha = lido.folha
-        for (const d of lido.mes.dias) for (const s of d.saidas) s.nomes = s.nomes.map((n) => { const q = n.t && x.dirigentes.find((y) => simples(y.nome) === simples(n.t!)); return q ? { d: q.id } : n })
-        x.meses[lido.mes.chave] = lido.mes
+        for (const d of lido.mes.dias) for (const s of d.saidas) s.nomes = s.nomes.map((n) => { const q = n.t && x.pessoas.find((y) => simples(y.nome) === simples(n.t!)); return q ? { d: q.id } : n })
+        const tinha = x.meses[lido.mes.chave]?.publicado
+        x.meses[lido.mes.chave] = { chave: lido.mes.chave, dias: lido.mes.dias, ...(tinha && { publicado: tinha }) }
       })
       dizer(`${tituloMes(lido.mes.chave)} aberto do PDF.`, true)
       return lido.mes.chave
     }
+    if (!podeTudo()) { dizer('Uma cópia troca tudo. Só a pode abrir quem tem todos os acessos.'); return }
     const novo = lerEstado(JSON.parse(new TextDecoder().decode(bytes)))
-    mudar((x) => { Object.assign(x, novo) })
+    const n = nuvemAtual()
+    mudar((x) => abrirCopia(x, novo, n.ligacao === 'dentro' ? [...new Set([...n.comConta, n.sessao!.eu!.pessoa])] : []))
     dizer('Cópia aberta.', true)
     return Object.keys(novo.meses).sort().at(-1)
   } catch (x) {
@@ -45,35 +50,40 @@ export function Copias({ abriu }: { abriu: (chave?: string) => void }) {
   const e = useEstado()
   const [certeza, setCerteza] = useState(false)
   const u = e.ultimaCopia ? deIso(e.ultimaCopia) : undefined
-  const meses = Object.keys(e.meses).sort().reverse()
+  const ligada = useNuvem().ligacao === 'dentro'
+  const [antigo, setAntigo] = useState(() => localStorage.getItem(ANTES))
   return (
     <div className="pagina estreita">
-      <header className="cabeca-pagina"><h1>Cópias</h1><p>Os nomes ficam só neste aparelho. Não há contas nem nada vai para a internet. Por isso convém guardar uma cópia de vez em quando.</p></header>
+      <header className="cabeca-pagina"><h1>Cópias</h1><p>{ligada ? 'Está tudo guardado no servidor. Uma cópia tua serve para teres os dados contigo, sem depender de ninguém.' : 'Os nomes ficam só neste aparelho e nada vai para a internet. Por isso convém guardar uma cópia de vez em quando.'}</p></header>
       <section className="bloco">
         <h2>Guardar</h2>
-        <p>{u ? `A última cópia é de ${u.getDate()} de ${MESES[u.getMonth()]} de ${u.getFullYear()}.` : 'Ainda não guardaste nenhuma cópia.'} Leva tudo, com dirigentes, ausências, meses e o aspeto da folha.</p>
+        <p>{u ? `A última cópia é de ${u.getDate()} de ${MESES[u.getMonth()]} de ${u.getFullYear()}.` : 'Ainda não guardaste nenhuma cópia.'} Leva tudo, com pessoas, cargos, meses, territórios e o aspeto da folha.</p>
         <Botao tipo="forte" icone="guardar" onClick={guardarCopia}>Guardar uma cópia</Botao>
       </section>
       <section className="bloco">
         <h2>Abrir</h2>
-        <p>Abre uma cópia para passar tudo para outro aparelho. Se abrires um PDF feito por esta app, entra só esse mês.</p>
+        <p>{ligada ? 'Abrir uma cópia troca tudo o que está na conta pelo que está na cópia. Quem já tem conta continua a poder entrar.' : 'Abre uma cópia para passar tudo para outro aparelho.'} Se abrires um PDF feito por esta app, entra só esse mês.</p>
         <EscolherFicheiro icone="copias" aceita=".json,.pdf,application/json,application/pdf" escolher={(f) => abrirFicheiro(f).then(abriu)}>Abrir cópia ou PDF</EscolherFicheiro>
       </section>
-      {meses.length > 0 && (
+      {antigo && (
         <section className="bloco">
-          <h2>Meses guardados</h2>
-          <div className="atalhos">{meses.map((m) => <button type="button" key={m} onClick={() => abriu(m)}>{tituloMes(m)}</button>)}</div>
+          <h2>De antes de entrares</h2>
+          <p>Este aparelho tinha um programa guardado antes de entrares na conta. Ficou à parte e não se misturou.</p>
+          <div className="botoes">
+            <Botao icone="guardar" onClick={() => guardar(new Blob([antigo], { type: 'application/json' }), 'Saídas ao campo, antes de entrar.saidas.json')}>Guardar num ficheiro</Botao>
+            <Botao tipo="perigo" icone="lixo" onClick={() => { localStorage.removeItem(ANTES); setAntigo(null); dizer('Apagado deste aparelho.') }}>Apagar</Botao>
+          </div>
         </section>
       )}
-      <section className="bloco">
+      {!ligada && <section className="bloco">
         <h2>Recomeçar</h2>
         {certeza ? (
-          <><p>Isto apaga os dirigentes e todos os meses deste aparelho. Guarda uma cópia antes, se quiseres voltar atrás.</p>
+          <><p>Isto apaga as pessoas e todos os meses deste aparelho. Guarda uma cópia antes, se quiseres voltar atrás.</p>
             <div className="botoes"><Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => { Object.assign(x, estadoVazio()); delete x.ultimaCopia }); setCerteza(false); dizer('Está tudo limpo.', true); abriu() }}>Apagar tudo</Botao><Botao onClick={() => setCerteza(false)}>Cancelar</Botao></div></>
         ) : (
           <><p>Limpa a app e volta ao início.</p><Botao onClick={() => setCerteza(true)}>Recomeçar do zero</Botao></>
         )}
-      </section>
+      </section>}
     </div>
   )
 }

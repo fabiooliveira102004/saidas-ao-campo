@@ -1,0 +1,47 @@
+import regras from '../../acessos.json'
+import type { Acesso, Cargo, Estado, Pessoa, TipoCargo } from './tipos'
+
+/** O que se pode dar a uma conta. Vem de acessos.json, que o servidor também lê. */
+export const ACESSOS = Object.entries(regras.acessos).map(([v, a]) => ({ v: v as Acesso, t: a.nome, ajuda: a.ajuda }))
+export const TODOS_ACESSOS = ACESSOS.map((a) => a.v)
+
+export const TIPOS_CARGO: { v: TipoCargo; t: string; ajuda: string }[] = [
+  { v: 'situacao', t: 'Serviço de campo', ajuda: 'Uma por pessoa' },
+  { v: 'nomeacao', t: 'Nomeação', ajuda: 'Uma por pessoa, ou nenhuma' },
+  { v: 'funcao', t: 'Responsabilidades', ajuda: 'As que a pessoa tiver' },
+]
+
+const lista = (tipo: TipoCargo, ...nomes: [string, string, Acesso[]?][]): Omit<Cargo, 'ordem'>[] => nomes.map(([id, nome, acesso = []]) => ({ id, nome, tipo, acesso }))
+
+/** Os mais comuns. Dá para mudar o nome, tirar e juntar outros. */
+export const cargosPadrao = (): Cargo[] => [
+  ...lista('situacao', ['publicador', 'Publicador'], ['nao-batizado', 'Publicador não batizado'], ['pioneiro-auxiliar', 'Pioneiro auxiliar'], ['pioneiro-regular', 'Pioneiro regular'], ['pioneiro-especial', 'Pioneiro especial']),
+  ...lista('nomeacao', ['anciao', 'Ancião'], ['servo', 'Servo ministerial']),
+  ...lista('funcao',
+    ['superintendente-servico', 'Superintendente de serviço', TODOS_ACESSOS], ['coordenador', 'Coordenador do corpo de anciãos'], ['secretario', 'Secretário'],
+    ['superintendente-grupo', 'Superintendente de grupo'], ['ajudante-grupo', 'Ajudante de grupo'],
+    ['vida-ministerio', 'Superintendente da reunião Vida e Ministério'], ['sentinela', 'Dirigente do estudo de A Sentinela'],
+    ['territorios', 'Encarregado dos territórios', ['territorios']], ['testemunho-publico', 'Encarregado do testemunho público', ['servico']],
+    ['publicacoes', 'Encarregado das publicações'], ['contas', 'Servo das contas'], ['som', 'Som e vídeo'], ['indicador', 'Indicador']),
+].map((c, i) => ({ ...c, ordem: i }))
+
+const ORDEM_TIPO: Record<TipoCargo, number> = { nomeacao: 0, situacao: 1, funcao: 2 }
+export const ordenarCargos = (l: Cargo[]) => [...l].sort((a, b) => ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo] || a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt'))
+export const cargosDe = (p: Pessoa, cargos: Cargo[]) => ordenarCargos(cargos.filter((c) => p.cargos.includes(c.id)))
+
+/** O que os cargos da pessoa sugerem. Nunca é dado sozinho, aparece já marcado para quem cria a conta confirmar. */
+export const acessoSugerido = (p: Pessoa, cargos: Cargo[]): Acesso[] => {
+  const s = new Set(cargosDe(p, cargos).flatMap((c) => c.acesso))
+  return TODOS_ACESSOS.filter((a) => s.has(a))
+}
+
+export function alternarCargo(p: Pessoa, cargo: Cargo, cargos: Cargo[]) {
+  if (p.cargos.includes(cargo.id)) { p.cargos = p.cargos.filter((c) => c !== cargo.id); return }
+  const outros = cargo.tipo === 'funcao' ? p.cargos : p.cargos.filter((c) => cargos.find((x) => x.id === c)?.tipo !== cargo.tipo)
+  p.cargos = [...outros, cargo.id]
+}
+
+export const tirarCargo = (e: Estado, id: string) => {
+  e.cargos = e.cargos.filter((c) => c.id !== id)
+  for (const p of e.pessoas) p.cargos = p.cargos.filter((c) => c !== id)
+}

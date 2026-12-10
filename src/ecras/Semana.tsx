@@ -50,6 +50,10 @@ export function Semana({ chave }: { chave: string }) {
           )
         })}
       </div>
+      <div className="aplicar">
+        <label className="feriado">Feriado do concelho<input type="date" value={e.opcoes.feriado ? `${chave.slice(0, 4)}-${e.opcoes.feriado}` : ''} onChange={(ev) => { const v = ev.target.value; mudar((x) => { if (v) x.opcoes.feriado = v.slice(5); else delete x.opcoes.feriado }, 'feriado') }} /></label>
+        <p>Aparece no programa ao lado dos feriados nacionais.</p>
+      </div>
       {e.meses[chave] && (
         <div className="aplicar">
           <p>As mudanças valem para os meses que ainda não criaste.</p>

@@ -1,0 +1,21 @@
+# Para publicar no Render, em New > Blueprint, a partir deste repositório. Plano gratuito, em Frankfurt, dentro da UE.
+# A base de dados é um Postgres do Neon, também em Frankfurt. Os segredos não estão aqui, escrevem-se no painel.
+services:
+  - type: web
+    name: saidas-ao-campo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /saude
+    autoDeployTrigger: commit
+    envVars:
+      # A ligação que o Neon mostra, a começar por postgresql://
+      - key: ConnectionStrings__Saidas
+        sync: false
+      # Sem isto, qualquer pessoa podia criar uma congregação neste servidor. O Render inventa o valor e mostra-o no painel.
+      - key: ChaveCriacao
+        generateValue: true
+      # Opcional, para entrar com o Google. É um identificador público, não é segredo.
+      - key: Google__IdCliente
+        sync: false

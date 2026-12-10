@@ -1,23 +1,25 @@
-import { deIso, diaSemana, diasEntre, inicioSemana, novoId, partesMes } from './calendario'
-import type { Dia, Dirigente, Estado, Mes, Nome, Saida } from './tipos'
+import { entra, SAIDAS } from './participa'
+import { respostaDe } from './respostas'
+import { deIso, diaSemana, diasEntre, inicioSemana, partesMes } from './calendario'
+import type { Dia, Pessoa, Estado, Mes, Nome, Resposta, Saida } from './tipos'
 
 export const vazio = (n: Nome | undefined) => !n || (!n.d && !n.t?.trim())
 
-export function textoNome(n: Nome | undefined, dirigentes: Dirigente[], naFolha = false): string {
+export function textoNome(n: Nome | undefined, pessoas: Pessoa[], naFolha = false): string {
   if (!n) return ''
   if (n.d) {
-    const d = dirigentes.find((x) => x.id === n.d)
+    const d = pessoas.find((x) => x.id === n.d)
     if (d) return (naFolha && d.curto?.trim()) || d.nome
   }
   return n.t ?? ''
 }
 
-export const ausenteEm = (d: Dirigente, data: string) => d.ausencias.find((a) => a.de <= data && data <= (a.ate || a.de))
+export const ausenteEm = (d: Pessoa, data: string) => d.ausencias.find((a) => a.de <= data && data <= (a.ate || a.de))
 
 /** Razão para não poder, ou undefined se pode. */
-export function impedimento(d: Dirigente, data: string, hora: string): string | undefined {
+export function impedimento(d: Pessoa, data: string, hora: string): string | undefined {
   const a = ausenteEm(d, data)
-  if (a) return a.motivo ? `Ausente, ${a.motivo}` : 'Ausente neste dia'
+  if (a) return 'Ausente neste dia'
   if (!d.ativo) return 'Em pausa'
   if (!d.dias.includes(diaSemana(data))) return 'Não costuma poder neste dia da semana'
   if (d.periodo === 'manha' && hora >= '13:00') return 'Só pode de manhã'
@@ -45,37 +47,55 @@ export function usos(meses: Record<string, Mes>): Map<string, Uso[]> {
 const indiceMes = (chave: string) => { const { ano, mes } = partesMes(chave); return ano * 12 + mes }
 
 export interface Candidato {
-  dirigente: Dirigente
+  pessoa: Pessoa
   custo: number
   impedido?: string
   noMes: number
+  /** Saídas nos seis meses anteriores. */
   recentes: number
+  /** Quantas dessas foram neste mesmo dia da semana e hora. */
+  iguais: number
   /** Data da saída mais próxima antes desta. */
   ultima?: string
   mesmoDia: boolean
   mesmaSemana: boolean
 }
 
-/** Ordena os dirigentes do mais indicado para o menos, para um lugar concreto. */
+/** Meses anteriores que entram na conta. Os mais antigos pesam cada vez menos. */
+const MEMORIA = 6
+
+/** Quão indicada é esta pessoa para este lugar. Quanto menor o custo, melhor. */
+function avaliar(d: Pessoa, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, indice: number, respostas: Resposta[]): Candidato {
+  const mesAtual = indiceMes(dia.data.slice(0, 7)), semana = inicioSemana(dia.data), ds = diaSemana(dia.data)
+  let noMes = 0, recentes = 0, peso = 0, iguais = 0, distancia = 84, mesmoDia = false, mesmaSemana = false
+  let ultima: string | undefined
+  for (const u of mapa.get(d.id) ?? []) {
+    if (u.saidaId === saida.id && u.indice === indice) continue
+    const atras = mesAtual - indiceMes(u.data.slice(0, 7))
+    if (atras === 0) noMes++
+    if (atras > 0 && atras <= MEMORIA) {
+      recentes++
+      peso += (MEMORIA + 1 - atras) / MEMORIA
+      if (u.hora === saida.hora && diaSemana(u.data) === ds) iguais++
+    }
+    if (u.data < dia.data && (!ultima || u.data > ultima)) ultima = u.data
+    distancia = Math.min(distancia, Math.abs(diasEntre(u.data, dia.data)))
+    if (u.data === dia.data) mesmoDia = true
+    else if (inicioSemana(u.data) === semana) mesmaSemana = true
+  }
+  let impedido = impedimento(d, dia.data, saida.hora)
+  if (!impedido && respostaDe(respostas, { data: dia.data, hora: saida.hora, saida: saida.id, indice }, d.id)?.pode === false) impedido = 'Avisou que não pode'
+  if (!impedido && d.maxMes > 0 && noMes >= d.maxMes) impedido = d.maxMes === 1 ? 'Já tem a saída do mês' : `Já tem as ${d.maxMes} saídas do mês`
+  const custo = noMes * 100 + peso * 26 + iguais * 12 - distancia + (mesmoDia ? 1000 : 0) + (mesmaSemana ? 160 : 0)
+  return { pessoa: d, custo, impedido, noMes, recentes, iguais, ultima, mesmoDia, mesmaSemana }
+}
+
+/** Ordena quem dirige do mais indicado para o menos, para um lugar concreto. */
 export function candidatos(estado: Estado, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, indice: number): Candidato[] {
-  const mesAtual = indiceMes(dia.data.slice(0, 7))
-  return estado.dirigentes
-    .map((d, ordem): Candidato => {
-      const lista = (mapa.get(d.id) ?? []).filter((u) => !(u.saidaId === saida.id && u.indice === indice))
-      const noMes = lista.filter((u) => indiceMes(u.data.slice(0, 7)) === mesAtual).length
-      const recentes = lista.filter((u) => { const dif = mesAtual - indiceMes(u.data.slice(0, 7)); return dif > 0 && dif <= 3 }).length
-      const ultima = lista.filter((u) => u.data < dia.data).at(-1)?.data
-      const distancia = lista.reduce((min, u) => Math.min(min, Math.abs(diasEntre(u.data, dia.data))), 84)
-      const mesmoDia = lista.some((u) => u.data === dia.data)
-      const mesmaSemana = !mesmoDia && lista.some((u) => inicioSemana(u.data) === inicioSemana(dia.data))
-      const repeteDia = ultima ? diaSemana(ultima) === diaSemana(dia.data) : false
-      let impedido = impedimento(d, dia.data, saida.hora)
-      if (!impedido && d.maxMes > 0 && noMes >= d.maxMes) impedido = `Já tem as ${d.maxMes} saídas do mês`
-      const custo =
-        noMes * 100 + recentes * 22 - Math.min(distancia, 84) + (mesmoDia ? 1000 : 0) + (mesmaSemana ? 160 : 0) + (repeteDia ? 9 : 0) + ordem * 0.01
-      return { dirigente: d, custo, impedido, noMes, recentes, ultima, mesmoDia, mesmaSemana }
-    })
-    .sort((a, b) => Number(!!a.impedido) - Number(!!b.impedido) || a.custo - b.custo || a.dirigente.nome.localeCompare(b.dirigente.nome, 'pt'))
+  return estado.pessoas
+    .filter((d) => entra(d, SAIDAS))
+    .map((d) => avaliar(d, mapa, dia, saida, indice, estado.respostas))
+    .sort((a, b) => Number(!!a.impedido) - Number(!!b.impedido) || a.custo - b.custo || a.pessoa.nome.localeCompare(b.pessoa.nome, 'pt'))
 }
 
 /** Frase curta que explica a sugestão. */
@@ -89,38 +109,92 @@ export function razao(c: Candidato, data: string): string {
     const semanas = Math.round(diasEntre(c.ultima, data) / 7)
     partes.push(semanas <= 1 ? 'dirigiu há uma semana' : `dirigiu há ${semanas} semanas`)
   } else if (!c.noMes) partes.push('Ainda não dirigiu')
+  if (c.recentes && !c.noMes) partes.push(c.recentes === 1 ? '1 vez em seis meses' : `${c.recentes} vezes em seis meses`)
   const t = partes.join(', ')
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
 export interface Resultado { mes: Mes; preenchidos: number; porResolver: number }
 
+/** Números sempre iguais para a mesma semente, para a mesma proposta poder repetir-se. */
+function acaso(semente: number) {
+  let s = (semente * 2654435761) >>> 0 || 1
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296 }
+}
+
 /**
- * Preenche só os lugares vazios. Começa pelos mais difíceis (menos gente disponível)
- * e nunca escolhe quem está ausente nem quem já dirige nesse dia.
+ * Preenche os lugares vazios. Nunca escolhe quem está ausente nem quem já dirige nesse dia.
+ *
+ * 1. Começa pelos lugares com menos gente disponível e dá cada um a quem tem dirigido menos,
+ *    a contar com os seis meses anteriores e com há quanto tempo foi a última vez.
+ * 2. Depois experimenta trocas entre dois lugares e fica com as que melhoram o conjunto.
+ *
+ * Com `semente` devolve outra proposta igualmente justa, refazendo só o que tinha sido posto pela app.
  */
-export function distribuir(estado: Estado, chave: string): Resultado {
+export function distribuir(estado: Estado, chave: string, semente = 0): Resultado {
   const mes = structuredClone(estado.meses[chave])
-  const trabalho: Estado = { ...estado, meses: { ...estado.meses, [chave]: mes } }
-  let preenchidos = 0
-  let porResolver = 0
-  const lugares = mes.dias
-    .filter((d) => !d.anulado)
-    .flatMap((dia) => dia.saidas.flatMap((saida) => saida.nomes.map((n, indice) => ({ dia, saida, indice, n }))))
-    .filter((l) => vazio(l.n))
-    .map((l) => ({ ...l, livres: estado.dirigentes.filter((d) => !impedimento(d, l.dia.data, l.saida.hora)).length }))
+  const gente = estado.pessoas.filter((d) => entra(d, SAIDAS))
+  const sorte = acaso(semente)
+  const gosto = new Map(gente.map((d, i) => [d.id, semente ? sorte() * 24 : i * 0.01]))
+  const todos = mes.dias.filter((d) => !d.anulado).flatMap((dia) => dia.saidas.flatMap((saida) => saida.nomes.map((_, indice) => ({ dia, saida, indice }))))
+  if (semente) for (const l of todos) if (l.saida.nomes[l.indice].a) l.saida.nomes[l.indice] = {}
+  const uso = (l: { dia: Dia; saida: Saida; indice: number }) => ({ data: l.dia.data, diaId: l.dia.id, saidaId: l.saida.id, saida: l.saida.id, indice: l.indice, hora: l.saida.hora })
+  const lugares = todos
+    .filter((l) => vazio(l.saida.nomes[l.indice]))
+    .map((l) => ({ ...l, livres: gente.filter((d) => !impedimento(d, l.dia.data, l.saida.hora) && respostaDe(estado.respostas, uso(l), d.id)?.pode !== false).length }))
     .sort((a, b) => a.livres - b.livres || a.dia.data.localeCompare(b.dia.data) || a.saida.hora.localeCompare(b.saida.hora) || a.indice - b.indice)
-  const mapa = usos(trabalho.meses)
-  for (const { dia, saida, indice } of lugares) {
-    const melhor = candidatos(trabalho, mapa, dia, saida, indice).find((c) => !c.impedido && !c.mesmoDia)
-    if (!melhor) { porResolver++; continue }
-    const id = melhor.dirigente.id
-    saida.nomes[indice] = { d: id }
-    const nova = [...(mapa.get(id) ?? []), { data: dia.data, diaId: dia.id, saidaId: saida.id, indice, hora: saida.hora }]
-    mapa.set(id, nova.sort((a, b) => a.data.localeCompare(b.data)))
-    preenchidos++
+  type Lugar = (typeof lugares)[number]
+
+  const mapa = usos({ ...estado.meses, [chave]: mes })
+  const pessoa = new Map(gente.map((d) => [d.id, d]))
+  const por = (l: Lugar, id: string) => { l.saida.nomes[l.indice] = { d: id, a: 1 }; mapa.set(id, [...(mapa.get(id) ?? []), uso(l)]) }
+  const tirar = (l: Lugar, id: string) => { l.saida.nomes[l.indice] = {}; mapa.set(id, (mapa.get(id) ?? []).filter((u) => u.saidaId !== l.saida.id || u.indice !== l.indice)) }
+  const custo = (l: Lugar, id: string) => {
+    const c = avaliar(pessoa.get(id)!, mapa, l.dia, l.saida, l.indice, estado.respostas)
+    return c.impedido || c.mesmoDia ? Infinity : c.custo + gosto.get(id)!
   }
-  return { mes, preenchidos, porResolver }
+
+  const postos: Lugar[] = []
+  const melhorPara = (l: Lugar) => {
+    let melhor: string | undefined, menor = Infinity
+    for (const d of gente) { const c = custo(l, d.id); if (c < menor) { menor = c; melhor = d.id } }
+    return melhor
+  }
+  /** Se ninguém está livre, vê se alguém já posto noutro lugar pode vir para este, com outra pessoa a ficar no dele. */
+  const encaixar = (l: Lugar, fundo: number): boolean => {
+    const livre = melhorPara(l)
+    if (livre) { por(l, livre); return true }
+    for (const k of fundo ? [...postos] : []) {
+      const d = k.saida.nomes[k.indice].d
+      if (!d) continue
+      tirar(k, d)
+      if (custo(l, d) < Infinity) {
+        por(l, d)
+        if (encaixar(k, fundo - 1)) return true
+        tirar(l, d)
+      }
+      por(k, d)
+    }
+    return false
+  }
+  const semNinguem: Lugar[] = []
+  for (const l of lugares) { const melhor = melhorPara(l); if (melhor) { por(l, melhor); postos.push(l) } else semNinguem.push(l) }
+  let porResolver = 0
+  for (const l of semNinguem) if (encaixar(l, 2)) postos.push(l); else porResolver++
+
+  for (let volta = 0, mudou = true; mudou && volta < 6; volta++) {
+    mudou = false
+    for (let i = 0; i < postos.length; i++)
+      for (let j = i + 1; j < postos.length; j++) {
+        const a = postos[i], b = postos[j], x = a.saida.nomes[a.indice].d!, y = b.saida.nomes[b.indice].d!
+        if (x === y) continue
+        const antes = custo(a, x) + custo(b, y)
+        tirar(a, x); tirar(b, y); por(a, y); por(b, x)
+        if (custo(a, y) + custo(b, x) < antes - 0.5) { mudou = true; continue }
+        tirar(a, y); tirar(b, x); por(a, x); por(b, y)
+      }
+  }
+  return { mes, preenchidos: postos.length, porResolver }
 }
 
 export interface Aviso { nivel: 'falta' | 'erro' | 'atencao'; texto: string; curto: string; diaId: string; saidaId?: string; indice?: number }
@@ -142,10 +216,11 @@ export function verificar(estado: Estado, chave: string): Aviso[] {
           avisos.push({ nivel: 'falta', texto: `Falta o dirigente do ${quando(dia.data)} às ${s.hora}${onde}`, curto: 'Falta o dirigente', ...base })
           return
         }
-        const nome = textoNome(n, estado.dirigentes)
-        const d = n.d ? estado.dirigentes.find((x) => x.id === n.d) : undefined
+        const nome = textoNome(n, estado.pessoas)
+        const d = n.d ? estado.pessoas.find((x) => x.id === n.d) : undefined
         const razaoNao = d && impedimento(d, dia.data, s.hora)
         if (razaoNao) avisos.push({ nivel: ausenteEm(d, dia.data) ? 'erro' : 'atencao', texto: `${nome} no ${quando(dia.data)}. ${razaoNao}`, curto: razaoNao, ...base })
+        if (n.d && respostaDe(estado.respostas, { data: dia.data, hora: s.hora, saida: s.id, indice }, n.d)?.pode === false) avisos.push({ nivel: 'erro', texto: `${nome} avisou que não pode no ${quando(dia.data)} às ${s.hora}`, curto: 'Avisou que não pode', ...base })
         const k = n.d ?? nome.trim().toLocaleLowerCase('pt')
         porPessoa.set(k, [...(porPessoa.get(k) ?? []), { data: dia.data, hora: s.hora, nome, ...base }])
       })
@@ -166,7 +241,3 @@ export function verificar(estado: Estado, chave: string): Aviso[] {
   const peso = { erro: 0, falta: 1, atencao: 2 }
   return avisos.sort((a, b) => peso[a.nivel] - peso[b.nivel])
 }
-
-export const novoDirigente = (nome = ''): Dirigente => ({
-  id: novoId(), nome, ativo: true, dias: [0, 1, 2, 3, 4, 5, 6], periodo: 'todos', maxMes: 0, ausencias: [],
-})

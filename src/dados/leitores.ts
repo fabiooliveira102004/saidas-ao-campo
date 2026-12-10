@@ -1,0 +1,143 @@
+import { novoId } from './calendario'
+import { TODOS_ACESSOS } from './cargos'
+import { SAIDAS } from './participa'
+import type { Ausencia, Cargo, ConfigFolha, Dia, Escala, Grupo, Mes, Nome, Opcoes, Pessoa, Regra, Resposta, Tarefa, Territorio, Turno, Visita } from './tipos'
+
+/*
+ * Tudo o que vem de fora passa por aqui, seja de uma cópia, de um PDF ou do servidor. Cada função aceita qualquer coisa e
+ * devolve só o que a app reconhece.
+ */
+
+export const FOLHA_PADRAO: ConfigFolha = {
+  modelo: 'classico', papel: 'a4', letra: 'serif',
+  titulo: 'SAÍDAS AO CAMPO - {MÊS} {ANO}', cabDia: 'DIA', cabLocal: 'LOCAL/DIRIGENTE',
+  cor: '#215C98', corDia: '#104861', maiusculas: true, tamanho: 12, alturaLinha: 18.24, linhas: 1.2,
+  faixas: true, linhaVazia: true, icone: 'conversa', rodape: '', mostrarAnulados: true, textoPorAtribuir: '',
+}
+
+const objeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
+const texto = (x: unknown, se = '') => (typeof x === 'string' ? x : se)
+const lista = (x: unknown): unknown[] => (Array.isArray(x) ? x : [])
+const DATA = /^\d{4}-\d{2}-\d{2}$/
+const HORA = /^\d{2}:\d{2}$/
+
+/** Ids que vieram de fora. O resto recebe um novo. */
+const id = (x: unknown) => (typeof x === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(x) ? x : novoId())
+const curto = (x: unknown, max = 120) => texto(x).slice(0, max)
+const data = (x: unknown) => (DATA.test(texto(x)) ? texto(x) : undefined)
+const lerNome = (x: unknown): Nome => (objeto(x) ? { ...(typeof x.d === 'string' ? { d: x.d } : {}), ...(typeof x.t === 'string' ? { t: curto(x.t) } : {}), ...(x.a === 1 && typeof x.d === 'string' ? { a: 1 as const } : {}) } : {})
+const semVazios = <T,>(l: (T | undefined)[]) => l.filter((x) => x !== undefined) as T[]
+
+export function lerAusencia(x: unknown): Ausencia | undefined {
+  const de = objeto(x) ? data(x.de) : undefined
+  if (!objeto(x) || !de) return undefined
+  const ate = data(x.ate)
+  return { id: id(x.id), de, ate: ate && ate >= de ? ate : de }
+}
+
+export function lerPessoa(x: unknown): Pessoa {
+  const d = objeto(x) ? x : {}
+  return {
+    id: id(d.id), nome: curto(d.nome), curto: curto(d.curto) || undefined,
+    cargos: [...new Set(lista(d.cargos).filter((c) => typeof c === 'string'))].slice(0, 30) as string[],
+    grupo: texto(d.grupo) || undefined,
+    // As cópias antigas só sabiam se a pessoa dirigia. Agora isso é uma das coisas em que ela entra.
+    entra: Array.isArray(d.entra) ? ([...new Set(d.entra.filter((x) => typeof x === 'string' && x))] as string[]).slice(0, 60) : d.dirige === false ? [] : [SAIDAS],
+    ativo: d.ativo !== false,
+    dias: Array.isArray(d.dias) ? ([...new Set(d.dias)].filter((n) => Number.isInteger(n) && n >= 0 && n <= 6) as Pessoa['dias']) : [0, 1, 2, 3, 4, 5, 6],
+    periodo: d.periodo === 'manha' || d.periodo === 'tarde' ? d.periodo : 'todos',
+    maxMes: Math.max(0, Math.min(31, Math.trunc(Number(d.maxMes)) || 0)),
+    ausencias: semVazios(lista(d.ausencias).map(lerAusencia)),
+  }
+}
+
+export function lerCargo(x: unknown): Cargo {
+  const c = objeto(x) ? x : {}
+  return { id: id(c.id), nome: curto(c.nome, 60) || 'Sem nome', tipo: c.tipo === 'situacao' || c.tipo === 'nomeacao' ? c.tipo : 'funcao', acesso: TODOS_ACESSOS.filter((a) => lista(c.acesso).includes(a)), ordem: Math.trunc(Number(c.ordem)) || 0 }
+}
+export function lerGrupo(x: unknown): Grupo {
+  const g = objeto(x) ? x : {}
+  return { id: id(g.id), nome: curto(g.nome, 60), responsavel: texto(g.responsavel) || undefined, ajudante: texto(g.ajudante) || undefined }
+}
+export function lerVisita(x: unknown): Visita | undefined {
+  const v = objeto(x) ? x : {}, d = data(v.data)
+  return d && texto(v.grupo) ? { id: id(v.id), grupo: texto(v.grupo), data: d, feita: v.feita === true } : undefined
+}
+export function lerTerritorio(x: unknown): Territorio {
+  const t = objeto(x) ? x : {}
+  return {
+    id: id(t.id), numero: curto(t.numero, 20), nome: curto(t.nome),
+    entregas: semVazios(lista(t.entregas).filter(objeto).map((e) => { const saiu = data(e.saiu); return saiu ? { id: id(e.id), quem: lerNome(e.quem), saiu, voltou: data(e.voltou) } : undefined })),
+  }
+}
+export function lerTurno(x: unknown): Turno | undefined {
+  const t = objeto(x) ? x : {}, d = data(t.data)
+  const hora = (h: unknown, se: string) => (HORA.test(texto(h)) ? texto(h) : se)
+  return d ? { id: id(t.id), data: d, de: hora(t.de, '10:00'), ate: hora(t.ate, '12:00'), local: curto(t.local), nomes: lista(t.nomes).slice(0, 12).map(lerNome) } : undefined
+}
+export function lerTarefa(x: unknown): Tarefa {
+  const t = objeto(x) ? x : {}, d = data(t.data)
+  return {
+    id: id(t.id), titulo: curto(t.titulo, 200), ...(d ? { data: d } : { dia: Math.max(1, Math.min(31, Math.trunc(Number(t.dia)) || 1)) }),
+    meses: lista(t.meses).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 12), feitas: lista(t.feitas).filter((f) => /^\d{4}-\d{2}$/.test(texto(f))) as string[],
+  }
+}
+export function lerEscala(x: unknown): Escala {
+  const s = objeto(x) ? x : {}
+  const lugares = lista(s.lugares).slice(0, 12).map((l) => curto(l, 60))
+  return {
+    id: id(s.id), nome: curto(s.nome, 60), lugares: lugares.length ? lugares : [''],
+    dias: [...new Set(lista(s.dias))].filter((n) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 6) as Escala['dias'],
+    feita: objeto(s.feita) ? Object.fromEntries(Object.entries(s.feita).filter(([d]) => DATA.test(d)).map(([d, n]) => [d, lista(n).slice(0, 12).map(lerNome)])) : {},
+  }
+}
+export function lerResposta(x: unknown): Resposta | undefined {
+  const r = objeto(x) ? x : {}
+  return texto(r.saida) && texto(r.pessoa) && typeof r.pode === 'boolean' ? { id: id(r.id), mes: texto(r.mes), saida: texto(r.saida), indice: Math.trunc(Number(r.indice)) || 0, pessoa: texto(r.pessoa), pode: r.pode, ...(texto(r.data) && { data: texto(r.data) }), ...(texto(r.hora) && { hora: texto(r.hora) }) } : undefined
+}
+export function lerOpcoes(x: unknown): Opcoes {
+  const f = objeto(x) ? texto(x.feriado) : ''
+  return /^\d{2}-\d{2}$/.test(f) ? { feriado: f } : {}
+}
+
+export function lerRegra(x: unknown): Regra {
+  const r = objeto(x) ? x : {}
+  const numeros = (l: unknown) => lista(l).map(Number).filter((n) => Number.isInteger(n) && n >= -1 && n <= 12)
+  return {
+    id: id(r.id), dia: (Math.abs(Math.trunc(Number(r.dia)) || 0) % 7) as Regra['dia'],
+    horas: lista(r.horas).map((h) => texto(h)).filter((h) => HORA.test(h)), locais: lista(r.locais).slice(0, 4).map((l) => texto(l).slice(0, 120)),
+    ocorrencias: numeros(r.ocorrencias), meses: numeros(r.meses), ativa: r.ativa !== false,
+  }
+}
+
+export function lerFolha(x: unknown): ConfigFolha {
+  const f = { ...FOLHA_PADRAO } as Record<string, unknown>
+  if (objeto(x)) for (const k of [...Object.keys(FOLHA_PADRAO), 'imagem']) {
+    const v = x[k]
+    if (k === 'imagem') { if (typeof v === 'string' && /^data:image\/(png|jpeg);base64,/.test(v)) f.imagem = v }
+    else if (typeof v === typeof f[k]) f[k] = v
+  }
+  const cfg = f as unknown as ConfigFolha
+  if (!['classico', 'semanas', 'lista'].includes(cfg.modelo)) cfg.modelo = 'classico'
+  for (const k of ['cor', 'corDia'] as const) if (!/^#[0-9a-f]{6}$/i.test(cfg[k])) cfg[k] = FOLHA_PADRAO[k]
+  return cfg
+}
+
+function lerDias(chave: string, x: unknown): Dia[] {
+  return lista(x).filter(objeto).slice(0, 120).filter((d) => DATA.test(texto(d.data)) && texto(d.data).startsWith(chave)).map((d) => {
+    const locais = lista(d.locais).slice(0, 6).map((l) => curto(l))
+    if (!locais.length) locais.push('')
+    return {
+      id: id(d.id), data: texto(d.data), locais,
+      nota: curto(d.nota, 300) || undefined,
+      anulado: objeto(d.anulado) ? { motivo: curto(d.anulado.motivo, 200) } : undefined,
+      saidas: lista(d.saidas).filter(objeto).slice(0, 12).map((s) => { const nomes = lista(s.nomes); return { id: id(s.id), hora: curto(s.hora, 5), nomes: locais.map((_, i) => lerNome(nomes[i])) } }),
+    }
+  })
+}
+
+export function lerMes(chave: string, x: unknown): Mes {
+  const m = objeto(x) ? x : {}
+  const p = objeto(m.publicado) ? { quando: texto(m.publicado.quando), dias: lerDias(chave, m.publicado.dias), ...(texto(m.publicado.desde) && { desde: texto(m.publicado.desde) }) } : undefined
+  return { chave, dias: lerDias(chave, m.dias), ...(p ? { publicado: p } : {}) }
+}

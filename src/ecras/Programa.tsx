@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { entra, SAIDAS } from '../dados/participa'
+import { respostaDe } from '../dados/respostas'
+import { esquecerAusencias } from '../dados/servico'
 import { chaveMes, deIso, DIAS, diasNoMes, feriado, gerarMes, inicioSemana, maiuscula, MESES, nomeMes, novoId, numeroDia, ordenar, porSemanas, regerarMes, somarDias, somarMeses, tituloMes } from '../dados/calendario'
 import { distribuir, textoNome, vazio, verificar, type Aviso } from '../dados/distribuir'
 import { desfazer, mudar, useEstado, useLoja } from '../dados/loja'
@@ -8,9 +11,13 @@ import { Botao, BotaoIcone, dizer, Janela, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { EditarDia } from './EditarDia'
 import { EscolherNome, type Lugar } from './EscolherNome'
+import { diferencas, publicar, situacao, voltarAoPublicado } from '../dados/publicar'
+import { useNuvem } from '../dados/nuvem'
+import { ir, usePode } from '../rotas'
+import { Mudancas, VersoesAntigas } from './Mudancas'
 import { Partilhar } from './Partilhar'
 
-type Aberto = { t: 'nome'; lugar: Lugar } | { t: 'dia'; id: string } | { t: 'partilhar' } | { t: 'mais' } | null
+type Aberto = { t: 'nome'; lugar: Lugar } | { t: 'dia'; id: string } | { t: 'partilhar' } | { t: 'mais' } | { t: 'mudancas' } | { t: 'antigos' } | null
 
 export function MudarMes({ chave, setChave }: { chave: string; setChave: (c: string) => void }) {
   return (
@@ -22,8 +29,9 @@ export function MudarMes({ chave, setChave }: { chave: string; setChave: (c: str
   )
 }
 
-export function Programa({ chave, setChave, ir }: { chave: string; setChave: (c: string) => void; ir: (e: 'semana' | 'dirigentes') => void }) {
+export function Programa({ chave, setChave }: { chave: string; setChave: (c: string) => void }) {
   const e = useEstado()
+  const ligada = useNuvem().ligacao === 'dentro'
   const podeDesfazer = useLoja().passado.length > 0
   const mes = e.meses[chave]
   const largo = useLargo(1080)
@@ -38,14 +46,27 @@ export function Programa({ chave, setChave, ir }: { chave: string; setChave: (c:
   const alertas = avisos.filter((a) => a.nivel !== 'falta')
   useEffect(() => { setVerAvisos(false); setAberto(null) }, [chave])
 
+  const outraProposta = () => {
+    const r = distribuir(e, chave, 1 + (Date.now() % 99991))
+    mudar((x) => { x.meses[chave] = r.mes })
+    dizer('Outra proposta. O que escolheste à mão ficou.', true)
+  }
+  const porPublico = () => {
+    const antes = mes?.publicado
+    mudar((x) => publicar(x.meses[chave]))
+    dizer(antes ? 'Mudanças publicadas.' : ligada ? `${tituloMes(chave)} publicado. Quem tem conta já o vê.` : `${tituloMes(chave)} dado como entregue. A partir daqui a app mostra o que mudares.`, true)
+    setAberto({ t: 'partilhar' })
+  }
+
   const preencher = (criar = false) => {
     const base = criar ? { ...e, meses: { ...e.meses, [chave]: gerarMes(chave, e.regras) } } : e
     const r = distribuir(base, chave)
     if (!criar && !r.preenchidos) {
-      dizer(e.dirigentes.length ? 'Ninguém está livre para os lugares que faltam.' : 'Junta primeiro os dirigentes à lista.')
+      dizer(e.pessoas.length ? 'Ninguém está livre para os lugares que faltam.' : 'Diz primeiro quem dirige, em Pessoas.')
       return
     }
-    mudar((x) => { x.meses[chave] = r.mes })
+    // Ao criar um mês aproveita-se para esquecer ausências com mais de um ano.
+    mudar((x) => { x.meses[chave] = r.mes; if (criar) esquecerAusencias(x) })
     const nomes = r.preenchidos === 1 ? '1 nome distribuído' : `${r.preenchidos} nomes distribuídos`
     dizer(r.porResolver ? `${nomes}. Faltam ${r.porResolver} sem ninguém livre.` : `${nomes}.`, true)
   }
@@ -59,13 +80,14 @@ export function Programa({ chave, setChave, ir }: { chave: string; setChave: (c:
     })
   }
 
-  if (!mes) return <MesPorFazer chave={chave} setChave={setChave} criar={() => preencher(true)} soDias={() => mudar((x) => { x.meses[chave] = gerarMes(chave, e.regras) })} ir={ir} />
+  if (!mes) return <MesPorFazer chave={chave} setChave={setChave} criar={() => preencher(true)} soDias={() => mudar((x) => { x.meses[chave] = gerarMes(chave, e.regras); esquecerAusencias(x) })} />
 
+  const como = situacao(mes), mudou = como === 'mudado' ? diferencas(mes, e.pessoas).length : 0
   const semanas = porSemanas(mes.dias)
   const seguinte = somarMeses(chave, 1)
   const total = mes.dias.filter((d) => !d.anulado).reduce((n, d) => n + d.saidas.reduce((k, s) => k + s.nomes.length, 0), 0)
   const folha = (
-    <Folha mes={mes} dirigentes={e.dirigentes} cfg={e.folha} destaque={destaque}
+    <Folha mes={mes} pessoas={e.pessoas} cfg={e.folha} destaque={destaque}
       tocar={(z) => setAberto(z.saidaId ? { t: 'nome', lugar: { diaId: z.diaId, saidaId: z.saidaId, indice: z.indice! } } : { t: 'dia', id: z.diaId })} />
   )
 
@@ -75,8 +97,9 @@ export function Programa({ chave, setChave, ir }: { chave: string; setChave: (c:
         <header className="cabeca">
           <MudarMes chave={chave} setChave={setChave} />
           <div className="acoes">
-            <Botao tipo={faltas.length ? 'forte' : 'normal'} icone="distribuir" disabled={!faltas.length} onClick={() => preencher()}>Distribuir</Botao>
-            <Botao tipo={faltas.length ? 'normal' : 'forte'} icone="enviar" disabled={!mes.dias.length} onClick={() => setAberto({ t: 'partilhar' })}>Partilhar</Botao>
+            {faltas.length > 0 && <Botao tipo="forte" icone="distribuir" onClick={() => preencher()}>Distribuir</Botao>}
+            {!faltas.length && como !== 'publicado' && mes.dias.length > 0 && <Botao tipo="forte" icone="publicar" onClick={porPublico}>{como === 'mudado' ? 'Publicar mudanças' : 'Publicar'}</Botao>}
+            <Botao tipo={!faltas.length && como === 'publicado' ? 'forte' : 'normal'} icone="enviar" disabled={!mes.dias.length} onClick={() => setAberto({ t: 'partilhar' })}>Partilhar</Botao>
             <BotaoIcone icone="pontos" rotulo="Mais opções deste mês" onClick={() => setAberto({ t: 'mais' })} />
           </div>
         </header>
@@ -92,6 +115,9 @@ export function Programa({ chave, setChave, ir }: { chave: string; setChave: (c:
           ) : (
             <p className="estado-mes certo"><Icone n="certo" t={20} />{mes.dias.length ? `${total} saídas, todas com dirigente` : 'Este mês não tem dias'}</p>
           )}
+          {como === 'publicado' && <span className="situacao">Publicado a {dataCurta(mes.publicado!.quando)}</span>}
+          {como === 'mudado' && <button type="button" className="situacao" onClick={() => setAberto({ t: 'mudancas' })}>{mudou === 1 ? '1 mudança por publicar' : `${mudou} mudanças por publicar`}</button>}
+          {como === 'rascunho' && mes.dias.some((d) => d.saidas.some((s) => s.nomes.some((n) => n.a))) && <button type="button" className="ligacao" onClick={outraProposta}>Outra proposta</button>}
           {alertas.length > 0 && (
             <button type="button" className="ver-avisos" aria-expanded={verAvisos} onClick={() => setVerAvisos(!verAvisos)}>
               <Icone n="aviso" t={20} />{alertas.length === 1 ? '1 aviso' : `${alertas.length} avisos`}<Icone n="baixo" t={18} />
@@ -127,6 +153,8 @@ export function Programa({ chave, setChave, ir }: { chave: string; setChave: (c:
       {aberto?.t === 'nome' && <EscolherNome chave={chave} lugar={aberto.lugar} fechar={() => setAberto(null)} />}
       {aberto?.t === 'dia' && <EditarDia chave={chave} diaId={aberto.id} fechar={() => setAberto(null)} />}
       {aberto?.t === 'partilhar' && <Partilhar chave={chave} fechar={() => setAberto(null)} />}
+      {aberto?.t === 'mudancas' && <Mudancas chave={chave} fechar={() => setAberto(null)} publicar={porPublico} />}
+      {aberto?.t === 'antigos' && <VersoesAntigas chave={chave} fechar={() => setAberto(null)} />}
       {aberto?.t === 'mais' && (
         <Janela titulo={tituloMes(chave)} fechar={() => setAberto(null)}>
           <div className="menu">
@@ -140,6 +168,9 @@ export function Programa({ chave, setChave, ir }: { chave: string; setChave: (c:
               setAberto({ t: 'dia', id })
             }}><Icone n="mais" /><span>Acrescentar um dia<small>Para uma saída fora do habitual</small></span></button>
             <button type="button" onClick={() => { mudar((x) => { x.meses[chave] = regerarMes(x.meses[chave], x.regras) }); dizer('Mês atualizado pela semana-tipo.', true); setAberto(null) }}><Icone n="repor" /><span>Atualizar pela semana-tipo<small>Refaz os dias e mantém os nomes que ainda servem</small></span></button>
+            {faltas.length > 0 && <button type="button" onClick={porPublico}><Icone n="publicar" /><span>Publicar já<small>{faltas.length === 1 ? 'Falta 1 nome' : `Faltam ${faltas.length} nomes`}, aparecem por atribuir</small></span></button>}
+            {como === 'mudado' && <button type="button" onClick={() => { mudar((x) => voltarAoPublicado(x.meses[chave])); dizer('Ficou como estava quando foi publicado.', true); setAberto(null) }}><Icone n="historico" /><span>Voltar ao que foi publicado<small>Deita fora as mudanças feitas depois</small></span></button>}
+            {ligada && <button type="button" onClick={() => setAberto({ t: 'antigos' })}><Icone n="historico" /><span>Versões anteriores<small>Ver e recuperar como estava antes</small></span></button>}
             <button type="button" onClick={() => { mudar((x) => x.meses[chave].dias.forEach((d) => d.saidas.forEach((s) => { s.nomes = s.nomes.map(() => ({})) }))); dizer('Nomes limpos.', true); setAberto(null) }}><Icone n="fechar" /><span>Limpar os nomes<small>Os dias e as horas ficam</small></span></button>
             <button type="button" className="perigo" onClick={() => { mudar((x) => { delete x.meses[chave] }); dizer(`${tituloMes(chave)} apagado.`, true); setAberto(null) }}><Icone n="lixo" /><span>Apagar este mês</span></button>
           </div>
@@ -149,6 +180,8 @@ export function Programa({ chave, setChave, ir }: { chave: string; setChave: (c:
   )
 }
 
+const dataCurta = (iso: string) => { const d = new Date(iso); return `${d.getDate()} de ${MESES[d.getMonth()]}` }
+
 function intervalo(a: string, b: string) {
   const x = deIso(a), y = deIso(b)
   return x.getMonth() === y.getMonth() ? `${x.getDate()} a ${y.getDate()} de ${MESES[y.getMonth()]}` : `${x.getDate()} de ${MESES[x.getMonth()]} a ${y.getDate()} de ${MESES[y.getMonth()]}`
@@ -156,7 +189,7 @@ function intervalo(a: string, b: string) {
 
 function LinhaDia({ dia, chave, avisos, nome, editar, piscar, destacar }: { dia: Dia; chave: string; avisos: Aviso[]; nome: (s: string, i: number) => void; editar: () => void; piscar: boolean; destacar: (id?: string) => void }) {
   const e = useEstado()
-  const f = feriado(dia.data)
+  const f = feriado(dia.data, e.opcoes.feriado)
   const varios = dia.locais.length > 1
   return (
     <article className={`dia ${dia.anulado ? 'anulado' : ''} ${piscar ? 'piscar' : ''}`} data-dia={dia.id} data-mes={chave} onMouseEnter={() => destacar(dia.id)} onMouseLeave={() => destacar(undefined)}>
@@ -164,7 +197,8 @@ function LinhaDia({ dia, chave, avisos, nome, editar, piscar, destacar }: { dia:
       <div className="dia-corpo">
         <div className="dia-topo">
           <h3><span className="so-leitor">Dia {numeroDia(dia.data)}, </span>{maiuscula(DIAS[deIso(dia.data).getDay()])}</h3>
-          <p>{[dia.anulado ? `Sem saída${dia.anulado.motivo ? `, ${dia.anulado.motivo}` : ''}` : varios ? '' : dia.locais[0], f && maiuscula(f)].filter(Boolean).join(' · ')}</p>
+          <p>{dia.anulado ? `Sem saída${dia.anulado.motivo ? `, ${dia.anulado.motivo}` : ''}` : varios ? '' : dia.locais[0]}</p>
+          {f && <small className="feriado">{maiuscula(f)}</small>}
           <BotaoIcone icone="editar" rotulo={`Editar dia ${numeroDia(dia.data)}`} onClick={editar} />
         </div>
         {!dia.anulado && dia.saidas.map((s) => (
@@ -173,11 +207,13 @@ function LinhaDia({ dia, chave, avisos, nome, editar, piscar, destacar }: { dia:
             <div className="nomes">
               {s.nomes.map((n, i) => {
                 const alerta = avisos.find((a) => a.saidaId === s.id && a.indice === i)
+                const confirmou = !alerta && !!n.d && !!respostaDe(e.respostas, { data: dia.data, hora: s.hora, saida: s.id, indice: i }, n.d)?.pode
                 return (
                   <button type="button" key={i} className={`nome-botao ${vazio(n) ? 'vazio' : ''} ${alerta ? alerta.nivel : ''}`} onClick={() => nome(s.id, i)}>
                     {varios && <small>{dia.locais[i] || 'Sem local'}</small>}
-                    <span key={textoNome(n, e.dirigentes)} className="escrito-lista">{vazio(n) ? 'Escolher dirigente' : textoNome(n, e.dirigentes)}</span>
+                    <span key={textoNome(n, e.pessoas)} className="escrito-lista">{vazio(n) ? 'Escolher quem dirige' : textoNome(n, e.pessoas)}</span>
                     {alerta && <em><Icone n="aviso" t={16} />{alerta.curto}</em>}
+                    {confirmou && <em className="confirmou"><Icone n="certo" t={16} />Confirmou</em>}
                   </button>
                 )
               })}
@@ -190,21 +226,22 @@ function LinhaDia({ dia, chave, avisos, nome, editar, piscar, destacar }: { dia:
   )
 }
 
-function MesPorFazer({ chave, setChave, criar, soDias, ir }: { chave: string; setChave: (c: string) => void; criar: () => void; soDias: () => void; ir: (e: 'semana' | 'dirigentes') => void }) {
+function MesPorFazer({ chave, setChave, criar, soDias }: { chave: string; setChave: (c: string) => void; criar: () => void; soDias: () => void }) {
   const e = useEstado()
+  const podePessoas = usePode('pessoas'), ha = e.pessoas.some((p) => entra(p, SAIDAS))
   const previsto = useMemo(() => gerarMes(chave, e.regras), [chave, e.regras])
   const n = previsto.dias.length
   return (
     <div className="por-fazer">
       <MudarMes chave={chave} setChave={setChave} />
-      <div className="rascunho" aria-hidden="true"><Folha mes={previsto} dirigentes={[]} cfg={e.folha} /></div>
+      <div className="rascunho" aria-hidden="true"><Folha mes={previsto} pessoas={[]} cfg={e.folha} /></div>
       <div className="convite">
         {n ? (
           <>
             <h2>{maiuscula(nomeMes(chave))} ainda não está feito</h2>
-            <p>Pela semana-tipo são {n} dias de saída. {e.dirigentes.length ? 'A app pode já escolher os dirigentes, e depois mudas o que quiseres.' : 'Ainda não há dirigentes na lista.'}</p>
+            <p>Pela semana-tipo são {n} dias de saída. {ha ? 'A app pode já escolher quem dirige, e depois mudas o que quiseres.' : 'Ainda não há ninguém marcado para dirigir.'}</p>
             <div className="botoes">
-              {e.dirigentes.length ? <Botao tipo="forte" icone="distribuir" onClick={criar}>Criar já com os nomes</Botao> : <Botao tipo="forte" icone="dirigentes" onClick={() => ir('dirigentes')}>Juntar dirigentes</Botao>}
+              {ha ? <Botao tipo="forte" icone="distribuir" onClick={criar}>Criar já com os nomes</Botao> : podePessoas && <Botao tipo="forte" icone="pessoas" onClick={() => ir('pessoas')}>Juntar pessoas</Botao>}
               <Botao onClick={soDias}>Criar só os dias</Botao>
             </div>
           </>

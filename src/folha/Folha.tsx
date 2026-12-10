@@ -1,17 +1,17 @@
 import { useMemo } from 'react'
-import type { ConfigFolha, Dirigente, Mes } from '../dados/tipos'
+import type { ConfigFolha, Pessoa, Mes } from '../dados/tipos'
 import { compor, tituloFolha, type Zona } from './compor'
 import { familia, medidor } from './letras'
 
 interface Props {
-  mes: Mes; dirigentes: Dirigente[]; cfg: ConfigFolha
+  mes: Mes; pessoas: Pessoa[]; cfg: ConfigFolha
   tocar?: (z: Zona) => void
   destaque?: string
 }
 
 /** A folha tal como sai no PDF. Cada nome e cada dia é um sítio onde se pode tocar. */
-export function Folha({ mes, dirigentes, cfg, tocar, destaque }: Props) {
-  const c = useMemo(() => compor(mes, dirigentes, cfg, medidor(cfg.letra)), [mes, dirigentes, cfg])
+export function Folha({ mes, pessoas, cfg, tocar, destaque }: Props) {
+  const c = useMemo(() => compor(mes, pessoas, cfg, medidor(cfg.letra)), [mes, pessoas, cfg])
   let ordem = 0
   return (
     <svg className="papel" viewBox={`0 0 ${c.largura} ${c.altura}`} role="img" aria-label={`Folha ${tituloFolha(cfg.titulo, mes.chave)}`} fontFamily={familia(cfg.letra)}>

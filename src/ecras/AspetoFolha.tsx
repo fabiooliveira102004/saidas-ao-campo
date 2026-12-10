@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { gerarMes } from '../dados/calendario'
-import { FOLHA_PADRAO } from '../dados/inicial'
+import { FOLHA_PADRAO } from '../dados/leitores'
 import { mudar, useEstado } from '../dados/loja'
 import type { ConfigFolha, Modelo } from '../dados/tipos'
 import { Folha } from '../folha/Folha'
@@ -32,7 +32,7 @@ export function AspetoFolha({ chave }: { chave: string }) {
   const mes = e.meses[chave] ?? gerarMes(chave, e.regras)
   const por = <K extends keyof ConfigFolha>(k: K, v: ConfigFolha[K], fusao = false) => mudar((x) => { x.folha[k] = v }, fusao ? `folha${k}` : '')
   const classico = f.modelo === 'classico'
-  const folha = <Folha mes={mes} dirigentes={e.dirigentes} cfg={f} />
+  const folha = <Folha mes={mes} pessoas={e.pessoas} cfg={f} />
   return (
     <div className="com-folha">
       <div className="lado-lista">
@@ -48,7 +48,7 @@ export function AspetoFolha({ chave }: { chave: string }) {
             <div className="modelos" role="group" aria-label="Modelo">
               {MODELOS.map((m) => (
                 <button type="button" key={m.v} aria-pressed={f.modelo === m.v} onClick={() => por('modelo', m.v)}>
-                  <Folha mes={mes} dirigentes={e.dirigentes} cfg={{ ...f, modelo: m.v }} />
+                  <Folha mes={mes} pessoas={e.pessoas} cfg={{ ...f, modelo: m.v }} />
                   <strong>{m.t}</strong><small>{m.d}</small>
                 </button>
               ))}

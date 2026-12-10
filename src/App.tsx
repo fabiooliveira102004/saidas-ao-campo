@@ -1,39 +1,77 @@
-import { useEffect, useState } from 'react'
-import { AspetoFolha } from './ecras/AspetoFolha'
+import { useEffect, useState, type ComponentType } from 'react'
 import { abrirFicheiro, Copias } from './ecras/Copias'
-import { Dirigentes } from './ecras/Dirigentes'
+import { AspetoFolha } from './ecras/AspetoFolha'
+import { ContaEu } from './ecras/ContaEu'
+import { AceitarConvite, CriarCongregacao, Entrar } from './ecras/Entrar'
+import { Escalas } from './ecras/Escalas'
+import { Grupos } from './ecras/Grupos'
+import { Inicio, Porta } from './ecras/Inicio'
+import { Lembretes } from './ecras/Lembretes'
+import { Meses } from './ecras/Meses'
+import { Meu } from './ecras/Meu'
+import { Pessoas } from './ecras/Pessoas'
 import { Programa } from './ecras/Programa'
+import { Publico } from './ecras/Publico'
 import { Semana } from './ecras/Semana'
+import { Territorios } from './ecras/Territorios'
 import { chaveMes, gerarMes } from './dados/calendario'
 import { distribuir } from './dados/distribuir'
-import { estadoExemplo, regrasPadrao } from './dados/inicial'
+import { estadoExemplo, regrasPadrao, tarefasPadrao } from './dados/inicial'
 import { desfazer, mudar, refazer, useLoja } from './dados/loja'
-import { Botao, BotaoIcone, EscolherFicheiro, Recado } from './ui/base'
+import { editor, podeTudo, sincronizar, useNuvem, verSessao } from './dados/nuvem'
+import { ir, podeVer, ROTAS, useEcra, type Ecra } from './rotas'
+import { Botao, BotaoIcone, dizer, EscolherFicheiro, Recado } from './ui/base'
 import { Icone, type NomeIcone } from './ui/Icone'
+import { Marca } from './ui/Marca'
 
-type Ecra = 'programa' | 'dirigentes' | 'semana' | 'folha' | 'copias'
-const ECRAS: { v: Ecra; t: string; i: NomeIcone }[] = [
-  { v: 'programa', t: 'Programa', i: 'programa' }, { v: 'dirigentes', t: 'Dirigentes', i: 'dirigentes' },
-  { v: 'semana', t: 'Semana', i: 'semana' }, { v: 'folha', t: 'Folha', i: 'folha' }, { v: 'copias', t: 'Cópias', i: 'copias' },
-]
-const doEndereco = (): Ecra => ECRAS.find((e) => e.v === location.hash.slice(1))?.v ?? 'programa'
+interface DoEcra { chave: string; setChave: (c: string) => void; abrirMes: (c?: string) => void }
+/** O que cada rota mostra. O TypeScript não deixa nenhuma de fora. */
+const ECRAS: Record<Ecra, ComponentType<DoEcra>> = {
+  inicio: Inicio, programa: Programa, pessoas: Pessoas, semana: Semana, folha: AspetoFolha, grupos: Grupos, territorios: Territorios, publico: Publico, lembretes: Lembretes, escalas: Escalas,
+  conta: () => <ContaEu />,
+  meses: ({ abrirMes }) => <Meses abrir={abrirMes} />,
+  copias: ({ abrirMes }) => <Copias abriu={abrirMes} />,
+  servico: () => <Porta titulo="Serviço" zonas={['servico']} />,
+  mais: () => <Porta titulo="Mais" zonas={['programa', 'app']} />,
+}
+
+const doConvite = () => new URLSearchParams(location.hash.slice(1)).get('convite')
 
 export function App() {
+  const n = useNuvem()
   const loja = useLoja()
-  const [ecra, setEcra] = useState<Ecra>(doEndereco)
-  const [chave, setChaveCrua] = useState(() => { const c = localStorage.getItem('saidas-mes'); return c && /^\d{4}-\d{2}$/.test(c) ? c : chaveMes(new Date()) })
-  const setChave = (c: string) => { setChaveCrua(c); try { localStorage.setItem('saidas-mes', c) } catch { /* só perde o último mês visto */ } }
-  const ir = (e: Ecra) => { location.hash = e; window.scrollTo({ top: 0 }) }
-
+  const [convite, setConvite] = useState(doConvite)
+  const [criar, setCriar] = useState(false)
   useEffect(() => {
-    const f = () => setEcra(doEndereco())
+    const f = () => { const c = doConvite(); if (c) setConvite(c) }
     window.addEventListener('hashchange', f)
     return () => window.removeEventListener('hashchange', f)
   }, [])
+  useEffect(() => { if (n.ligacao === 'dentro') setCriar(false) }, [n.ligacao])
+  const temDados = loja.atual.pessoas.length > 0 || Object.keys(loja.atual.meses).length > 0
+
+  if (convite && n.ligacao !== 'sem-servidor') return <AceitarConvite convite={convite} acabar={() => { history.replaceState(null, '', location.pathname); setConvite(null) }} />
+  if (n.ligacao === 'a-ver') return <main className="entrada"><Marca grande /><p className="so-leitor">A abrir</p></main>
+  if (n.ligacao === 'sem-rede') return <main className="entrada"><Marca grande /><h1>Sem ligação</h1><p>Não deu para falar com o servidor. Vê se tens internet e tenta outra vez.</p><Botao tipo="forte" onClick={() => void verSessao()}>Tentar outra vez</Botao></main>
+  if (n.ligacao === 'fora' || n.ligacao === 'acabou') return <>{criar && n.ligacao === 'fora' ? <CriarCongregacao voltar={() => setCriar(false)} temDados={temDados} /> : <Entrar criar={() => setCriar(true)} />}<Recado /></>
+  if (n.ligacao === 'dentro' && !editor(n.sessao)) return <Meu />
+  if (n.aReceber) return n.estado === 'sem-rede' || n.estado === 'erro'
+    ? <main className="entrada"><Marca grande /><h1>Falta trazer o programa</h1><p>{n.estado === 'erro' ? `O servidor não respondeu bem. ${n.erro ?? ''}` : 'Entraste, mas a internet falhou antes de chegar o que está guardado. Assim que voltar, abre.'}</p><Botao tipo="forte" onClick={() => void sincronizar()}>Tentar outra vez</Botao></main>
+    : <main className="entrada"><Marca grande /><p>A trazer o programa para este aparelho.</p></main>
+  return <Trabalho />
+}
+
+function Trabalho() {
+  const loja = useLoja()
+  const n = useNuvem()
+  const ecra = useEcra()
+  const [chave, setChaveCrua] = useState(() => { const c = localStorage.getItem('saidas-mes'); return c && /^\d{4}-\d{2}$/.test(c) ? c : chaveMes(new Date()) })
+  const setChave = (c: string) => { setChaveCrua(c); try { localStorage.setItem('saidas-mes', c) } catch { /* só perde o último mês visto */ } }
+
   useEffect(() => {
     const f = (ev: KeyboardEvent) => {
       if (!(ev.metaKey || ev.ctrlKey) || ev.key.toLowerCase() !== 'z') return
-      if (ev.target instanceof HTMLElement && ev.target.closest('input[type=text],input[type=search],textarea')) return
+      if (ev.target instanceof HTMLElement && ev.target.closest('input:not([type=checkbox]),textarea')) return
       ev.preventDefault()
       ev.shiftKey ? refazer() : desfazer()
     }
@@ -41,9 +79,13 @@ export function App() {
     return () => window.removeEventListener('keydown', f)
   }, [])
 
+  useEffect(() => { if (n.recado) dizer(n.recado) }, [n.recado])
+
   const e = loja.atual
-  const abriu = (c?: string) => { if (c) setChave(c); ir('programa') }
-  const virgem = !e.regras.length && !Object.keys(e.meses).length && !e.dirigentes.length
+  const abrirMes = (c?: string) => { if (c) setChave(c); ir('programa') }
+  const ligada = n.ligacao === 'dentro'
+  const pode = (v: Ecra) => { const r = ROTAS.find((x) => x.v === v); return !r || podeVer(r, n) }
+  const virgem = pode('programa') && !e.regras.length && !Object.keys(e.meses).length && e.pessoas.length <= (ligada ? 1 : 0)
 
   if (virgem)
     return (
@@ -53,46 +95,47 @@ export function App() {
         <p>O programa do mês feito em poucos toques, pronto a imprimir e a enviar.</p>
         {loja.falhaLer && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />Não foi possível ler o que estava guardado. Se tiveres uma cópia, abre-a.</p>}
         <div className="botoes">
-          <Botao tipo="forte" onClick={() => { mudar((x) => { x.regras = regrasPadrao() }); ir('semana') }}>Começar</Botao>
-          <EscolherFicheiro icone="copias" aceita=".json,.pdf,application/json,application/pdf" escolher={(f) => abrirFicheiro(f).then(abriu)}>Abrir uma cópia</EscolherFicheiro>
+          <Botao tipo="forte" onClick={() => { mudar((x) => { x.regras = regrasPadrao(); x.tarefas = tarefasPadrao() }); ir('semana') }}>Começar</Botao>
+          {podeTudo(n) && <EscolherFicheiro icone="copias" aceita=".json,.pdf,application/json,application/pdf" escolher={(f) => abrirFicheiro(f).then(abrirMes)}>Abrir uma cópia</EscolherFicheiro>}
         </div>
-        <button type="button" className="ligacao" onClick={() => { mudar((x) => { Object.assign(x, estadoExemplo()); x.meses[chave] = gerarMes(chave, x.regras); x.meses[chave] = distribuir(x, chave).mes }); ir('programa') }}>Ver com um exemplo</button>
-        <small>Tudo fica guardado só neste aparelho.</small>
+        {!ligada && <button type="button" className="ligacao" onClick={() => { mudar((x) => { Object.assign(x, estadoExemplo()); x.meses[chave] = gerarMes(chave, x.regras); x.meses[chave] = distribuir(x, chave).mes }); ir('inicio') }}>Ver com um exemplo</button>}
+        <small>{ligada ? `${n.sessao?.congregacao}. Tudo fica guardado na tua conta.` : 'Tudo fica guardado só neste aparelho.'}</small>
         <Recado />
       </main>
     )
 
+  const ve = pode(ecra) ? ecra : 'inicio', Ecra = ECRAS[ve]
+  const zona = ROTAS.find((r) => r.v === ve)?.zona ?? ve
+  const rotas = ROTAS.filter((r) => podeVer(r, n))
+  const servico = rotas.filter((r) => r.zona === 'servico'), resto = rotas.filter((r) => r.zona === 'programa' || r.zona === 'app')
+  const item = (v: Ecra, t: string, i: NomeIcone, ativo: boolean, classe = '') => <a key={v} href={`#${v}`} className={classe} aria-current={ativo ? 'page' : undefined}><Icone n={i} /><span>{t}</span></a>
   return (
     <div className="app">
       <nav aria-label="Principal">
         <div className="marca"><Marca /><span>Saídas ao Campo</span></div>
-        {ECRAS.map((x) => (
-          <a key={x.v} href={`#${x.v}`} aria-current={ecra === x.v ? 'page' : undefined}><Icone n={x.i} /><span>{x.t}</span></a>
-        ))}
+        {rotas.filter((r) => r.zona === 'topo').map((r) => item(r.v, r.t, r.i, ve === r.v))}
+        {servico.length > 0 && item('servico', 'Serviço', 'servico', zona === 'servico', 'so-estreito')}
+        {resto.length > 0 && item('mais', 'Mais', 'outros', ['programa', 'app', 'mais'].includes(zona), 'so-estreito')}
+        {[servico, resto].map((l, i) => l.length > 0 && <div className="so-largo" key={i}>{l.map((r) => item(r.v, r.t, r.i, ve === r.v))}</div>)}
         <div className="voltas">
+          {ligada && <EstadoNuvem />}
           <BotaoIcone icone="desfazer" rotulo="Desfazer" disabled={!loja.passado.length} onClick={desfazer} />
           <BotaoIcone icone="refazer" rotulo="Refazer" disabled={!loja.futuro.length} onClick={refazer} />
         </div>
       </nav>
-      <main key={ecra}>
-        {loja.falhaGuardar && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />O aparelho não deixou guardar a última mudança. Guarda uma cópia já, no separador Cópias.</p>}
-        {ecra === 'programa' && <Programa chave={chave} setChave={setChave} ir={ir} />}
-        {ecra === 'dirigentes' && <Dirigentes chave={chave} />}
-        {ecra === 'semana' && <Semana chave={chave} />}
-        {ecra === 'folha' && <AspetoFolha chave={chave} />}
-        {ecra === 'copias' && <Copias abriu={abriu} />}
+      <main key={ve}>
+        {loja.falhaGuardar && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />O aparelho não deixou guardar a última mudança. Guarda uma cópia já, em Cópias.</p>}
+        {ligada && n.estado === 'sem-rede' && <p className="faixa falta em-cima" role="status"><Icone n="semrede" t={20} />Sem ligação. Podes continuar, e segue tudo quando voltar a internet.</p>}
+        {ligada && n.estado === 'erro' && <div className="faixa erro em-cima" role="alert"><Icone n="aviso" t={20} /><span>O servidor não aceitou a última mudança. {n.erro}</span><Botao onClick={() => void sincronizar()}>Tentar outra vez</Botao></div>}
+        {(zona === 'servico' || zona === 'programa' || zona === 'app') && ve !== 'programa' && ve !== 'servico' && <a className="voltar so-estreito" href={zona === 'servico' ? '#servico' : '#mais'}><Icone n="esquerda" t={18} />{zona === 'servico' ? 'Serviço' : 'Mais'}</a>}
+        <Ecra chave={chave} setChave={setChave} abrirMes={abrirMes} />
       </main>
       <Recado />
     </div>
   )
 }
 
-/** A folha a desenhar-se. As linhas aparecem primeiro e o visto no fim. */
-function Marca({ grande }: { grande?: boolean }) {
-  return (
-    <svg className={`simbolo ${grande ? 'grande' : ''}`} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="14" />
-      <path pathLength="1" d="M17 16h30v32H17z" /><path pathLength="1" d="M17 25h30" /><path pathLength="1" d="M28 25v23" /><path pathLength="1" d="M28 33h19" /><path pathLength="1" d="m33 41 3.500 3.500L43 37.500" />
-    </svg>
-  )
+function EstadoNuvem() {
+  const { estado } = useNuvem()
+  return <small className="nuvem" role="status">{{ guardado: 'Guardado', 'a-guardar': 'A guardar', 'sem-rede': 'Sem ligação', erro: 'Por guardar' }[estado]}</small>
 }

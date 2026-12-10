@@ -1,0 +1,233 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using Saidas.Api.Dados;
+using Xunit;
+
+namespace Saidas.Testes;
+
+public class RegistosTestes(Servidor s)
+{
+    private static readonly HttpMethod Get = HttpMethod.Get, Post = HttpMethod.Post, Put = HttpMethod.Put;
+    private static object Mes(string pessoa, bool publicado = true, string rascunho = "rascunho")
+    {
+        object Dias(string d) => new[] { new { id = "d1", data = "2026-12-12", locais = new[] { "Casa" }, saidas = new[] { new { id = "s1", hora = "09:30", nomes = new[] { new { d } } } } } };
+        return publicado ? new { chave = "2026-12", dias = Dias(rascunho), publicado = new { quando = "2026-11-25", dias = Dias(pessoa) } } : new { chave = "2026-12", dias = Dias(rascunho) };
+    }
+    private static string[] Tipos(JsonNode r) => [.. r["novos"]!.AsArray().Select(x => $"{x!["tipo"]}/{x["id"]}").Order(StringComparer.Ordinal)];
+
+    [Fact]
+    public async Task O_que_muda_num_aparelho_chega_ao_outro_e_so_vem_a_novidade()
+    {
+        var a = s.NovoAparelho();
+        var email = await a.Criar();
+        await a.Trocar(("pessoa", "x", 0, new { nome = "Xavier" }), ("cargo", "c", 0, new { nome = "Ancião" }));
+        var b = s.NovoAparelho();
+        await b.Bem(Post, "/entrar", new { email, senha = "uma senha boa" });
+        Assert.Equal(["cargo/c", "pessoa/x"], Tipos(await b.Trocar()));
+        Assert.Empty(Tipos(await b.Trocar()));
+        await a.Trocar(("cargo", "c", 2, null));
+        var r = await b.Trocar();
+        Assert.Equal(["cargo/c"], Tipos(r));
+        Assert.Null(r["novos"]![0]!["dados"]);
+        // Um aparelho novo nem sabe que aquele cargo existiu.
+        b.Ate = 0;
+        Assert.Equal(["pessoa/x"], Tipos(await b.Trocar()));
+    }
+
+    [Fact]
+    public async Task Duas_mudancas_ao_mesmo_registo_nao_se_apagam_uma_a_outra()
+    {
+        var a = s.NovoAparelho();
+        await a.Criar();
+        await a.Trocar(("pessoa", "x", 0, new { nome = "Um" }));
+        var v = a.Ate;
+        await a.Trocar(("pessoa", "x", v, new { nome = "Dois" }));
+        a.Ate = v;
+        var r = await a.Trocar(("pessoa", "x", v, new { nome = "Três" }), ("pessoa", "y", 0, new { nome = "Entra na mesma" }));
+        Assert.Equal("pessoa/x", (string)r["conflitos"]!.AsArray().Single()!);
+        Assert.Equal("Dois", (string)r["novos"]!.AsArray().Single(x => (string)x!["id"]! == "x")!["dados"]!["nome"]!);
+        Assert.Contains("pessoa/y", Tipos(r));
+    }
+
+    [Fact]
+    public async Task Quem_mudou_o_que_outro_apagou_fica_a_saber_a_versao()
+    {
+        var a = s.NovoAparelho();
+        await a.Criar();
+        await a.Trocar(("pessoa", "x", 0, new { nome = "Um" }));
+        await a.Trocar(("pessoa", "x", a.Ate, null));
+        a.Ate = 0;
+        var r = await a.Trocar(("pessoa", "x", 1, new { nome = "Mudado sem internet" }));
+        var x = r["novos"]!.AsArray().Single()!;
+        Assert.Null(x["dados"]);
+        Assert.Empty((await a.Trocar(("pessoa", "x", (long)x["versao"]!, new { nome = "Volta" })))["conflitos"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task Escritas_ao_mesmo_tempo_ficam_todas_e_com_versoes_diferentes()
+    {
+        var a = s.NovoAparelho();
+        await a.Criar();
+        await Task.WhenAll(Enumerable.Range(0, 12).Select(i => a.Bem(Post, "/sincronizar", new { desde = 0, mudancas = new[] { new { tipo = "pessoa", id = $"p{i}", @base = 0, dados = new { nome = $"P{i}" } } } })));
+        var novos = (await a.Trocar())["novos"]!.AsArray();
+        Assert.Equal(12, novos.Count);
+        Assert.Equal(12, novos.Select(x => (long)x!["versao"]!).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Cada_acesso_ve_e_muda_so_o_seu()
+    {
+        var pai = s.NovoAparelho();
+        await pai.Criar();
+        await pai.Trocar(("mes", "2026-12", 0, Mes("x")), ("ausencia", "a", 0, new { pessoa = "x", de = "2026-12-01", ate = "2026-12-02" }), ("territorio", "t", 0, new { numero = "1" }), ("visita", "v", 0, new { grupo = "g" }));
+        var terr = await pai.ComConta(s, "terr", "territorios");
+        Assert.Equal(["pessoa/terr", "territorio/t"], Tipos(await terr.Trocar()));
+        await terr.Recusa(HttpStatusCode.Forbidden, Post, "/sincronizar", terr.Pedido(("mes", "2026-12", 1, new { })));
+        await terr.Recusa(HttpStatusCode.Forbidden, Post, "/sincronizar", terr.Pedido(("pessoa", "terr", 5, new { nome = "Outro" })));
+        await terr.Recusa(HttpStatusCode.Forbidden, Get, "/antigos/mes/2026-12");
+        await terr.Trocar(("territorio", "t2", 0, new { numero = "2" }));
+
+        // Quando o acesso muda, o aparelho recebe tudo de novo e só com o que pode ver.
+        await pai.Bem(Put, "/contas/terr", new { email = Aparelho.NovoEmail(), pode = new[] { "servico" } });
+        var r = await terr.Trocar();
+        Assert.True((bool)r["tudo"]!);
+        Assert.Equal(["pessoa/terr", "visita/v"], Tipos(r));
+    }
+
+    [Fact]
+    public async Task Quem_so_ve_recebe_o_publicado_e_nada_dos_outros()
+    {
+        var pai = s.NovoAparelho();
+        await pai.Criar();
+        await pai.Trocar(
+            ("pessoa", "segredo", 0, new { nome = "Nome fora do programa", cargos = new[] { "anciao" } }),
+            ("mes", "2026-12", 0, Mes("ana")), ("mes", "2027-01", 0, Mes("ana", publicado: false)),
+            ("ausencia", "deoutro", 0, new { pessoa = "segredo", de = "2026-12-01", ate = "2026-12-02" }));
+        var ana = await pai.ComConta(s, "ana");
+        await ana.Recusa(HttpStatusCode.Forbidden, Post, "/sincronizar", ana.Pedido());
+        var r = await ana.Bem(Get, "/meu");
+        var t = r.ToJsonString();
+        Assert.DoesNotContain("segredo", t, StringComparison.Ordinal);
+        Assert.DoesNotContain("rascunho", t, StringComparison.Ordinal);
+        Assert.DoesNotContain("Nome fora", t, StringComparison.Ordinal);
+        Assert.Equal("2026-12", (string)r["meses"]!.AsArray().Single()!["chave"]!);
+
+        await ana.Recusa(HttpStatusCode.Conflict, Put, "/meu/ausencias", new { ausencias = new[] { new { id = "deoutro", de = "2026-12-20", ate = "2026-12-24" } } });
+        await ana.Recusa(HttpStatusCode.BadRequest, Put, "/meu/ausencias", new { ausencias = new[] { new { id = "m", de = "2026-12-24", ate = "2026-12-20" } } });
+        await ana.Bem(Put, "/meu/ausencias", new { ausencias = new[] { new { id = "minha", de = "2026-12-20", ate = "2026-12-24" } } });
+        await ana.Bem(Put, "/meu/resposta", new { mes = "2026-12", saida = "s1", indice = 0, pode = false });
+        await ana.Recusa(HttpStatusCode.NotFound, Put, "/meu/resposta", new { mes = "2026-12", saida = "s1", indice = 1, pode = false });
+        var novo = await pai.Trocar();
+        Assert.Contains("ausencia/minha", Tipos(novo));
+        Assert.Contains("resposta/s1-0-ana", Tipos(novo));
+        // Outra pessoa junta-lhe uma ausência enquanto ela tem a lista antiga à frente. Só sai a que ela conhecia.
+        await pai.Trocar(("ausencia", "portelefone", 0, new { pessoa = "ana", de = "2026-12-28", ate = "2026-12-29" }));
+        await ana.Bem(Put, "/meu/ausencias", new { ausencias = Array.Empty<object>(), conhecidas = new[] { "minha" } });
+        Assert.Equal("portelefone", (string)(await ana.Bem(Get, "/meu"))["ausencias"]!.AsArray().Single()!["id"]!);
+        await ana.Bem(Put, "/meu/ausencias", new { ausencias = Array.Empty<object>(), conhecidas = new[] { "portelefone", "deoutro" } });
+        Assert.Empty((await ana.Bem(Get, "/meu"))["ausencias"]!.AsArray());
+        // Muda as datas de uma ausência que entretanto lhe apagaram. Volta, em vez de a deixar presa num erro.
+        await ana.Bem(Put, "/meu/ausencias", new { ausencias = new[] { new { id = "minha", de = "2026-12-21", ate = "2026-12-22" } } });
+        Assert.Equal("2026-12-21", (string)(await ana.Bem(Get, "/meu"))["ausencias"]!.AsArray().Single()!["de"]!);
+        Assert.Contains("ausencia/deoutro", Tipos(await Novo(pai)));
+    }
+
+    [Fact]
+    public async Task Quem_esta_numa_escala_ve_so_o_que_e_seu()
+    {
+        var pai = s.NovoAparelho();
+        await pai.Criar();
+        static string Dia(int n) => DateTime.UtcNow.AddDays(n).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        await pai.Trocar(
+            ("pessoa", "segredo", 0, new { nome = "Nome fora do programa" }),
+            ("escala", "som", 0, new { nome = "Som", lugares = new[] { "Mesa", "Microfone" }, dias = new[] { 0 }, feita = new Dictionary<string, object[]>
+            {
+                [Dia(9)] = [new { d = "segredo" }, new { d = "ana", a = 1 }], [Dia(2)] = [new { d = "segredo" }, new { }], [Dia(-9)] = [new { d = "ana" }, new { }],
+            } }),
+            ("turno", "t", 0, new { data = Dia(3), de = "10:00", ate = "12:00", local = "Praça", nomes = new[] { new { d = "ana" }, new { d = "segredo" } } }),
+            ("turno", "torto", 0, new { nomes = "nada" }));
+        var ana = await pai.ComConta(s, "ana");
+        var r = await ana.Bem(Get, "/meu");
+        Assert.DoesNotContain("segredo", r.ToJsonString(), StringComparison.Ordinal);
+        Assert.Equal([$"{Dia(3)} Testemunho público das 10:00 às 12:00, Praça", $"{Dia(9)} Som Microfone"], r["tambem"]!.AsArray().Select(x => $"{x!["data"]} {x["nome"]} {x["onde"]}"));
+    }
+
+    private static async Task<JsonNode> Novo(Aparelho a) { a.Ate = 0; return await a.Trocar(); }
+
+    [Fact]
+    public async Task Quem_tem_conta_so_sai_da_lista_depois_de_lhe_tirarem_a_conta()
+    {
+        var pai = s.NovoAparelho();
+        await pai.Criar();
+        var rui = await pai.ComConta(s, "rui", "programa");
+        var v = pai.Ate;
+        await pai.Trocar(("pessoa", "rui", v, new { nome = "Rui Mudado" }));
+        Assert.Single((await pai.Bem(Get, "/antigos/pessoa/rui")).AsArray());
+        await rui.Bem(Put, "/meu/ausencias", new { ausencias = new[] { new { id = "dorui", de = "2026-12-20", ate = "2026-12-24" } } });
+        await pai.Trocar();
+        var r = await pai.Trocar(("pessoa", "rui", v + 1, null), ("ausencia", "dorui", pai.Ate, null), ("pessoa", "nova", 0, new { nome = "Entra na mesma" }));
+        Assert.Equal(["ausencia/dorui", "pessoa/rui"], r["recusados"]!.AsArray().Select(x => (string)x!).Order(StringComparer.Ordinal));
+        // O registo vem outra vez, para o aparelho o voltar a pôr no sítio.
+        Assert.Equal(["ausencia/dorui", "pessoa/nova", "pessoa/rui"], Tipos(r));
+        Assert.Equal(["pai", "rui"], r["comConta"]!.AsArray().Select(x => (string)x!).Order(StringComparer.Ordinal));
+        await rui.Trocar();
+
+        await pai.Bem(HttpMethod.Delete, "/contas/rui");
+        await rui.Recusa(HttpStatusCode.Unauthorized, Post, "/sincronizar", rui.Pedido());
+        Assert.Empty((await pai.Trocar(("pessoa", "rui", v + 1, null)))["recusados"]!.AsArray());
+        Assert.Empty((await pai.Bem(Get, "/antigos/pessoa/rui")).AsArray());
+        Assert.DoesNotContain("ausencia/dorui", Tipos(await Novo(pai)));
+    }
+
+    [Fact]
+    public async Task Tirar_uma_pessoa_sem_ver_os_meses_deixa_la_o_nome_escrito()
+    {
+        var pai = s.NovoAparelho();
+        await pai.Criar();
+        await pai.Trocar(("pessoa", "rui", 0, new { nome = "Rui Dias" }), ("mes", "2026-12", 0, Mes("rui", rascunho: "rui")),
+            ("territorio", "t", 0, new { entregas = new[] { new { id = "e", quem = new { d = "rui" }, saiu = "2026-12-01" } } }), ("grupo", "g", 0, new { nome = "Grupo 1", responsavel = "rui", ajudante = "ana" }),
+            ("ausencia", "a", 0, new { pessoa = "rui", de = "2026-12-01", ate = "2026-12-02" }));
+        var ajuda = await pai.ComConta(s, "ana", "pessoas");
+        var v = (long)(await ajuda.Trocar())["novos"]!.AsArray().Single(x => (string)x!["id"]! == "rui")!["versao"]!;
+        await ajuda.Trocar(("pessoa", "rui", v, null));
+        var t = (await Novo(pai)).ToJsonString();
+        Assert.DoesNotContain("\"rui\"", t, StringComparison.Ordinal);
+        Assert.Equal(3, t.Split("\"t\":\"Rui Dias\"").Length - 1);
+        Assert.Contains("\"ajudante\":\"ana\"", t, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task O_mes_guarda_como_estava_antes()
+    {
+        var a = s.NovoAparelho();
+        await a.Criar();
+        await a.Trocar(("mes", "2026-12", 0, Mes("x")));
+        await a.Trocar(("mes", "2026-12", a.Ate, Mes("y")));
+        await a.Trocar(("mes", "2026-12", a.Ate, Mes("z")));
+        var antigos = (await a.Bem(Get, "/antigos/mes/2026-12")).AsArray();
+        Assert.Equal("x", (string)antigos.Single()!["dados"]!["publicado"]!["dias"]![0]!["saidas"]![0]!["nomes"]![0]!["d"]!);
+        await a.Trocar(("mes", "2026-12", a.Ate, null));
+        Assert.Equal(2, (await a.Bem(Get, "/antigos/mes/2026-12")).AsArray().Count);
+        // Voltar a criar um mês apagado continua a partir da versão em que ficou.
+        Assert.Empty((await a.Trocar(("mes", "2026-12", a.Ate, Mes("w"))))["conflitos"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task Lixo_nao_entra()
+    {
+        var a = s.NovoAparelho();
+        await a.Criar();
+        foreach (var (tipo, id, dados) in new (string, string, object?)[] { ("nada", "x", new { }), ("pessoa", "../x", new { }), ("pessoa", "x\n", new { }), ("pessoa", "x", "texto"), ("pessoa", "x", 3), ("pessoa", "x", new { nome = "a\0b" }) })
+            await a.Recusa(HttpStatusCode.BadRequest, Post, "/sincronizar", a.Pedido((tipo, id, 0, dados)));
+        await a.Recusa(HttpStatusCode.RequestEntityTooLarge, Post, "/sincronizar", a.Pedido(("pessoa", "x", 0, new { nome = new string('a', 210_000) })));
+    }
+
+    [Theory]
+    [InlineData("postgresql://u:p%40s@ep-x.eu-central-1.aws.neon.tech/bd?sslmode=require&channel_binding=require", "Host=ep-x.eu-central-1.aws.neon.tech", "SSL Mode=VerifyFull", "Password=p@s")]
+    [InlineData("Host=x;Username=y", "Host=x;Username=y")]
+    public void A_ligacao_do_Neon_le_se_como_o_site_a_mostra(string dada, params string[] tem)
+    {
+        var r = Ligacao.Arrumar(dada);
+        foreach (var t in tem) Assert.Contains(t, r, StringComparison.Ordinal);
+    }
+}

@@ -1,6 +1,7 @@
+import { versaoDe } from '../dados/publicar'
 import { DIAS, diaSemana, maiuscula, nomeMes, numeroDia, partesMes, porSemanas } from '../dados/calendario'
 import { textoNome, vazio } from '../dados/distribuir'
-import type { ConfigFolha, Dia, Dirigente, Mes } from '../dados/tipos'
+import type { ConfigFolha, Dia, Pessoa, Mes } from '../dados/tipos'
 
 /** Tudo em pontos (1/72 de polegada), com a origem no canto de cima à esquerda. */
 export type Elemento =
@@ -60,7 +61,7 @@ class Pincel {
   }
 }
 
-interface Contexto { p: Pincel; cfg: ConfigFolha; dirigentes: Dirigente[]; W: number; H: number; x0: number; chave: string; semanas: Dia[][]; cx: (t: string) => string }
+interface Contexto { p: Pincel; cfg: ConfigFolha; pessoas: Pessoa[]; W: number; H: number; x0: number; chave: string; semanas: Dia[][]; cx: (t: string) => string }
 
 function icone(c: Contexto, x: number, y: number, lado: number) {
   const { cfg, p } = c
@@ -74,7 +75,7 @@ function icone(c: Contexto, x: number, y: number, lado: number) {
 
 const nomeDe = (c: Contexto, d: Dia, s: number, i: number) => {
   const n = d.saidas[s].nomes[i]
-  return vazio(n) ? c.cfg.textoPorAtribuir : textoNome(n, c.dirigentes, true)
+  return vazio(n) ? c.cfg.textoPorAtribuir : textoNome(n, c.pessoas, true)
 }
 
 function rodape(c: Contexto) {
@@ -247,19 +248,21 @@ function lista(c: Contexto) {
   })
 }
 
-export function compor(mes: Mes, dirigentes: Dirigente[], cfg: ConfigFolha, medir: Medir): Composicao {
+export function compor(mes: Mes, pessoas: Pessoa[], cfg: ConfigFolha, medir: Medir): Composicao {
   const { w: W, h: H } = PAPEL[cfg.papel]
   const p = new Pincel(medir)
   p.ret(0, 0, W, H, '#FFFFFF')
   const semanas = porSemanas(mes.dias.filter((d) => cfg.mostrarAnulados || !d.anulado))
   const c: Contexto = {
-    p, cfg, dirigentes, W, H, x0: (W - LARGURA_TABELA) / 2, chave: mes.chave, semanas,
+    p, cfg, pessoas, W, H, x0: (W - LARGURA_TABELA) / 2, chave: mes.chave, semanas,
     cx: (t) => (cfg.maiusculas ? t.toLocaleUpperCase('pt') : maiuscula(t)),
   }
   if (cfg.modelo === 'semanas') semanasLimpas(c)
   else if (cfg.modelo === 'lista') lista(c)
   else classico(c)
   rodape(c)
+  const versao = versaoDe(mes)
+  if (versao) p.caixa(versao, c.x0, H - 30, LARGURA_TABELA, 12, { tam: 9, cor: '#4A5560' })
   return { largura: W, altura: H, elementos: p.elementos, zonas: p.zonas }
 }
 

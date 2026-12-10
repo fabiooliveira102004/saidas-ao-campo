@@ -6,3 +6,8 @@ dist
 *.saidas.json
 copias/
 .claude
+
+servidor/**/bin/
+servidor/**/obj/
+servidor/**/TestResults/
+.env

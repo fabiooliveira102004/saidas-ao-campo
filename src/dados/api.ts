@@ -1,0 +1,47 @@
+import type { Acesso, Dia } from './tipos'
+
+/** Um pedido que o servidor recusou. A mensagem já vem escrita para a pessoa ler. */
+export class ErroDoServidor extends Error { constructor(public estado: number, mensagem: string) { super(mensagem) } }
+/** Veio uma página em vez de uma resposta. É o que acontece num endereço que só tem a app, sem servidor. */
+export class SemApi extends ErroDoServidor {}
+/** Não há rede, ou o servidor está a acordar. */
+export class SemRede extends Error {}
+
+const ESPERA = 75_000
+
+export async function pedir<T>(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', caminho: string, corpo?: unknown): Promise<T> {
+  let r: Response
+  try {
+    r = await fetch(`./api${caminho}`, {
+      method: metodo, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(ESPERA),
+      headers: { 'X-Saidas': '1', ...(corpo === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    })
+  } catch (x) { throw new SemRede('Sem ligação ao servidor.', { cause: x }) }
+  const eJson = r.headers.get('content-type')?.includes('json')
+  if (r.status === 502 || r.status === 503 || r.status === 504) throw new SemRede('O servidor está a acordar.')
+  if (!eJson) throw new SemApi(r.status, 'O servidor não respondeu como devia.')
+  const t = await r.json()
+  if (!r.ok) throw new ErroDoServidor(r.status, t?.erro ?? 'O servidor não conseguiu fazer isto.')
+  return t as T
+}
+
+export interface Sessao {
+  ligado: boolean
+  google?: string | null
+  pedeCodigo?: boolean
+  congregacao?: string
+  eu?: { pessoa: string; email: string; pode: Acesso[]; temSenha: boolean }
+}
+export interface Conta { pessoa: string; email: string; pode: Acesso[]; convite: boolean; ultimaEntrada: string | null }
+export interface OMeu {
+  pessoa: string
+  folha?: unknown
+  meses: { chave: string; quando: string; desde?: string | null; dias: Dia[] }[]
+  pessoas: { id: string; nome: string; curto?: string | null }[]
+  ausencias: { id: string; de: string; ate: string }[]
+  respostas: { saida: string; indice: number; pode: boolean; data?: string | null; hora?: string | null }[]
+  /** Escalas e turnos em que a pessoa está. */
+  tambem?: { data: string; nome: string; onde: string }[]
+}
+export interface Trocado { ate: number; acessos: string; tudo: boolean; novos: { tipo: string; id: string; versao: number; dados: unknown }[]; conflitos: string[]; recusados?: string[]; comConta?: string[] | null }

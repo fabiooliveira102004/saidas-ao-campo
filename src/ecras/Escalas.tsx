@@ -1,0 +1,160 @@
+import { useState } from 'react'
+import { chaveMes, deIso, DIAS, DIAS_CURTOS, maiuscula, nomeMes, novoId, numeroDia, ORDEM_DIAS, paraIso, tituloMes } from '../dados/calendario'
+import { ausenteEm, textoNome, vazio } from '../dados/distribuir'
+import { datasDaEscala, IDEIAS, lugarDe, paraEscala, porLugar, preencherEscala } from '../dados/escalas'
+import { mudar, useEstado } from '../dados/loja'
+import { alternarEntra, entra } from '../dados/participa'
+import type { DiaSemana, Escala, Estado } from '../dados/tipos'
+import { podePartilharTexto, partilharTexto } from '../folha/exportar'
+import { usePode } from '../rotas'
+import { Botao, BotaoIcone, Campo, dizer, Grupo, Janela, Opcoes } from '../ui/base'
+import { Icone } from '../ui/Icone'
+import { EscolherPessoa } from './EscolherPessoa'
+import { MudarMes } from './Programa'
+
+const aDe = (e: Estado, id: string) => e.escalas.find((x) => x.id === id)!
+const dataLonga = (iso: string) => `${maiuscula(DIAS[deIso(iso).getDay()])}, ${numeroDia(iso)} de ${nomeMes(iso.slice(0, 7))}`
+
+export const textoEscala = (e: Estado, s: Escala, chave: string) => [`*${s.nome}, ${nomeMes(chave)}*`, ...datasDaEscala(s, chave).map((d) =>
+  `\n*${maiuscula(DIAS[deIso(d).getDay()])}, ${numeroDia(d)}*\n${s.lugares.map((l, i) => { const n = lugarDe(s, d, i); return `${s.lugares.length > 1 && l ? `${l}, ` : ''}${vazio(n) ? 'por escolher' : textoNome(n, e.pessoas)}` }).join('\n')}`)].join('\n')
+
+/** Escalas que se repetem, como o som ou os indicadores. A app reparte os lugares por quem entra em cada uma. */
+export function Escalas() {
+  const e = useEstado()
+  const podePessoas = usePode('pessoas')
+  const [chave, setChave] = useState(() => chaveMes(new Date()))
+  const [qual, setQual] = useState<string>()
+  const [editar, setEditar] = useState<string>()
+  const [lugar, setLugar] = useState<{ data: string; i: number }>()
+  const s = e.escalas.find((x) => x.id === qual) ?? e.escalas[0]
+  const hoje = paraIso(new Date())
+
+  const criar = (i?: (typeof IDEIAS)[number]) => {
+    const id = novoId()
+    mudar((x) => { x.escalas.push({ id, nome: i?.nome ?? '', lugares: [...(i?.lugares ?? [''])], dias: [4, 0], feita: {} }) })
+    setQual(id); setEditar(id)
+  }
+  const fecharEditar = () => {
+    const x = e.escalas.find((y) => y.id === editar)
+    if (x && !x.nome.trim() && !Object.keys(x.feita).length) mudar((y) => tirarEscala(y, x.id), 'vazia')
+    setEditar(undefined)
+  }
+  const ideias = IDEIAS.filter((i) => !e.escalas.some((x) => x.nome === i.nome))
+  const novas = ideias.length > 0 && <div className="atalhos">{ideias.map((i) => <button type="button" key={i.nome} onClick={() => criar(i)}>{i.nome}</button>)}</div>
+
+  const datas = s ? datasDaEscala(s, chave) : []
+  const faltam = s ? datas.filter((d) => d >= hoje).flatMap((d) => s.lugares.map((_, i) => lugarDe(s, d, i))).filter(vazio).length : 0
+  const quantos = s ? e.pessoas.filter((p) => entra(p, s.id)).length : 0
+  const repartir = () => {
+    let ficam = 0
+    mudar((x) => { ficam = preencherEscala(x, aDe(x, s.id), chave, hoje) })
+    dizer(ficam ? `${ficam === 1 ? 'Ficou 1 lugar' : `Ficaram ${ficam} lugares`} sem ninguém livre.` : `${maiuscula(nomeMes(chave))} está preenchido.`, true)
+  }
+
+  return (
+    <div className="pagina">
+      <header className="cabeca-pagina com-acao">
+        <div><h1>Escalas</h1><p>Som, indicadores, limpeza ou outra coisa que se repita. Dizes quem entra em cada uma e a app reparte por todos.</p></div>
+        {s && <Botao icone="mais" onClick={() => criar()}>Criar escala</Botao>}
+      </header>
+      {!s ? (
+        <div className="bloco"><h2>Começa por uma destas</h2><p>Depois mudas o nome, os lugares e os dias.</p>{novas}<Botao icone="mais" onClick={() => criar()}>Criar outra</Botao></div>
+      ) : (
+        <>
+          {e.escalas.length > 1 && <div className="opcoes quais" role="group" aria-label="Escala">{e.escalas.map((x) => <button type="button" key={x.id} aria-pressed={x.id === s.id} onClick={() => setQual(x.id)}>{x.nome || 'Sem nome'}</button>)}</div>}
+          <div className="cabeca">
+            <MudarMes chave={chave} setChave={setChave} />
+            <div className="acoes">
+              {faltam > 0 && quantos > 0 && <Botao tipo="forte" icone="distribuir" onClick={repartir}>Distribuir</Botao>}
+              {datas.length > 0 && !faltam && <Botao tipo="forte" icone="enviar" onClick={() => { const t = textoEscala(e, s, chave); if (podePartilharTexto()) void partilharTexto(t); else navigator.clipboard.writeText(t).then(() => dizer('Escala copiada. É só colar no grupo.'), () => dizer('Não deu para copiar.')) }}>Enviar</Botao>}
+              <BotaoIcone icone="editar" rotulo={`Mudar a escala ${s.nome}`} onClick={() => setEditar(s.id)} />
+            </div>
+          </div>
+          {quantos === 0 ? (
+            <div className="faixa falta sem-gente"><Icone n="pessoas" t={20} /><span>Ainda não há ninguém nesta escala.</span>{podePessoas && <Botao onClick={() => setEditar(s.id)}>Escolher quem entra</Botao>}</div>
+          ) : (
+            <p className="estado-mes quantos">{faltam ? (faltam === 1 ? 'Falta 1 lugar' : `Faltam ${faltam} lugares`) : datas.length ? 'Está tudo preenchido' : 'Este mês não tem datas'}. {quantos === 1 ? '1 pessoa entra' : `${quantos} pessoas entram`} nesta escala.</p>
+          )}
+          <div className="semanas" key={s.id + chave}>
+            <section>
+              {datas.map((d) => (
+                <article className={`dia ${d < hoje ? 'passado' : ''}`} key={d}>
+                  <div className="data" aria-hidden="true">{numeroDia(d)}</div>
+                  <div className="dia-corpo">
+                    <div className="dia-topo"><h2><span className="so-leitor">Dia {numeroDia(d)}, </span>{maiuscula(DIAS[deIso(d).getDay()])}</h2></div>
+                    <div className="nomes lugares">
+                      {s.lugares.map((l, i) => {
+                        const n = lugarDe(s, d, i), p = e.pessoas.find((x) => x.id === n.d), fora = p && ausenteEm(p, d)
+                        return (
+                          <button type="button" key={i} className={`nome-botao ${vazio(n) && d >= hoje ? 'vazio' : ''} ${fora ? 'erro' : ''}`} onClick={() => setLugar({ data: d, i })}>
+                            {l && <small>{l}</small>}<span className="escrito-lista" key={textoNome(n, e.pessoas)}>{vazio(n) ? (d < hoje ? 'Ninguém' : 'Escolher') : textoNome(n, e.pessoas)}</span>
+                            {fora && <em><Icone n="aviso" t={16} />Ausente</em>}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </section>
+          </div>
+          {datas.some((d) => s.feita[d]?.some((n) => n.a)) && <Botao tipo="leve" icone="repor" onClick={() => { mudar((x) => { const y = aDe(x, s.id); for (const d of datas) if (y.feita[d]) y.feita[d] = y.feita[d].map((n) => (n.a ? {} : n)) }); dizer('Ficou só o que escolheste à mão.', true) }}>Limpar o que a app escolheu em {tituloMes(chave).toLowerCase()}</Botao>}
+        </>
+      )}
+      {lugar && s && <EscolherLugar s={s} data={lugar.data} i={lugar.i} fechar={() => setLugar(undefined)} />}
+      {editar && <EditarEscala id={editar} fechar={fecharEditar} />}
+    </div>
+  )
+}
+
+const tirarEscala = (e: Estado, id: string) => { e.escalas = e.escalas.filter((x) => x.id !== id); for (const p of e.pessoas) p.entra = p.entra.filter((x) => x !== id) }
+
+function EscolherLugar({ s, data, i, fechar }: { s: Escala; data: string; i: number; fechar: () => void }) {
+  const e = useEstado()
+  const lista = paraEscala(e, s, data, i), atual = lugarDe(s, data, i)
+  const por = (n: object) => { mudar((x) => porLugar(aDe(x, s.id), data, i, n)); fechar() }
+  return (
+    <Janela titulo={s.lugares[i] || s.nome} sub={dataLonga(data)} fechar={fechar} rodape={!vazio(atual) && <Botao tipo="leve" onClick={() => por({})}>Deixar vazio</Botao>}>
+      <ul className="candidatos">
+        {lista.map((c, k) => (
+          <li key={c.pessoa.id}><button type="button" className={c.impedido ? 'fraco' : ''} aria-current={atual.d === c.pessoa.id || undefined} onClick={() => por({ d: c.pessoa.id })}>
+            <span className="nome">{c.pessoa.nome}</span>
+            <span className="razao">{c.impedido ?? (c.vezes === 0 ? 'Ainda não esteve nesta escala' : `${c.vezes === 1 ? '1 vez' : `${c.vezes} vezes`} em seis meses${c.ultima ? `, a última a ${numeroDia(c.ultima)} de ${nomeMes(c.ultima.slice(0, 7))}` : ''}`)}</span>
+            {atual.d === c.pessoa.id ? <Icone n="certo" /> : k === 0 && !c.impedido ? <em>Sugestão</em> : null}
+          </button></li>
+        ))}
+      </ul>
+      {!lista.length && <p className="nada">Ainda não há ninguém nesta escala. Escolhe quem entra, no lápis em cima.</p>}
+    </Janela>
+  )
+}
+
+function EditarEscala({ id, fechar }: { id: string; fechar: () => void }) {
+  const e = useEstado()
+  const podePessoas = usePode('pessoas')
+  const [escolher, setEscolher] = useState(false)
+  const s = e.escalas.find((x) => x.id === id)
+  if (!s) return null
+  const alterar = (f: (s: Escala) => void, fusao = '') => mudar((x) => f(aDe(x, id)), fusao && id + fusao)
+  const dentro = e.pessoas.filter((p) => entra(p, id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
+  return (
+    <Janela titulo={s.nome || 'Escala nova'} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => tirarEscala(x, id)); dizer('Escala tirada.', true); fechar() }}>Tirar</Botao>}>
+      <Campo rotulo="Nome"><input type="text" autoFocus={!s.nome} value={s.nome} placeholder="Por exemplo, Som e vídeo" onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
+      <Grupo rotulo="Dias"><Opcoes rotulo="Dias" opcoes={ORDEM_DIAS.map((x) => ({ v: x, t: DIAS_CURTOS[x], nome: DIAS[x] }))} ativas={s.dias} escolher={(v: DiaSemana) => alterar((x) => { x.dias = x.dias.includes(v) ? x.dias.filter((y) => y !== v) : [...x.dias, v] })} /></Grupo>
+      <Grupo rotulo="Lugares" ajuda="Um por cada pessoa que faz falta.">
+        {s.lugares.map((l, i) => (
+          <div className="linha-campo" key={i}>
+            <input type="text" value={l} placeholder="Por exemplo, Microfone 1" aria-label={`Lugar ${i + 1}`} onChange={(ev) => alterar((x) => { x.lugares[i] = ev.target.value }, `lugar${i}`)} />
+            {s.lugares.length > 1 && <BotaoIcone icone="fechar" rotulo={`Tirar ${l || `o lugar ${i + 1}`}`} onClick={() => alterar((x) => { x.lugares.splice(i, 1); for (const k of Object.keys(x.feita)) x.feita[k].splice(i, 1) })} />}
+          </div>
+        ))}
+        {s.lugares.length < 12 && <Botao tipo="leve" icone="mais" onClick={() => alterar((x) => { x.lugares.push('') })}>Juntar lugar</Botao>}
+      </Grupo>
+      <Grupo rotulo="Quem entra" ajuda={podePessoas ? undefined : 'Quem trata das pessoas é que escolhe quem entra.'}>
+        {dentro.length > 0 && <p className="quem-entra">{dentro.map((p) => p.nome).join(', ')}</p>}
+        {podePessoas && <Botao tipo={dentro.length ? 'leve' : 'normal'} icone="pessoas" onClick={() => setEscolher(true)}>{dentro.length ? 'Mudar quem entra' : 'Escolher pessoas'}</Botao>}
+      </Grupo>
+      {escolher && <EscolherPessoa varias titulo="Quem entra" sub={s.nome} ativas={dentro.map((p) => p.id)} fechar={() => setEscolher(false)} escolher={(p) => mudar((x) => alternarEntra(x.pessoas.find((y) => y.id === p)!, id))} />}
+    </Janela>
+  )
+}

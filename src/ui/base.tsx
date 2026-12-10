@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { desfazer } from '../dados/loja'
 import { Icone, type NomeIcone } from './Icone'
 
@@ -19,15 +20,23 @@ export function BotaoIcone({ icone, rotulo, ...r }: { icone: NomeIcone; rotulo: 
   )
 }
 
+/** As janelas abertas, da mais antiga para a mais recente. Tudo o que fica fora da última não se vê nem se toca. */
+let janelas: HTMLDialogElement[] = []
+const aoAbrir = new Set<() => void>()
+const porJanelas = (l: HTMLDialogElement[]) => { janelas = l; aoAbrir.forEach((f) => f()) }
+
 /** Janela. No telemóvel sobe de baixo, no computador aparece ao centro. */
-export function Janela({ titulo, sub, fechar, children, rodape, larga }: { titulo: string; sub?: string; fechar: () => void; children: ReactNode; rodape?: ReactNode; larga?: boolean }) {
+export function Janela({ titulo, sub, fechar, children, rodape, larga, fim, antes }: { titulo: string; sub?: string; fechar: () => void; children: ReactNode; rodape?: ReactNode; larga?: boolean; /** null tira o botão Concluído. */ fim?: null; /** Corre antes de fechar. Se devolver false a janela fica aberta. */ antes?: () => Promise<boolean> | boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   const premiuFora = useRef(false)
   useEffect(() => {
     const d = ref.current!
     if (!d.open) d.showModal()
+    porJanelas([...janelas, d])
+    return () => porJanelas(janelas.filter((x) => x !== d))
   }, [])
-  const sair = () => {
+  const sair = async () => {
+    if (antes && !(await antes())) return
     const d = ref.current
     if (!d || matchMedia('(prefers-reduced-motion: reduce)').matches) return fechar()
     d.classList.add('a-sair')
@@ -36,9 +45,9 @@ export function Janela({ titulo, sub, fechar, children, rodape, larga }: { titul
   return (
     <dialog
       ref={ref} className={`janela ${larga ? 'larga' : ''}`} aria-label={titulo}
-      onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); sair() }}
+      onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); void sair() }}
       onPointerDown={(e) => { premiuFora.current = e.target === e.currentTarget }}
-      onClick={(e) => { if (e.target === e.currentTarget && premiuFora.current) sair() }}
+      onClick={(e) => { if (e.target === e.currentTarget && premiuFora.current) void sair() }}
     >
       <div className="janela-dentro">
         <header>
@@ -46,10 +55,10 @@ export function Janela({ titulo, sub, fechar, children, rodape, larga }: { titul
             <h2>{titulo}</h2>
             {sub && <p>{sub}</p>}
           </div>
-          <BotaoIcone icone="fechar" rotulo="Fechar" onClick={sair} />
+          <BotaoIcone icone="fechar" rotulo="Fechar" onClick={() => void sair()} />
         </header>
         <div className="janela-corpo">{children}</div>
-        <footer>{rodape}<Botao tipo="forte" onClick={sair}>Concluído</Botao></footer>
+        <footer>{rodape}{fim !== null && <Botao tipo="forte" onClick={() => void sair()}>Concluído</Botao>}</footer>
       </div>
     </dialog>
   )
@@ -72,6 +81,16 @@ export function Grupo({ rotulo, ajuda, children }: { rotulo: string; ajuda?: str
       {children}
       {ajuda && <small>{ajuda}</small>}
     </fieldset>
+  )
+}
+
+/** Parte que se abre e fecha, com o resumo à vista. */
+export function Secao({ titulo, resumo, aberta, alternar, children }: { titulo: string; resumo?: string; aberta: boolean; alternar: () => void; children: ReactNode }) {
+  return (
+    <div className={`secao ${aberta ? 'aberta' : ''}`}>
+      <button type="button" aria-expanded={aberta} onClick={alternar}><span><strong>{titulo}</strong>{!aberta && resumo && <small>{resumo}</small>}</span><Icone n="baixo" t={20} /></button>
+      {aberta && <div className="secao-dentro">{children}</div>}
+    </div>
   )
 }
 
@@ -109,8 +128,9 @@ export function dizer(texto: string, desfaz = false) {
 
 export function Recado() {
   const m = useSyncExternalStore((f) => { ouvintes.add(f); return () => ouvintes.delete(f) }, () => mensagem)
-  return (
-    <div className="recado-zona" role="status" aria-live="polite">
+  const dentro = useSyncExternalStore((f) => { aoAbrir.add(f); return () => aoAbrir.delete(f) }, () => janelas.at(-1))
+  const zona = (
+    <div className={`recado-zona ${dentro ? 'em-janela' : ''}`} role="status" aria-live="polite">
       {m && (
         <div className="recado" key={m.id}>
           <span>{m.texto}</span>
@@ -119,6 +139,7 @@ export function Recado() {
       )}
     </div>
   )
+  return dentro ? createPortal(zona, dentro) : zona
 }
 
 export function useLargo(px: number) {

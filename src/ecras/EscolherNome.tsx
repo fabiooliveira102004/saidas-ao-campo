@@ -1,16 +1,21 @@
 import { useMemo, useState } from 'react'
 import { deIso, DIAS, maiuscula, MESES } from '../dados/calendario'
-import { candidatos, novoDirigente, razao, textoNome, usos, vazio } from '../dados/distribuir'
+import { candidatos, razao, textoNome, usos, vazio } from '../dados/distribuir'
 import { mudar, useEstado } from '../dados/loja'
+import { simples } from '../dados/nomes'
+import { entra, SAIDAS } from '../dados/participa'
+import { novaPessoa } from '../dados/pessoas'
 import type { Nome } from '../dados/tipos'
+import { usePode } from '../rotas'
 import { Botao, dizer, Janela, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
 export interface Lugar { diaId: string; saidaId: string; indice: number }
-const simples = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 
 export function EscolherNome({ chave, lugar, fechar }: { chave: string; lugar: Lugar; fechar: () => void }) {
   const e = useEstado()
+  const podeCriar = usePode('pessoas')
+  const [todos, setTodos] = useState(false)
   const [procura, setProcura] = useState('')
   const comTeclado = useLargo(800)
   const dia = e.meses[chave]?.dias.find((d) => d.id === lugar.diaId)
@@ -19,20 +24,22 @@ export function EscolherNome({ chave, lugar, fechar }: { chave: string; lugar: L
   if (!dia || !saida) return null
   const atual = saida.nomes[lugar.indice]
   const data = deIso(dia.data)
-  const filtrada = lista.filter((c) => simples(c.dirigente.nome).includes(simples(procura)))
-  const exato = lista.some((c) => simples(c.dirigente.nome) === simples(procura))
+  const filtrada = lista.filter((c) => simples(c.pessoa.nome).includes(simples(procura)))
+  // Quem não costuma dirigir também se pode escolher, mas só aparece se for procurado ou pedido.
+  const outros = e.pessoas.filter((p) => !entra(p, SAIDAS) && simples(p.nome).includes(simples(procura))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
+  const exato = e.pessoas.some((p) => simples(p.nome) === simples(procura))
 
   const por = (n: Nome) => {
     mudar((x) => { x.meses[chave].dias.find((d) => d.id === lugar.diaId)!.saidas.find((s) => s.id === lugar.saidaId)!.nomes[lugar.indice] = n })
     fechar()
   }
   const juntar = () => {
-    const d = novoDirigente(procura.trim())
+    const d = novaPessoa(procura.trim())
     mudar((x) => {
-      x.dirigentes.push(d)
+      x.pessoas.push(d)
       x.meses[chave].dias.find((y) => y.id === lugar.diaId)!.saidas.find((s) => s.id === lugar.saidaId)!.nomes[lugar.indice] = { d: d.id }
     })
-    dizer(`${d.nome} ficou na lista de dirigentes.`, true)
+    dizer(`${d.nome} ficou na lista de pessoas.`, true)
     fechar()
   }
 
@@ -46,31 +53,35 @@ export function EscolherNome({ chave, lugar, fechar }: { chave: string; lugar: L
       <input
         className="procura" type="search" autoFocus={comTeclado} value={procura} placeholder="Procurar ou escrever outro nome" aria-label="Procurar ou escrever outro nome"
         onChange={(ev) => setProcura(ev.target.value)}
-        onKeyDown={(ev) => { if (ev.key === 'Enter' && procura.trim()) { ev.preventDefault(); filtrada.length ? por({ d: filtrada[0].dirigente.id }) : por({ t: procura.trim() }) } }}
+        onKeyDown={(ev) => { if (ev.key === 'Enter' && procura.trim()) { ev.preventDefault(); const p = filtrada[0]?.pessoa ?? outros[0]; por(p ? { d: p.id } : { t: procura.trim() }) } }}
       />
       <ul className="candidatos">
         {filtrada.map((c, i) => {
-          const escolhido = atual?.d === c.dirigente.id
+          const escolhido = atual?.d === c.pessoa.id
           const sugestao = i === 0 && !c.impedido && !c.mesmoDia && !procura
           return (
-            <li key={c.dirigente.id}>
-              <button type="button" className={c.impedido || c.mesmoDia ? 'fraco' : ''} aria-current={escolhido || undefined} onClick={() => por({ d: c.dirigente.id })}>
-                <span className="nome">{c.dirigente.nome}</span>
+            <li key={c.pessoa.id}>
+              <button type="button" className={c.impedido || c.mesmoDia ? 'fraco' : ''} aria-current={escolhido || undefined} onClick={() => por({ d: c.pessoa.id })}>
+                <span className="nome">{c.pessoa.nome}</span>
                 <span className="razao">{razao(c, dia.data)}</span>
                 {escolhido ? <Icone n="certo" /> : sugestao ? <em>Sugestão</em> : null}
               </button>
             </li>
           )
         })}
+        {(todos || procura) && outros.map((p) => (
+          <li key={p.id}><button type="button" className="fraco" aria-current={atual?.d === p.id || undefined} onClick={() => por({ d: p.id })}><span className="nome">{p.nome}</span><span className="razao">Não costuma dirigir</span></button></li>
+        ))}
       </ul>
-      {!lista.length && !procura && <p className="nada">A lista de dirigentes está vazia. Escreve um nome em cima e ele fica guardado.</p>}
+      {!lista.length && !procura && <p className="nada">Ainda não há ninguém marcado para dirigir. Escreve um nome em cima e ele fica guardado.</p>}
+      {!procura && !todos && outros.length > 0 && <Botao tipo="leve" icone="pessoas" onClick={() => setTodos(true)}>Ver também quem não costuma dirigir</Botao>}
       {procura.trim() && !exato && (
         <div className="novo-nome">
-          <Botao icone="mais" onClick={juntar}>{`Juntar ${procura.trim()} à lista`}</Botao>
+          {podeCriar && <Botao icone="mais" onClick={juntar}>{`Juntar ${procura.trim()} à lista`}</Botao>}
           <Botao tipo="leve" onClick={() => por({ t: procura.trim() })}>Usar só desta vez</Botao>
         </div>
       )}
-      {atual?.t && <p className="nada">Está escrito à mão {textoNome(atual, e.dirigentes)}.</p>}
+      {atual?.t && <p className="nada">Está escrito à mão {textoNome(atual, e.pessoas)}.</p>}
     </Janela>
   )
 }

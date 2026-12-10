@@ -1,28 +1,40 @@
 # Saídas ao Campo
 
-App para fazer o programa mensal das saídas. Gera a folha em PDF, em imagem e em texto.
+App para quem faz o programa mensal das saídas ao campo. Serve no telemóvel, no tablet e no computador, e instala-se a partir do navegador.
 
-- **Programa** mostra o mês por semanas ao lado da folha. Toca-se num nome, na lista ou na própria folha, para o mudar.
-- **Dirigentes** tem quem dirige, com ausências, dias em que pode e quantas vezes dirigiu.
-- **Semana** é a semana-tipo, de onde nasce cada mês novo. Aceita horários só de alguns meses.
-- **Folha** muda o aspeto do PDF. Há três modelos.
-- **Cópias** guarda e abre tudo num ficheiro. Também abre os PDFs feitos pela app.
+- **Início** diz o que há para tratar, a começar pelo mês seguinte e pelo que correu mal no mês já entregue.
+- **Programa** mostra o mês ao lado da folha. Distribui quem dirige, faz outra proposta, publica e diz o que mudou desde então. Sai em PDF, imagem, texto e Excel.
+- **Pessoas** criam-se uma vez e usam-se em todo o lado. Têm cargos, que se podem inventar e dar a várias de uma vez, aquilo em que entram, dias em que podem e ausências. Juntar o email cria a conta.
+- **Serviço** tem grupos e visitas, territórios, testemunho público, lembretes e escalas (som, indicadores, limpeza ou outra que se crie).
+- **Meses anteriores** lê PDFs e ficheiros do Excel antigos, para a distribuição contar com eles.
+
+## Duas formas de usar
+
+- **Só no aparelho.** É a versão do GitHub Pages. Sem contas e sem servidor, tudo no `localStorage`.
+- **Com contas.** `./abrir.sh` abre-a neste computador, em http://localhost:5280, e `./abrir.sh parar` desliga-a. Só precisa do Docker. É a mesma app, servida pela API em `servidor/`. Continua a trabalhar sem internet e junta as mudanças quando ela volta.
+
+## Juntar coisas novas
+
+Está tudo em [COMO-EXPANDIR.md](COMO-EXPANDIR.md), com um exemplo do princípio ao fim.
 
 ## Como funciona
 
-React e Vite, sem servidor. Tudo fica no `localStorage` do aparelho e abre sem internet (`sw.js`, feito em `vite.config.ts`).
-
-- `src/dados` tem o calendário, a distribuição, as verificações e o estado.
-- `src/folha/compor.ts` desenha a folha numa lista de formas. O ecrã, o PDF e a imagem usam essa mesma lista, por isso saem iguais.
-- O PDF leva o mês escondido no campo `SaidasAoCampo`, para voltar a ser editável.
+- `src/dados` tem o calendário, a distribuição, as verificações e o estado. `registos.ts` parte o estado em registos pequenos e junta o que vem de dois lados. `nuvem.ts` fala com o servidor.
+- `src/folha/compor.ts` desenha a folha numa lista de formas. O ecrã, o PDF e a imagem usam essa lista, por isso saem iguais.
+- `src/folha/lerAntigo.ts` lê programas feitos à mão. `excel.ts` lê e escreve `.xlsx` sem bibliotecas.
+- `servidor/` é ASP.NET Core 10 com Identity e Postgres. Cada acesso é uma claim `pode`, e `acessos.json` diz quais existem e quem lê e escreve cada registo. O cargo só sugere os acessos, quem gere as contas é que os dá.
 
 ## Regras
 
 - **Nunca pôr nomes reais no git.** As cópias (`*.saidas.json`) estão no `.gitignore`.
 - Os textos da app não levam ";" nem ":" (só nas horas).
+- Não se guardam horas de serviço, motivos de ausência nem dados de moradores.
 
 ## Comandos
 
-`npm run dev` (porta 5190), `npm test`, `npm run build`, `npm run preview` (porta 5191), `./publicar.sh` (põe a versão nova no link).
+- `npm run dev` (porta 5190), `npm test`, `npm run build`, `npm run preview` (porta 5191).
+- `cd servidor && docker compose up -d --wait && dotnet run --project Saidas.Api` (porta 5290, a app de desenvolvimento já aponta para aqui).
+- `cd servidor && dotnet test --project Saidas.Testes` (precisa do Docker ligado).
+- `./publicar.sh` põe a versão sem contas no GitHub Pages. `render.yaml` publica a versão com contas.
 
 As letras da folha são a Liberation Serif e a Liberation Sans (licença SIL OFL 1.1), reduzidas aos carateres latinos e cirílicos.

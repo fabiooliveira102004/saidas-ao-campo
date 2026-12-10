@@ -1,13 +1,10 @@
-import { novoId } from './calendario'
-import { novoDirigente } from './distribuir'
-import type { ConfigFolha, Estado, Regra } from './tipos'
-
-export const FOLHA_PADRAO: ConfigFolha = {
-  modelo: 'classico', papel: 'a4', letra: 'serif',
-  titulo: 'SAÍDAS AO CAMPO - {MÊS} {ANO}', cabDia: 'DIA', cabLocal: 'LOCAL/DIRIGENTE',
-  cor: '#215C98', corDia: '#104861', maiusculas: true, tamanho: 12, alturaLinha: 18.24, linhas: 1.2,
-  faixas: true, linhaVazia: true, icone: 'conversa', rodape: '', mostrarAnulados: true, textoPorAtribuir: '',
-}
+import { novoId, paraIso, somarDias } from './calendario'
+import { cargosPadrao } from './cargos'
+import { FOLHA_PADRAO, lerCargo, lerFolha, lerMes, lerOpcoes, lerPessoa, lerRegra } from './leitores'
+import { LISTAS, type Campo } from './listas'
+import { PUBLICO, SAIDAS } from './participa'
+import { novaPessoa } from './pessoas'
+import type { Estado, Pessoa, Regra, Tarefa } from './tipos'
 
 const regra = (r: Partial<Regra>): Regra => ({ id: novoId(), dia: 6, horas: ['09:30'], locais: ['Salão Reino'], ocorrencias: [], meses: [], ativa: true, ...r })
 
@@ -18,72 +15,56 @@ export const regrasPadrao = (): Regra[] => [
   regra({ dia: 0, horas: ['09:30'], locais: ['Casa 1', 'Casa 2'] }),
 ]
 
-export const estadoVazio = (): Estado => ({ versao: 1, dirigentes: [], regras: [], meses: {}, folha: { ...FOLHA_PADRAO } })
-
-/** Nomes inventados, só para experimentar. */
-export const estadoExemplo = (): Estado => ({
-  ...estadoVazio(),
-  regras: regrasPadrao(),
-  dirigentes: ['Abel Moura', 'Bento Salgado', 'Caetano Pires', 'Duarte Leal', 'Elias Brandão', 'Fausto Neves', 'Gil Queirós', 'Horácio Lemos', 'Ivo Tavares', 'Jaime Couto'].map(novoDirigente),
+export const estadoVazio = (): Estado => ({
+  ...(Object.fromEntries(Object.values(LISTAS).map((l) => [l.campo, []])) as unknown as Pick<Estado, Campo>),
+  versao: 2, pessoas: [], cargos: cargosPadrao(), regras: [], meses: {}, folha: { ...FOLHA_PADRAO }, opcoes: {},
 })
 
+/** Nomes inventados, só para experimentar. */
+export function estadoExemplo(hoje = new Date()): Estado {
+  const nomes = ['Abel Moura', 'Bento Salgado', 'Caetano Pires', 'Duarte Leal', 'Elias Brandão', 'Fausto Neves', 'Gil Queirós', 'Horácio Lemos', 'Ivo Tavares', 'Jaime Couto']
+  const dirigem = nomes.map((n, i) => novaPessoa(n, { cargos: ['publicador', i < 4 ? 'anciao' : 'servo'], entra: i % 2 ? [SAIDAS, PUBLICO] : [SAIDAS], grupo: `g${i % 3}` }))
+  const outros = ['Lídia Moura', 'Marta Pires', 'Noémia Leal', 'Olga Tavares'].map((n, i) => novaPessoa(n, { cargos: [i % 2 ? 'publicador' : 'pioneiro-regular'], entra: [PUBLICO], grupo: `g${i % 3}` }))
+  dirigem[0].cargos.push('superintendente-servico')
+  dirigem[5].cargos.push('territorios')
+  const dia = (n: number) => somarDias(paraIso(hoje), n)
+  const entrega = (p: Pessoa, saiu: number, voltou?: number) => ({ id: novoId(), quem: { d: p.id }, saiu: dia(saiu), voltou: voltou === undefined ? undefined : dia(voltou) })
+  return {
+    ...estadoVazio(), regras: regrasPadrao(), pessoas: [...dirigem, ...outros], tarefas: tarefasPadrao(),
+    grupos: ['Grupo 1', 'Grupo 2', 'Grupo 3'].map((nome, i) => ({ id: `g${i}`, nome, responsavel: dirigem[i + 1].id, ajudante: dirigem[i + 4].id })),
+    visitas: [{ id: novoId(), grupo: 'g0', data: dia(-30), feita: true }],
+    territorios: [
+      { id: novoId(), numero: '1', nome: 'Zona da igreja', entregas: [entrega(outros[0], -150)] },
+      { id: novoId(), numero: '2', nome: 'Rua da fábrica', entregas: [entrega(outros[1], -40)] },
+      { id: novoId(), numero: '3', nome: 'Bairro novo', entregas: [entrega(dirigem[2], -260, -200)] },
+    ],
+  }
+}
+
+export const tarefasPadrao = (): Tarefa[] => [
+  { id: 'visitar-grupo', titulo: 'Combinar a visita do mês a um grupo', dia: 1, meses: [], feitas: [] },
+  { id: 'ver-territorios', titulo: 'Ver os territórios parados', dia: 10, meses: [], feitas: [] },
+  { id: 'pedir-ausencias', titulo: 'Perguntar quem vai estar fora no mês seguinte', dia: 15, meses: [], feitas: [] },
+]
+
 const objeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
-const texto = (x: unknown, se = '') => (typeof x === 'string' ? x : se)
-const lista = (x: unknown): unknown[] => (Array.isArray(x) ? x : [])
-const DATA = /^\d{4}-\d{2}-\d{2}$/
+const CHAVE = /^\d{4}-(0[1-9]|1[0-2])$/
 
-/** Aceita uma cópia vinda de fora e devolve só o que reconhece. Lança erro se não for desta app. */
+/**
+ * Aceita uma cópia vinda de fora e devolve só o que reconhece. Lança erro se não for desta app.
+ * A versão 1 só tinha dirigentes. Entram todos como pessoas que dirigem.
+ */
 export function lerEstado(x: unknown): Estado {
-  if (!objeto(x) || x.versao !== 1 || !objeto(x.meses)) throw new Error('Este ficheiro não é uma cópia desta app.')
-  const base = estadoVazio()
+  if (!objeto(x) || (x.versao !== 1 && x.versao !== 2) || !objeto(x.meses)) throw new Error('Este ficheiro não é uma cópia desta app.')
+  const de = <T,>(l: unknown, f: (x: unknown) => T | undefined) => (Array.isArray(l) ? l : []).filter(objeto).map(f).filter((y) => y !== undefined) as T[]
   return {
-    ...base,
+    versao: 2,
     ultimaCopia: typeof x.ultimaCopia === 'string' ? x.ultimaCopia : undefined,
-    dirigentes: lista(x.dirigentes).filter(objeto).map((d) => ({
-      ...novoDirigente(texto(d.nome)), id: texto(d.id) || novoId(), curto: texto(d.curto) || undefined, ativo: d.ativo !== false,
-      dias: Array.isArray(d.dias) ? (d.dias.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6) as Estado['dirigentes'][0]['dias']) : [0, 1, 2, 3, 4, 5, 6],
-      periodo: d.periodo === 'manha' || d.periodo === 'tarde' ? d.periodo : 'todos',
-      maxMes: Number(d.maxMes) || 0,
-      ausencias: lista(d.ausencias).filter(objeto).filter((a) => DATA.test(texto(a.de))).map((a) => ({ id: texto(a.id) || novoId(), de: texto(a.de), ate: DATA.test(texto(a.ate)) ? texto(a.ate) : texto(a.de), motivo: texto(a.motivo) || undefined })),
-    })),
-    regras: lista(x.regras).filter(objeto).map((r) => regra({
-      id: texto(r.id) || novoId(), dia: (Number(r.dia) % 7) as Regra['dia'], horas: lista(r.horas).map((h) => texto(h)).filter(Boolean), locais: lista(r.locais).map((l) => texto(l)),
-      ocorrencias: lista(r.ocorrencias).map(Number), meses: lista(r.meses).map(Number), ativa: r.ativa !== false,
-    })),
-    meses: Object.fromEntries(Object.entries(x.meses).filter(([k]) => /^\d{4}-\d{2}$/.test(k)).map(([k, m]) => [k, lerMes(k, m)])),
-    folha: lerFolha(x.folha),
-  }
-}
-
-export function lerFolha(x: unknown): ConfigFolha {
-  const f = { ...FOLHA_PADRAO } as Record<string, unknown>
-  if (objeto(x)) for (const k of [...Object.keys(FOLHA_PADRAO), 'imagem']) {
-    const v = x[k]
-    if (k === 'imagem') { if (typeof v === 'string' && /^data:image\/(png|jpeg);base64,/.test(v)) f.imagem = v }
-    else if (typeof v === typeof f[k]) f[k] = v
-  }
-  const cfg = f as unknown as ConfigFolha
-  if (!['classico', 'semanas', 'lista'].includes(cfg.modelo)) cfg.modelo = 'classico'
-  for (const k of ['cor', 'corDia'] as const) if (!/^#[0-9a-f]{6}$/i.test(cfg[k])) cfg[k] = FOLHA_PADRAO[k]
-  return cfg
-}
-
-export function lerMes(chave: string, x: unknown): Estado['meses'][string] {
-  const dias = objeto(x) ? lista(x.dias).filter(objeto) : []
-  return {
-    chave,
-    dias: dias.filter((d) => DATA.test(texto(d.data))).map((d) => {
-      const locais = lista(d.locais).map((l) => texto(l))
-      if (!locais.length) locais.push('')
-      return {
-        id: texto(d.id) || novoId(), data: texto(d.data), locais,
-        nota: texto(d.nota) || undefined,
-        anulado: objeto(d.anulado) ? { motivo: texto(d.anulado.motivo) } : undefined,
-        saidas: lista(d.saidas).filter(objeto).map((s) => {
-          const nomes = lista(s.nomes)
-          return { id: texto(s.id) || novoId(), hora: texto(s.hora), nomes: locais.map((_, i) => { const n = nomes[i]; return objeto(n) ? { ...(typeof n.d === 'string' ? { d: n.d } : {}), ...(typeof n.t === 'string' ? { t: n.t } : {}) } : {} }) }
-        }),
-      }
-    }),
+    pessoas: de(x.versao === 1 ? x.dirigentes : x.pessoas, lerPessoa),
+    regras: de(x.regras, lerRegra),
+    meses: Object.fromEntries(Object.entries(x.meses).filter(([k]) => CHAVE.test(k)).map(([k, m]) => [k, lerMes(k, m)])),
+    folha: lerFolha(x.folha), opcoes: lerOpcoes(x.opcoes),
+    ...(Object.fromEntries(Object.values(LISTAS).map((l) => [l.campo, de(x[l.campo], l.ler as (x: unknown) => object | undefined)])) as unknown as Pick<Estado, Campo>),
+    cargos: Array.isArray(x.cargos) ? de(x.cargos, lerCargo) : cargosPadrao(),
   }
 }

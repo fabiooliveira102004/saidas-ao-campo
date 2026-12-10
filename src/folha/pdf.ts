@@ -1,6 +1,6 @@
 import fontkit from '@pdf-lib/fontkit'
 import { PDFDocument, PDFHexString, PDFName, PDFString, PDFDict, LineCapStyle, rgb, type PDFFont } from 'pdf-lib'
-import { lerFolha, lerMes } from '../dados/inicial'
+import { lerFolha, lerMes } from '../dados/leitores'
 import type { ConfigFolha, Mes } from '../dados/tipos'
 import type { Composicao } from './compor'
 

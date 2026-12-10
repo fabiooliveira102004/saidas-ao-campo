@@ -28,7 +28,7 @@ export function EditarDia({ chave, diaId, fechar }: { chave: string; diaId: stri
   if (!dia) return null
   const alterar = (f: (d: Dia) => void, fusao = '') => mudar((x) => f(x.meses[chave].dias.find((d) => d.id === diaId)!), fusao && `${diaId}${fusao}`)
   const data = deIso(dia.data)
-  const f = feriado(dia.data)
+  const f = feriado(dia.data, e.opcoes.feriado)
   const sair = () => {
     const certo = [...dia.saidas].sort((a, b) => a.hora.localeCompare(b.hora))
     if (certo.some((s, i) => s !== dia.saidas[i])) mudar((x) => { const m = x.meses[chave]; m.dias.find((d) => d.id === diaId)!.saidas.sort((a, b) => a.hora.localeCompare(b.hora)); m.dias = ordenar(m.dias) }, 'ordem')

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { tituloMes } from '../dados/calendario'
 import { verificar } from '../dados/distribuir'
 import { useEstado } from '../dados/loja'
-import { guardar, imagemDoMes, mensagens, pdfDoMes, podePartilhar, textoGrupo } from '../folha/exportar'
+import { excelDoMes, guardar, imagemDoMes, mensagens, pdfDoMes, podePartilhar, textoGrupo } from '../folha/exportar'
 import { Botao, dizer, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
@@ -70,6 +70,13 @@ export function Partilhar({ chave, fechar }: { chave: string; fechar: () => void
           <Botao icone="copiar" onClick={() => copiar(textoGrupo(e, chave), 'Texto do mês copiado.')}>Copiar</Botao>
         </div>
       </section>
+      <section>
+        <div>
+          <h3>Excel</h3>
+          <p>A mesma tabela num ficheiro que se pode continuar a mexer.</p>
+        </div>
+        <div className="botoes"><Botao icone="guardar" onClick={() => excelDoMes(e, chave).then(guardar, () => dizer('Não deu para criar o ficheiro.'))}>Guardar</Botao></div>
+      </section>
       {lista.length > 0 && (
         <section className="por-dirigente">
           <div>
@@ -79,7 +86,7 @@ export function Partilhar({ chave, fechar }: { chave: string; fechar: () => void
           <ul>
             {lista.map((m) => (
               <li key={m.id}>
-                <span><strong>{m.nome}</strong> {m.vezes === 1 ? '1 saída' : `${m.vezes} saídas`}</span>
+                <span><strong>{m.nome}</strong> {m.vezes === 1 ? '1 saída' : `${m.vezes} saídas`}{m.resposta && `, ${m.resposta}`}</span>
                 {partilha && <Botao tipo="leve" icone="enviar" aria-label={`Enviar a ${m.nome}`} onClick={() => enviar({ text: m.texto })} />}
                 <Botao tipo="leve" icone="copiar" aria-label={`Copiar o recado de ${m.nome}`} onClick={() => copiar(m.texto, `Recado de ${m.nome} copiado.`)} />
               </li>

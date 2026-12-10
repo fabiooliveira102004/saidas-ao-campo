@@ -1,0 +1,59 @@
+import { useState } from 'react'
+import { cargosDe } from '../dados/cargos'
+import { mudar, useEstado } from '../dados/loja'
+import { simples } from '../dados/nomes'
+import { entra } from '../dados/participa'
+import { novaPessoa } from '../dados/pessoas'
+import { Botao, dizer, Janela, useLargo } from '../ui/base'
+import { Icone } from '../ui/Icone'
+
+interface Props {
+  titulo: string
+  sub?: string
+  /** Quem já está escolhido. */
+  ativas: string[]
+  /** Com várias, a janela fica aberta para escolher mais. */
+  varias?: boolean
+  escolher: (id: string) => void
+  fechar: () => void
+  /** Texto curto ao lado de cada nome. */
+  info?: (id: string) => string
+  podeCriar?: boolean
+  /** Quem entra nisto aparece primeiro. */
+  primeiro?: string
+}
+
+export function EscolherPessoa({ titulo, sub, ativas, varias, escolher, fechar, info, podeCriar = true, primeiro }: Props) {
+  const e = useEstado()
+  const [procura, setProcura] = useState('')
+  const comTeclado = useLargo(800)
+  const p = simples(procura)
+  const lista = e.pessoas.filter((x) => simples(x.nome).includes(p)).sort((a, b) => (primeiro ? Number(entra(b, primeiro)) - Number(entra(a, primeiro)) : 0) || a.nome.localeCompare(b.nome, 'pt'))
+  const um = (id: string) => { escolher(id); if (!varias) fechar() }
+  const criar = () => {
+    const n = novaPessoa(procura.trim(), { entra: [] })
+    mudar((x) => { x.pessoas.push(n) })
+    dizer(`${n.nome} ficou na lista de pessoas.`, true)
+    setProcura('')
+    um(n.id)
+  }
+  return (
+    <Janela titulo={titulo} sub={sub} fechar={fechar}>
+      <input className="procura" type="search" autoFocus={comTeclado} value={procura} placeholder="Procurar pessoa" aria-label="Procurar pessoa" onChange={(ev) => setProcura(ev.target.value)}
+        onKeyDown={(ev) => { if (ev.key === 'Enter' && lista.length && p) { ev.preventDefault(); um(lista[0].id); setProcura('') } }} />
+      <ul className="candidatos">
+        {lista.map((x) => (
+          <li key={x.id}>
+            <button type="button" aria-pressed={ativas.includes(x.id)} onClick={() => um(x.id)}>
+              <span className="nome">{x.nome}</span>
+              <span className="razao">{info?.(x.id) || cargosDe(x, e.cargos).map((c) => c.nome).join(', ') || 'Sem cargo escolhido'}</span>
+              {ativas.includes(x.id) && <Icone n="certo" />}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!lista.length && !p && <p className="nada">Ainda não há pessoas na lista.</p>}
+      {podeCriar && p && !e.pessoas.some((x) => simples(x.nome) === p) && <Botao icone="mais" onClick={criar}>{`Criar ${procura.trim()}`}</Botao>}
+    </Janela>
+  )
+}

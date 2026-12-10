@@ -1,0 +1,2 @@
+[**/Migracoes/*.cs]
+generated_code = true

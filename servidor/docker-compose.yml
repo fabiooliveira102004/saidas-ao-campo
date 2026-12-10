@@ -1,0 +1,20 @@
+# Só para o próprio computador. A base de dados não se vê de fora e a palavra-passe dela não abre mais nada.
+name: saidas-ao-campo
+services:
+  postgres:
+    image: postgres:18.6-alpine
+    environment: { POSTGRES_DB: saidas, POSTGRES_USER: saidas, POSTGRES_PASSWORD: so-para-desenvolver }
+    ports: ["127.0.0.1:5443:5432"]
+    volumes: [dados:/var/lib/postgresql]
+    healthcheck: { test: [CMD-SHELL, pg_isready -U saidas], interval: 3s, timeout: 3s, retries: 20 }
+  # A app inteira, como vai para a internet. Liga-se com ./abrir.sh e tem uma base de dados só dela.
+  app:
+    profiles: [app]
+    build: ..
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Proxy__Confiar: "false"
+      ConnectionStrings__Saidas: Host=postgres;Port=5432;Database=saidas_casa;Username=saidas;Password=so-para-desenvolver
+    ports: ["127.0.0.1:5280:10000"]
+    depends_on: { postgres: { condition: service_healthy } }
+volumes: { dados: {} }

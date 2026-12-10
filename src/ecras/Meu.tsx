@@ -1,0 +1,149 @@
+import { useEffect, useMemo, useState } from 'react'
+import { pedir, type OMeu } from '../dados/api'
+import { deIso, DIAS, maiuscula, MESES, nomeMes, numeroDia, paraIso, tituloMes, quandoE } from '../dados/calendario'
+import { estadoVazio } from '../dados/inicial'
+import { lerFolha, lerMes } from '../dados/leitores'
+import { novaPessoa } from '../dados/pessoas'
+import { mudancasDeAusencias } from '../dados/respostas'
+import type { Ausencia, Estado } from '../dados/tipos'
+import { ficheiroCalendario, minhasSaidas } from '../folha/calendarioIcs'
+import { guardar, pdfDoMes } from '../folha/exportar'
+import { Folha } from '../folha/Folha'
+import { Botao, dizer, Recado } from '../ui/base'
+import { Icone } from '../ui/Icone'
+import { Marca } from '../ui/Marca'
+import { ContaEu } from './ContaEu'
+import { Ausencias } from './Pessoas'
+
+const CHAVE = 'saidas-meu'
+const lido = (): OMeu | undefined => { try { return JSON.parse(localStorage.getItem(CHAVE) ?? 'null') ?? undefined } catch { return undefined } }
+
+/** Guarda-se a última resposta, para se ver o programa mesmo sem internet. */
+export function useMeu() {
+  const [meu, setMeu] = useState(lido)
+  const [falhou, setFalhou] = useState(false)
+  const ler = () => pedir<OMeu>('GET', '/meu').then((m) => { setMeu(m); setFalhou(false); try { localStorage.setItem(CHAVE, JSON.stringify(m)) } catch { /* só não fica para quando não houver rede */ } }, () => setFalhou(true))
+  useEffect(() => {
+    void ler()
+    const f = () => { if (document.visibilityState === 'visible') void ler() }
+    document.addEventListener('visibilitychange', f)
+    return () => document.removeEventListener('visibilitychange', f)
+  }, [])
+  return { meu, falhou, ler }
+}
+
+/** As saídas de quem está a usar a app, com a resposta de cada uma. */
+export function MinhasSaidas({ meu, ler }: { meu: OMeu; ler: () => Promise<void> }) {
+  const [aEnviar, setAEnviar] = useState('')
+  const hoje = paraIso(new Date())
+  const lista = minhasSaidas(meu.meses, meu.pessoa).filter((s) => s.dia.data >= hoje)
+  const responder = async (s: (typeof lista)[number], pode: boolean) => {
+    setAEnviar(s.saida + s.indice)
+    try { await pedir('PUT', '/meu/resposta', { mes: s.mes, saida: s.saida, indice: s.indice, pode }); await ler(); dizer(pode ? 'Obrigado. Ficou confirmado.' : 'Ficou avisado. Quem faz o programa vai ver e escolher outra pessoa.') }
+    catch (x) { dizer((x as Error).message) } finally { setAEnviar('') }
+  }
+  if (!lista.length) return <p className="nada">Não tens nenhuma saída marcada para dirigir.</p>
+  return (
+    <>
+      <ul className="minhas">
+        {lista.map((s) => {
+          const r = meu.respostas.find((x) => x.saida === s.saida && x.indice === s.indice && (!x.data || x.data === s.dia.data) && (!x.hora || x.hora === s.hora)), k = s.saida + s.indice
+          return (
+            <li key={k}>
+              <div className="data" aria-hidden="true">{numeroDia(s.dia.data)}<small>{MESES[deIso(s.dia.data).getMonth()].slice(0, 3)}</small></div>
+              <div><strong>{quandoE(s.dia.data)}, às {s.hora}</strong><small>{s.local || 'Local por definir'}</small>{s.dia.nota && <small>{s.dia.nota}</small>}</div>
+              <div className="opcoes" role="group" aria-label={`Podes no dia ${numeroDia(s.dia.data)}`}>
+                <button type="button" disabled={aEnviar === k} aria-pressed={r?.pode === true} onClick={() => responder(s, true)}>Posso</button>
+                <button type="button" disabled={aEnviar === k} aria-pressed={r?.pode === false} className="nao" onClick={() => responder(s, false)}>Não posso</button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      <Botao tipo="leve" icone="semana" onClick={() => guardar(ficheiroCalendario(lista))}>Juntar ao calendário do telemóvel</Botao>
+    </>
+  )
+}
+
+/** As escalas e os turnos em que a pessoa está, sem dizer quem mais lá está. */
+function TambemEstas({ meu }: { meu: OMeu }) {
+  const hoje = paraIso(new Date()), lista = (meu.tambem ?? []).filter((x) => x.data >= hoje).slice(0, 8)
+  return lista.length ? (
+    <section>
+      <h2>Também estás em</h2>
+      <ul className="minhas simples">
+        {lista.map((x, i) => <li key={i}><div className="data" aria-hidden="true">{numeroDia(x.data)}<small>{MESES[deIso(x.data).getMonth()].slice(0, 3)}</small></div><div><strong>{x.nome}{x.onde && `, ${x.onde}`}</strong><small>{quandoE(x.data)}</small></div></li>)}
+      </ul>
+    </section>
+  ) : null
+}
+
+const estadoDoMeu = (meu: OMeu): Estado => ({ ...estadoVazio(), folha: lerFolha(meu.folha), pessoas: meu.pessoas.map((p) => novaPessoa(p.nome, { id: p.id, curto: p.curto ?? undefined })), meses: Object.fromEntries(meu.meses.map((m) => [m.chave, lerMes(m.chave, { dias: m.dias, publicado: m })])) })
+
+/** As saídas, as ausências e o programa publicado, do ponto de vista de quem dirige. */
+export function ParaMim({ meu, falhou, ler }: { meu: OMeu; falhou: boolean; ler: () => Promise<void> }) {
+  const [fora, setFora] = useState<Ausencia[]>()
+  const [eram, setEram] = useState<Ausencia[]>([])
+  const [chave, setChave] = useState<string>()
+  const este = paraIso(new Date()).slice(0, 7)
+  const estado = useMemo(() => estadoDoMeu(meu), [meu])
+  const chaves = Object.keys(estado.meses).sort()
+  const ver = chave ?? chaves.find((k) => k >= este) ?? chaves.at(-1)
+  const ausencias = fora ?? meu.ausencias
+  return (
+    <>
+        {falhou && <p className="faixa falta"><Icone n="semrede" t={20} />Sem ligação. Estás a ver o que ficou guardado da última vez.</p>}
+        <section><h1>As tuas saídas</h1><MinhasSaidas meu={meu} ler={ler} /></section>
+        <TambemEstas meu={meu} />
+        <section>
+          <h2>Quando vais estar fora</h2>
+          <p className="nada">Nestes dias não te escolhem. Não é preciso dizer porquê.</p>
+          <Ausencias lista={ausencias} mudar={(f) => { const l = structuredClone(ausencias); f(l); if (!fora) setEram(meu.ausencias); setFora(l) }} />
+          {fora && <Botao tipo="forte" onClick={async () => { try { await pedir('PUT', '/meu/ausencias', mudancasDeAusencias(eram, fora)); await ler(); setFora(undefined); dizer('Datas guardadas.') } catch (x) { dizer((x as Error).message) } }}>Guardar as datas</Botao>}
+        </section>
+        <section>
+          <h2>{ver ? `Programa de ${nomeMes(ver)}` : 'Programa'}</h2>
+          {ver ? (
+            <>
+              {chaves.length > 1 && <div className="opcoes" role="group" aria-label="Mês">{chaves.slice(-6).map((k) => <button type="button" key={k} aria-pressed={k === ver} onClick={() => setChave(k)}>{maiuscula(nomeMes(k))}</button>)}</div>}
+              <ul className="proximas">
+                {estado.meses[ver].dias.filter((d) => ver > este || ver < este || d.data >= paraIso(new Date())).map((d) => (
+                  <li key={d.id} className={d.anulado ? 'anulado' : ''}><strong>{maiuscula(DIAS[deIso(d.data).getDay()])}, {numeroDia(d.data)}</strong>
+                    {d.anulado ? <p>Sem saída{d.anulado.motivo && `, ${d.anulado.motivo}`}</p> : d.saidas.map((s) => <p key={s.id}><time>{s.hora}</time> {s.nomes.map((x, i) => <span key={i} className={x.d === meu.pessoa ? 'sou-eu' : ''}>{estado.pessoas.find((p) => p.id === x.d)?.nome ?? x.t ?? 'Por atribuir'}{d.locais.length > 1 && d.locais[i] && <small> {d.locais[i]}</small>}</span>)}{d.locais.length === 1 && d.locais[0] && <small>{d.locais[0]}</small>}</p>)}
+                    {d.nota && <p><small>{d.nota}</small></p>}</li>
+                ))}
+              </ul>
+              <div className="mesa" aria-label={tituloMes(ver)}><Folha mes={estado.meses[ver]} pessoas={estado.pessoas} cfg={estado.folha} /></div>
+              <Botao icone="guardar" onClick={() => pdfDoMes(estado, ver).then(guardar, () => dizer('Não deu para criar o PDF.'))}>Guardar em PDF</Botao>
+            </>
+          ) : <p className="nada">Ainda não há nenhum programa publicado.</p>}
+        </section>
+    </>
+  )
+}
+
+/** O que vê quem tem conta mas não trata de nada. Uma página só, sem menus. */
+export function Meu() {
+  const { meu, falhou, ler } = useMeu()
+  const [conta, setConta] = useState(false)
+  if (!meu) return <main className="entrada"><Marca grande /><p>{falhou ? 'Sem ligação ao servidor. Tenta daqui a pouco.' : 'A abrir.'}</p>{falhou && <Botao onClick={() => void ler()}>Tentar outra vez</Botao>}</main>
+  const nome = meu.pessoas.find((p) => p.id === meu.pessoa)?.nome
+  if (conta) return <div className="so-ver"><header><button type="button" className="ligacao" onClick={() => setConta(false)}>Voltar ao programa</button></header><main><ContaEu nome={nome} /></main><Recado /></div>
+  return (
+    <div className="so-ver">
+      <header><Marca /><strong>Saídas ao Campo</strong><button type="button" className="ligacao" onClick={() => setConta(true)}>{nome?.split(' ')[0] || 'Conta'}</button></header>
+      <main><ParaMim meu={meu} falhou={falhou} ler={ler} /></main>
+      <Recado />
+    </div>
+  )
+}
+
+/** No Início de quem trata de alguma coisa. Quem não mexe no programa vê-o aqui, os outros veem só as saídas que dirigem. */
+export function NoInicio({ veOPrograma }: { veOPrograma: boolean }) {
+  const { meu, falhou, ler } = useMeu()
+  if (!meu) return null
+  if (!veOPrograma) return <div className="para-mim"><ParaMim meu={meu} falhou={falhou} ler={ler} /></div>
+  const hoje = paraIso(new Date())
+  const dirige = minhasSaidas(meu.meses, meu.pessoa).some((s) => s.dia.data >= hoje)
+  return <div className="para-mim">{dirige && <section><h2>As tuas saídas</h2><MinhasSaidas meu={meu} ler={ler} /></section>}<TambemEstas meu={meu} /></div>
+}

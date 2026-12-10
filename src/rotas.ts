@@ -1,0 +1,51 @@
+import { useEffect, useState } from 'react'
+import { podeTudo, useNuvem, type Nuvem } from './dados/nuvem'
+import type { Acesso } from './dados/tipos'
+import type { NomeIcone } from './ui/Icone'
+
+type Zona = 'topo' | 'programa' | 'servico' | 'app'
+interface Entrada { v: string; t: string; i: NomeIcone; zona: Zona; ajuda: string; /** Basta ter um destes acessos. Vêm de acessos.json. */ precisa?: Acesso[]; /** Mexe em todas as listas ao mesmo tempo. */ precisaTudo?: boolean; soComConta?: boolean }
+
+/**
+ * Todos os ecrãs. Para juntar um, põe-se aqui a linha e o TypeScript pede o ecrã em App.tsx. No computador aparecem todos ao lado. No telemóvel ficam cinco em baixo e os outros a um toque.
+ */
+const TODAS = [
+  { v: 'inicio', t: 'Início', i: 'inicio', zona: 'topo', ajuda: 'O que há para tratar' },
+  { v: 'programa', t: 'Programa', i: 'programa', zona: 'topo', ajuda: 'As saídas do mês', precisa: ['programa'] },
+  { v: 'pessoas', t: 'Pessoas', i: 'pessoas', zona: 'topo', ajuda: 'Lista, cargos e contas', precisa: ['pessoas', 'programa', 'contas'] },
+  { v: 'grupos', t: 'Grupos e visitas', i: 'grupos', zona: 'servico', ajuda: 'A visita do mês a cada grupo', precisa: ['servico'] },
+  { v: 'territorios', t: 'Territórios', i: 'territorio', zona: 'servico', ajuda: 'Quem tem cada um e há quanto tempo', precisa: ['territorios'] },
+  { v: 'publico', t: 'Testemunho público', i: 'turno', zona: 'servico', ajuda: 'Turnos com o expositor', precisa: ['servico'] },
+  { v: 'lembretes', t: 'Lembretes', i: 'lembrete', zona: 'servico', ajuda: 'O que se repete todos os meses', precisa: ['servico'] },
+  { v: 'escalas', t: 'Escalas', i: 'escala', zona: 'servico', ajuda: 'Som, indicadores, limpeza e outras', precisa: ['escalas'] },
+  { v: 'semana', t: 'Semana-tipo', i: 'semana', zona: 'programa', ajuda: 'Os dias e as horas do costume', precisa: ['programa'] },
+  { v: 'folha', t: 'Aspeto da folha', i: 'folha', zona: 'programa', ajuda: 'Título, cores e modelo do PDF', precisa: ['programa'] },
+  { v: 'meses', t: 'Meses anteriores', i: 'historico', zona: 'programa', ajuda: 'Ver, comparar e trazer PDFs antigos', precisa: ['programa'] },
+  { v: 'copias', t: 'Cópias', i: 'copias', zona: 'app', ajuda: 'Guardar e abrir', precisaTudo: true },
+  { v: 'conta', t: 'A minha conta', i: 'conta', zona: 'app', ajuda: 'Email, palavra-passe e sair', soComConta: true },
+] as const satisfies readonly Entrada[]
+export type EcraComRota = (typeof TODAS)[number]['v']
+/** "servico" e "mais" são as portas do telemóvel, que só mostram os outros ecrãs. */
+export type Ecra = EcraComRota | 'servico' | 'mais'
+export type Rota = Entrada & { v: EcraComRota }
+export const ROTAS: readonly Rota[] = TODAS
+
+export const podeVer = (r: Rota, n: Nuvem) => {
+  if (r.soComConta) return n.ligacao === 'dentro'
+  if (r.precisaTudo) return podeTudo(n)
+  if (n.ligacao !== 'dentro' || !r.precisa) return true
+  return r.precisa.some((a) => n.sessao?.eu?.pode.includes(a))
+}
+export const usePode = (a: Acesso) => { const n = useNuvem(); return n.ligacao !== 'dentro' || !!n.sessao?.eu?.pode.includes(a) }
+
+const doEndereco = (): Ecra => { const h = location.hash.slice(1); return h === 'servico' || h === 'mais' ? h : (ROTAS.find((r) => r.v === h)?.v ?? 'inicio') }
+export const ir = (e: Ecra) => { location.hash = e }
+export function useEcra(): Ecra {
+  const [e, setE] = useState(doEndereco)
+  useEffect(() => {
+    const f = () => { setE(doEndereco()); window.scrollTo({ top: 0 }) }
+    window.addEventListener('hashchange', f)
+    return () => window.removeEventListener('hashchange', f)
+  }, [])
+  return e
+}

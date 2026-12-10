@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Saidas.Api/Saidas.Api.csproj" />
+  <Project Path="Saidas.Testes/Saidas.Testes.csproj" />
+</Solution>

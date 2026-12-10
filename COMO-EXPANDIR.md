@@ -1,0 +1,90 @@
+# Como juntar coisas novas à app
+
+## Sem programar
+
+Muita coisa nova não precisa de código.
+
+| Quero | Onde |
+| --- | --- |
+| Um cargo que não existe | Pessoas, botão Cargos, "Mudar a lista de cargos" |
+| Uma escala nova, por exemplo estacionamento | Escalas, "Criar escala". Passa logo a haver essa marca em "Entra em", na ficha de cada pessoa |
+| Algo que se repete todos os meses | Lembretes |
+| Dar uma parte da app a outra pessoa | A ficha dela, em Pessoas. Juntas o email e escolhes os acessos |
+
+## As três ideias
+
+- **Cargos** dizem o que a pessoa é (ancião, servo ministerial, publicador). São texto e não abrem portas.
+- **Entra em** diz para que é que a app a pode escolher (saídas ao campo, som, indicadores). Vive em `Pessoa.entra`.
+- **Acessos** dizem o que uma conta pode abrir e mudar. São as claims do Identity e vivem em `acessos.json`.
+
+## Uma área nova, do princípio ao fim
+
+O exemplo é uma lista de discursos. São seis sítios, sempre por esta ordem, e não se mexe no servidor nem na base de dados.
+
+### 1. `acessos.json`, quem pode
+
+```json
+"acessos":  { "discursos": { "nome": "Marcar os discursos", "ajuda": "Oradores e temas de cada domingo" } },
+"registos": { "discurso": { "ler": ["discursos"], "escrever": ["discursos"] } }
+```
+
+O servidor e a app leem este mesmo ficheiro. O acesso novo aparece sozinho na ficha das pessoas. As contas que já existem não o recebem, quem gere as contas é que o dá.
+
+### 2. `src/dados/tipos.ts`, como é
+
+```ts
+export interface Discurso { id: string; data: string; tema: string; orador: Nome }
+// e em Estado
+discursos: Discurso[]
+```
+
+Para pessoas usa-se sempre o tipo `Nome`. Assim, juntar duas fichas ou tirar alguém da lista já conta com os discursos.
+
+### 3. `src/dados/leitores.ts`, como se lê
+
+```ts
+export function lerDiscurso(x: unknown): Discurso | undefined {
+  const s = objeto(x) ? x : {}, d = data(s.data)
+  return d ? { id: id(s.id), data: d, tema: curto(s.tema), orador: lerNome(s.orador) } : undefined
+}
+```
+
+Tudo o que vem de fora passa por aqui. Aceita qualquer coisa e devolve só o que reconhece.
+
+### 4. `src/dados/listas.ts`, uma linha
+
+```ts
+discurso: { campo: 'discursos', ler: lerDiscurso },
+```
+
+A partir daqui já se guarda no aparelho, vai nas cópias, sincroniza, junta mudanças de duas pessoas e tem Desfazer.
+
+### 5. `src/rotas.ts`, onde aparece
+
+```ts
+{ v: 'discursos', t: 'Discursos', i: 'folha', zona: 'servico', ajuda: 'Oradores e temas de cada domingo', precisa: ['discursos'] },
+```
+
+Entra no menu do computador e no do telemóvel, e só para quem tem o acesso.
+
+### 6. `src/ecras/Discursos.tsx`, o ecrã, e a linha dele em `ECRAS`, no `App.tsx`
+
+Lê-se com `useEstado()` e muda-se com `mudar((x) => { … })`. Os botões, os campos e as janelas estão em `src/ui/base.tsx` e o `EscolherPessoa` serve para qualquer lista. O ecrã mais simples para copiar é o `Lembretes.tsx`.
+
+### Para saber se falta alguma coisa
+
+```bash
+npx tsc --noEmit && npm test
+```
+
+Se faltar o ecrã ou o campo, o TypeScript diz qual. Se faltar a regra de acesso, falha o teste "cada lista do estado tem regras de acesso no servidor". Um registo sem regra é recusado pelo servidor, nunca fica aberto por esquecimento.
+
+## Uma nova escolha automática
+
+`src/dados/escalas.ts` tem a versão mais curta da distribuição justa. Conta os últimos seis meses, passa à frente quem fez menos e há mais tempo, e respeita ausências. Para outra área, copia-se `paraEscala` e muda-se o que pesa. Uma marca nova em "Entra em" junta-se em `src/dados/participa.ts`.
+
+## Regras da casa
+
+- Nomes reais nunca entram no git.
+- Os textos da app não levam ";" nem ":" (só nas horas).
+- Guarda-se o mínimo. Nada de horas de serviço, motivos de ausência ou dados de moradores.

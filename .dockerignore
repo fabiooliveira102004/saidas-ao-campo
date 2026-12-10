@@ -1,0 +1,14 @@
+**
+!package.json
+!package-lock.json
+!index.html
+!acessos.json
+!tsconfig.json
+!vite.config.ts
+!public
+!src
+!servidor
+servidor/**/bin
+servidor/**/obj
+servidor/Saidas.Testes
+**/.DS_Store
