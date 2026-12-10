@@ -1,11 +1,13 @@
 import { useMemo, useRef, useState } from 'react'
 import { pedir } from '../dados/api'
-import { deIso, DIAS, DIAS_CURTOS, MESES, nomeMes, novoId, ORDEM_DIAS, paraIso, somarMeses } from '../dados/calendario'
-import { alternarCargo, cargosDe, ordenarCargos, TIPOS_CARGO } from '../dados/cargos'
+import { deIso, MESES, nomeMes, novoId, paraIso, somarMeses } from '../dados/calendario'
+import { alternarCargo, cargosDe, corDoCargo, ordenarCargos, TIPOS_CARGO } from '../dados/cargos'
+import { quandoPode } from '../dados/disponivel'
+import { corDoGrupo, grupoDe, gruposPorOrdem, mudarDeGrupo, papelDe, pessoasDoGrupo, trocarCargo } from '../dados/grupos'
 import { usos } from '../dados/distribuir'
-import { mudar, semVolta, useEstado } from '../dados/loja'
+import { estadoAtual, mudar, semVolta, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
-import { juntarPessoas, mesmoNome, novaPessoa, parecida, tirarPessoa } from '../dados/pessoas'
+import { juntarPessoas, mesmoNome, novaPessoa, parecida, quantosPorVir, tirarPessoa } from '../dados/pessoas'
 import { alternarEntra, entra, participacoes, SAIDAS } from '../dados/participa'
 import type { Pessoa, TipoCargo } from '../dados/tipos'
 import { Botao, BotaoIcone, Campo, dizer, Grupo, Interruptor, Janela, Opcoes, Secao, useLargo } from '../ui/base'
@@ -13,8 +15,9 @@ import { Icone } from '../ui/Icone'
 import { Cargos } from './Cargos'
 import { ContaDaPessoa, lerContas } from './Contas'
 import { emDia, nuvemAtual, podeTudo, sincronizar, useNuvem } from '../dados/nuvem'
-import { usePode } from '../rotas'
-import { DarCargos } from './DarCargos'
+import { ir, podeVer, ROTAS, usePode } from '../rotas'
+import { DarCargos, EtiquetasCargos } from './DarCargos'
+import { GrelhaDias, QuandoPodem } from './Disponivel'
 import { EscolherPessoa } from './EscolherPessoa'
 
 const partir = (t: string) => t.split(/[\n,;\t]+/).map((x) => x.trim()).filter(Boolean)
@@ -29,8 +32,8 @@ export function ausencia(d: Pessoa): string | undefined {
 function disponibilidade(d: Pessoa): string {
   const p: string[] = []
   if (!d.ativo) p.push('Em pausa')
-  if (d.dias.length < 7) p.push(d.dias.length ? `Só ${ORDEM_DIAS.filter((x) => d.dias.includes(x)).map((x) => DIAS_CURTOS[x]).join(', ')}` : 'Sem dias escolhidos')
-  if (d.periodo !== 'todos') p.push(d.periodo === 'manha' ? 'Só de manhã' : 'Só de tarde')
+  const quando = quandoPode(d)
+  if (quando) p.push(quando)
   if (d.maxMes) p.push(`Até ${d.maxMes} por mês`)
   return p.join(' · ')
 }
@@ -44,7 +47,8 @@ export function Pessoas({ chave }: { chave: string }) {
   const [aberto, setAberto] = useState<string>()
   const [verCargos, setVerCargos] = useState(false)
   const [dar, setDar] = useState(false)
-  const pode = usePode('pessoas')
+  const [quando, setQuando] = useState(false)
+  const pode = usePode('pessoas'), veGrupos = podeVer(ROTAS.find((r) => r.v === 'grupos')!, useNuvem())
   const [duvida, setDuvida] = useState<{ nome: string; existe: Pessoa }>()
   const largo = useLargo(700)
   const meses = Array.from({ length: largo ? 6 : 3 }, (_, i) => somarMeses(chave, i - (largo ? 5 : 2)))
@@ -52,7 +56,7 @@ export function Pessoas({ chave }: { chave: string }) {
   const conta = (id: string, m: string) => (mapa.get(id) ?? []).filter((u) => u.data.startsWith(m)).length
   const p = simples(procura)
   const todos = [...e.pessoas].sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome, 'pt'))
-  const lista = todos.filter((d) => simples(d.nome).includes(p) && (!filtro || (filtro === 'fora' ? !!ausencia(d) : filtro === 'sem' ? !d.cargos.length : d.cargos.includes(filtro) || entra(d, filtro))))
+  const lista = todos.filter((d) => simples(d.nome).includes(p) && (!filtro || (filtro === 'fora' ? !!ausencia(d) : filtro === 'sem' ? !d.cargos.length : d.cargos.includes(filtro) || entra(d, filtro) || grupoDe(e, d)?.id === filtro)))
   const semCargo = todos.filter((d) => !d.cargos.length).length
   const usados = ordenarCargos(e.cargos).filter((c) => e.pessoas.some((d) => d.cargos.includes(c.id)))
   const escolhiveis = ordenarCargos(e.cargos).filter((c) => c.tipo !== 'funcao')
@@ -76,10 +80,16 @@ export function Pessoas({ chave }: { chave: string }) {
 
   return (
     <div className="pagina">
-      <header className="cabeca-pagina com-acao">
-        <div><h1>Pessoas</h1><p>Cria cada pessoa uma vez. Depois é só escolhê-la no programa, nos grupos e nos territórios.</p></div>
-        {pode && <Botao icone="lembrete" onClick={() => (todos.length > 1 ? setDar(true) : setVerCargos(true))}>Cargos</Botao>}
+      <header className="cabeca-pagina">
+        <h1>Pessoas</h1><p>Cria cada pessoa uma vez. Depois é só escolhê-la no programa, nos grupos e nos territórios.</p>
       </header>
+      {(pode || veGrupos) && (
+        <div className="botoes-pagina">
+          {pode && <Botao icone="lembrete" onClick={() => (todos.length > 1 ? setDar(true) : setVerCargos(true))}>Cargos</Botao>}
+          {veGrupos && <Botao icone="grupos" onClick={() => ir('grupos')}>Grupos</Botao>}
+          {pode && <Botao icone="semana" onClick={() => setQuando(true)}>Quando podem</Botao>}
+        </div>
+      )}
       {pode && semCargo > 2 && (
         <div className="faixa aviso-leve"><Icone n="pessoas" t={20} /><span>{semCargo} pessoas ainda não têm cargo. Escolhes o cargo e tocas em quem o tem.</span><Botao tipo="forte" onClick={() => setDar(true)}>Dar cargos</Botao></div>
       )}
@@ -108,6 +118,7 @@ export function Pessoas({ chave }: { chave: string }) {
                 <option value="fora">Quem vai estar fora, {todos.filter(ausencia).length}</option>
                 {semCargo > 0 && <option value="sem">Sem cargo, {semCargo}</option>}
                 <optgroup label="Entra em">{participacoes(e).map((x) => <option key={x.id} value={x.id}>{x.nome}, {todos.filter((d) => entra(d, x.id)).length}</option>)}</optgroup>
+                {e.grupos.length > 0 && <optgroup label="Grupo">{gruposPorOrdem(e).map((g) => <option key={g.id} value={g.id}>{g.nome}, {pessoasDoGrupo(e, g).length}</option>)}</optgroup>}
                 {usados.length > 0 && <optgroup label="Cargo">{usados.map((c) => <option key={c.id} value={c.id}>{c.nome}, {todos.filter((d) => d.cargos.includes(c.id)).length}</option>)}</optgroup>}
               </select>
             </div>
@@ -116,14 +127,14 @@ export function Pessoas({ chave }: { chave: string }) {
             <div className="quadro-topo"><small>Saídas que cada um dirigiu</small><div aria-hidden="true">{meses.map((m) => <span key={m}>{nomeMes(m).slice(0, 3)}</span>)}</div></div>
             <ul>
               {lista.map((d) => {
-                const fora = ausencia(d), total = meses.reduce((n, m) => n + conta(d.id, m), 0)
+                const g = grupoDe(e, d), fora = ausencia(d), total = meses.reduce((n, m) => n + conta(d.id, m), 0)
                 return (
                   <li key={d.id}>
                     <button type="button" className={d.ativo ? '' : 'pausa'} onClick={() => setAberto(d.id)}>
                       <span className="quem">
                         <strong>{d.nome || 'Sem nome'}</strong>
-                        <small>{[cargosDe(d, e.cargos).map((c) => c.nome).join(', '), entra(d, SAIDAS) && disponibilidade(d)].filter(Boolean).join(' · ') || 'Sem cargo escolhido'}</small>
-                        {d.entra.length > 0 && <span className="entradas">{participacoes(e).filter((x) => entra(d, x.id)).map((x) => <i key={x.id}>{x.nome}</i>)}</span>}
+                        {d.cargos.length || g ? <span className="linha-etiquetas">{g && <span className="etiquetas"><i className="de-grupo" data-cor={corDoGrupo(e, g.id)}>{g.nome}</i></span>}<EtiquetasCargos pessoa={d} /></span> : <small>Sem cargo escolhido</small>}
+                        {d.entra.length > 0 && <small>{[participacoes(e).filter((x) => entra(d, x.id)).map((x) => x.nome).join(', '), entra(d, SAIDAS) && disponibilidade(d)].filter(Boolean).join(' · ')}</small>}
                         {fora && <small className="fora">{fora}</small>}
                       </span>
                       {(entra(d, SAIDAS) || total > 0) && (
@@ -141,6 +152,7 @@ export function Pessoas({ chave }: { chave: string }) {
         </>
       ) : <p className="nada grande">Ainda não há ninguém. Escreve o primeiro nome em cima, ou cola a lista do Excel.</p>}
       {aberto && <EditarPessoa id={aberto} fechar={() => setAberto(undefined)} trocar={setAberto} />}
+      {quando && <QuandoPodem fechar={() => setQuando(false)} abrir={setAberto} />}
       {dar && <DarCargos fechar={() => setDar(false)} lista={() => setVerCargos(true)} />}
       {verCargos && <Cargos fechar={() => setVerCargos(false)} />}
     </div>
@@ -168,7 +180,7 @@ function EscolherCargos({ pessoa }: { pessoa: Pessoa }) {
         <Grupo key={t.v} rotulo={t.t}>
           <div className="opcoes" role="group" aria-label={t.t}>
             {ordenarCargos(e.cargos).filter((c) => c.tipo === t.v).map((c) => (
-              <button type="button" key={c.id} aria-pressed={pessoa.cargos.includes(c.id)} onClick={() => mudar((x) => alternarCargo(x.pessoas.find((y) => y.id === pessoa.id)!, c, x.cargos))}>{c.nome}</button>
+              <button type="button" key={c.id} data-cor={corDoCargo(c)} aria-pressed={pessoa.cargos.includes(c.id)} onClick={() => mudar((x) => trocarCargo(x, pessoa.id, c))}>{c.nome}</button>
             ))}
             {novo?.tipo !== t.v && <button type="button" className="outro" onClick={() => setNovo({ tipo: t.v, nome: '' })}><Icone n="mais" t={18} />Outro</button>}
           </div>
@@ -212,13 +224,14 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
       try { await pedir('DELETE', `/contas/${id}`); await sincronizar(); void lerContas().catch(() => undefined) } catch (x) { dizer((x as Error).message); return }
     }
     porGuardar.current = null
+    const tinha = quantosPorVir(estadoAtual(), id)
     mudar((x) => tirarPessoa(x, id))
     // Sem ver os meses todos, desfazer trazia a pessoa mas não as saídas dela.
     if (temConta || !completo) semVolta()
-    dizer(temConta ? `${d.nome} saiu da lista e já não entra na app.` : `${d.nome} saiu da lista. Nos meses já feitos o nome fica.`, !temConta && completo)
+    dizer(`${d.nome} saiu da lista${temConta ? ' e já não entra na app' : ''}. ${tinha ? `${tinha === 1 ? 'O lugar que tinha' : `Os ${tinha} lugares que tinha`} daqui para a frente ${tinha === 1 ? 'ficou' : 'ficaram'} por atribuir.` : 'Nos meses já feitos o nome fica.'}`, !temConta && completo)
     fechar()
   }
-  const cargos = cargosDe(d, e.cargos), dirige = entra(d, SAIDAS)
+  const cargos = cargosDe(d, e.cargos), dirige = entra(d, SAIDAS), papel = papelDe(e, id), meu = grupoDe(e, d)?.id
   const sub = cargos.map((c) => c.nome).join(', ') || 'Sem cargo escolhido'
   const ausencias = (
     <Grupo rotulo="Quando vai estar fora" ajuda="Nestes dias a app nunca escolhe esta pessoa. Só se guardam as datas.">
@@ -249,12 +262,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
         <div className="recuo">
           <h3>Nas saídas ao campo</h3>
           <Interruptor rotulo="Está disponível" ajuda="Desliga para uma pausa. Continua na lista." valor={d.ativo} mudar={(v) => alterar((x) => { x.ativo = v })} />
-          <Grupo rotulo="Dias em que pode">
-            <Opcoes rotulo="Dias em que pode" opcoes={ORDEM_DIAS.map((x) => ({ v: x, t: DIAS_CURTOS[x], nome: DIAS[x] }))} ativas={d.dias} escolher={(v) => alterar((x) => { x.dias = x.dias.includes(v) ? x.dias.filter((y) => y !== v) : [...x.dias, v] })} />
-          </Grupo>
-          <Grupo rotulo="Parte do dia">
-            <Opcoes rotulo="Parte do dia" opcoes={[{ v: 'todos', t: 'Todo o dia' }, { v: 'manha', t: 'Só manhã' }, { v: 'tarde', t: 'Só tarde' }]} ativas={[d.periodo]} escolher={(v) => alterar((x) => { x.periodo = v as Pessoa['periodo'] })} />
-          </Grupo>
+          <Grupo rotulo="Quando pode"><GrelhaDias pessoa={d} alterar={alterar} /></Grupo>
           <Grupo rotulo="Máximo por mês">
             <Opcoes rotulo="Máximo por mês" opcoes={[{ v: 0, t: 'Sem limite' }, { v: 1, t: '1' }, { v: 2, t: '2' }, { v: 3, t: '3' }, { v: 4, t: '4' }]} ativas={[d.maxMes]} escolher={(v) => alterar((x) => { x.maxMes = v })} />
           </Grupo>
@@ -263,8 +271,8 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
       )}
       {ausencias}
       {e.grupos.length > 0 && (
-        <Grupo rotulo="Grupo de serviço de campo">
-          <Opcoes rotulo="Grupo" opcoes={e.grupos.map((g) => ({ v: g.id, t: g.nome || 'Sem nome' }))} ativas={d.grupo ? [d.grupo] : []} escolher={(v) => alterar((x) => { x.grupo = x.grupo === v ? undefined : v })} />
+        <Grupo rotulo="Grupo de serviço de campo" ajuda={papel && `É ${papel.papel.t.toLowerCase()}.`}>
+          <div className="opcoes" role="group" aria-label="Grupo">{gruposPorOrdem(e).map((g) => <button type="button" key={g.id} data-cor={corDoGrupo(e, g.id)} aria-pressed={meu === g.id} onClick={() => mudar((x) => mudarDeGrupo(x, id, meu === g.id ? undefined : g.id))}>{g.nome || 'Sem nome'}</button>)}</div>
         </Grupo>
       )}
       <ContaDaPessoa pessoa={d} porGuardar={porGuardar} />

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { novoId } from '../dados/calendario'
-import { ACESSOS, ordenarCargos, TIPOS_CARGO, tirarCargo } from '../dados/cargos'
+import { ACESSOS, corDoCargo, ordenarCargos, TIPOS_CARGO, tirarCargo } from '../dados/cargos'
+import { CORES, NOMES_CORES } from '../dados/cores'
 import { mudar, useEstado } from '../dados/loja'
 import type { Cargo } from '../dados/tipos'
 import { useNuvem } from '../dados/nuvem'
@@ -23,7 +24,7 @@ export function Cargos({ fechar }: { fechar: () => void }) {
           <ul className="linhas">
             {ordenarCargos(e.cargos).filter((c) => c.tipo === t.v).map((c) => {
               const n = e.pessoas.filter((p) => p.cargos.includes(c.id)).length
-              return <li key={c.id}><button type="button" onClick={() => setAberto(c.id)}><span>{c.nome || 'Sem nome'}</span><small>{n === 0 ? '' : n === 1 ? '1 pessoa' : `${n} pessoas`}</small><Icone n="direita" t={18} /></button></li>
+              return <li key={c.id}><button type="button" onClick={() => setAberto(c.id)}><i className="pinta" data-cor={corDoCargo(c)} /><span>{c.nome || 'Sem nome'}</span><small>{n === 0 ? '' : n === 1 ? '1 pessoa' : `${n} pessoas`}</small><Icone n="direita" t={18} /></button></li>
             })}
           </ul>
         </Grupo>
@@ -46,6 +47,9 @@ function EditarCargo({ id, fechar }: { id: string; fechar: () => void }) {
       <Campo rotulo="Nome"><input type="text" autoFocus={!c.nome} value={c.nome} placeholder="Por exemplo, Limpeza do salão" onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
       <Grupo rotulo="Tipo" ajuda="Cada pessoa só pode ter um do serviço de campo e uma nomeação. Responsabilidades pode ter várias.">
         <Opcoes rotulo="Tipo" opcoes={TIPOS_CARGO.map((t) => ({ v: t.v, t: t.t }))} ativas={[c.tipo]} escolher={(v) => alterar((x) => { x.tipo = v })} />
+      </Grupo>
+      <Grupo rotulo="Cor">
+        <div className="escolher-cor" role="group" aria-label="Cor">{CORES.map((k) => <button type="button" key={k} data-cor={k} aria-pressed={corDoCargo(c) === k} aria-label={NOMES_CORES[k]} title={NOMES_CORES[k]} onClick={() => alterar((x) => { x.cor = k })}><Icone n="certo" t={20} /></button>)}</div>
       </Grupo>
       {ligacao !== 'sem-servidor' && (
         <Grupo rotulo="O que costuma poder fazer na app" ajuda="Fica já marcado quando criares a conta de alguém com este cargo. Podes sempre mudar pessoa a pessoa, e mudar aqui não mexe em contas que já existem.">

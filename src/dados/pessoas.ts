@@ -1,10 +1,10 @@
 import { SAIDAS } from './participa'
-import { novoId } from './calendario'
+import { novoId, paraIso } from './calendario'
 import { reconhecer, simples } from './nomes'
 import type { Estado, Nome, Pessoa } from './tipos'
 
 export const novaPessoa = (nome = '', mais: Partial<Pessoa> = {}): Pessoa => ({
-  id: novoId(), nome, cargos: [], entra: [SAIDAS], ativo: true, dias: [0, 1, 2, 3, 4, 5, 6], periodo: 'todos', maxMes: 0, ausencias: [], ...mais,
+  id: novoId(), nome, cargos: [], entra: [SAIDAS], ativo: true, manhas: [0, 1, 2, 3, 4, 5, 6], tardes: [0, 1, 2, 3, 4, 5, 6], maxMes: 0, ausencias: [], ...mais,
 })
 
 /** Passa por todos os sítios onde um nome pode estar, incluindo o que já foi publicado. */
@@ -21,10 +21,28 @@ export function trocarNomes(e: Estado, f: (n: Nome) => Nome) {
 /** Um nome reconhece-se pela forma, por isso uma lista nova com nomes já fica incluída. */
 const eNome = (x: object): x is Nome => { const c = Object.keys(x); return c.length > 0 && c.every((k) => k === 'd' || k === 't' || k === 'a') && (!('d' in x) || typeof x.d === 'string') && (!('t' in x) || typeof x.t === 'string') }
 
-/** Tira da lista. Onde a pessoa já aparecia o nome fica escrito, para não abrir buracos em programas antigos. */
-export function tirarPessoa(e: Estado, id: string) {
+/** As saídas, os turnos e as escalas que a pessoa ainda tem pela frente. */
+function lugaresPorVir(e: Estado, id: string, hoje: string) {
+  const listas = [
+    ...Object.values(e.meses).flatMap((m) => m.dias.filter((d) => d.data >= hoje).flatMap((d) => d.saidas.map((s) => ({ data: d.data, nomes: s.nomes })))),
+    ...e.escalas.flatMap((s) => Object.entries(s.feita).filter(([d]) => d >= hoje).map(([data, nomes]) => ({ data, nomes }))),
+  ]
+  return [
+    ...listas.flatMap(({ data, nomes }) => nomes.flatMap((n, i) => (n.d === id ? [{ data, largar: () => { nomes[i] = {} } }] : []))),
+    // Num turno não há lugares marcados. Vai quem vai.
+    ...e.turnos.filter((t) => t.data >= hoje && t.nomes.some((n) => n.d === id)).map((t) => ({ data: t.data, largar: () => { t.nomes = t.nomes.filter((n) => n.d !== id) } })),
+  ]
+}
+export const quantosPorVir = (e: Estado, id: string, hoje = paraIso(new Date())) => lugaresPorVir(e, id, hoje).length
+
+/**
+ * Tira da lista. Onde a pessoa já esteve o nome fica escrito, para não abrir buracos em programas antigos. O que ainda
+ * estava por vir fica por atribuir, para a app avisar que falta alguém.
+ */
+export function tirarPessoa(e: Estado, id: string, hoje = paraIso(new Date())) {
   const p = e.pessoas.find((x) => x.id === id)
   if (!p) return
+  for (const l of lugaresPorVir(e, id, hoje)) l.largar()
   trocarNomes(e, (n) => (n.d === id ? { t: p.nome } : n))
   e.pessoas = e.pessoas.filter((x) => x.id !== id)
   e.respostas = e.respostas.filter((r) => r.pessoa !== id)

@@ -1,23 +1,31 @@
-import { deIso, DIAS, diasNoMes, feriado, maiuscula, MESES, novoId, ordenar } from '../dados/calendario'
+import { useState } from 'react'
+import { deIso, DIAS, diasNoMes, emparelhar, feriado, maiuscula, MESES, novoId, ordenar } from '../dados/calendario'
 import { mudar, useEstado } from '../dados/loja'
-import type { Dia } from '../dados/tipos'
+import { diaPorExtenso, efeito, mudancasDoDia, mudarSaida, type Mudanca } from '../dados/mudancas'
+import type { Dia, Estado } from '../dados/tipos'
 import { Botao, BotaoIcone, Campo, dizer, Grupo, Interruptor, Janela } from '../ui/base'
+import { Icone } from '../ui/Icone'
 
 const MOTIVOS = ['Assembleia de circuito', 'Congresso', 'Visita do superintendente de circuito', 'Celebração']
 
-export function ListaLocais({ locais, por, tirar, juntar }: { locais: string[]; por: (i: number, v: string) => void; tirar: (i: number) => void; juntar: () => void }) {
+/** Os locais que já se usaram, para aparecerem ao escrever. */
+export function LocaisConhecidos() {
   const e = useEstado()
   const conhecidos = [...new Set([...e.regras.flatMap((r) => r.locais), ...Object.values(e.meses).flatMap((m) => m.dias.flatMap((d) => d.locais))])].filter(Boolean)
+  return <datalist id="locais">{conhecidos.map((l) => <option key={l} value={l} />)}</datalist>
+}
+
+export function ListaLocais({ locais, por, tirar, juntar }: { locais: string[]; por: (i: number, v: string) => void; tirar: (i: number) => void; juntar: () => void }) {
   return (
     <>
-      <datalist id="locais">{conhecidos.map((l) => <option key={l} value={l} />)}</datalist>
+      <LocaisConhecidos />
       {locais.map((l, i) => (
         <div className="linha-campo" key={i}>
           <input type="text" list="locais" value={l} placeholder="Nome do local" aria-label={`Local ${i + 1}`} onChange={(ev) => por(i, ev.target.value)} />
           {locais.length > 1 && <BotaoIcone icone="fechar" rotulo={`Tirar o local ${l || i + 1}`} onClick={() => tirar(i)} />}
         </div>
       ))}
-      {locais.length < 4 && <Botao tipo="leve" icone="mais" onClick={juntar}>Outro grupo em paralelo</Botao>}
+      {locais.length < 4 && <Botao tipo="leve" icone="mais" onClick={juntar}>Outro local à mesma hora</Botao>}
     </>
   )
 }
@@ -25,7 +33,11 @@ export function ListaLocais({ locais, por, tirar, juntar }: { locais: string[]; 
 export function EditarDia({ chave, diaId, fechar }: { chave: string; diaId: string; fechar: () => void }) {
   const e = useEstado()
   const dia = e.meses[chave]?.dias.find((d) => d.id === diaId)
-  if (!dia) return null
+  /** Como estava ao abrir, e a posição que cada local de agora tinha nessa altura. */
+  const [inicial] = useState(() => dia && structuredClone(dia))
+  const [eram, setEram] = useState<(number | undefined)[]>(() => dia?.locais.map((_, i) => i) ?? [])
+  const [seguintes, setSeguintes] = useState<Mudanca[]>()
+  if (!dia || !inicial) return null
   const alterar = (f: (d: Dia) => void, fusao = '') => mudar((x) => f(x.meses[chave].dias.find((d) => d.id === diaId)!), fusao && `${diaId}${fusao}`)
   const data = deIso(dia.data)
   const f = feriado(dia.data, e.opcoes.feriado)
@@ -34,8 +46,17 @@ export function EditarDia({ chave, diaId, fechar }: { chave: string; diaId: stri
     if (certo.some((s, i) => s !== dia.saidas[i])) mudar((x) => { const m = x.meses[chave]; m.dias.find((d) => d.id === diaId)!.saidas.sort((a, b) => a.hora.localeCompare(b.hora)); m.dias = ordenar(m.dias) }, 'ordem')
     fechar()
   }
+  /** Se mudou o local ou a hora de um dia que vem da semana-tipo, pode ser para ficar assim. */
+  const perguntar = () => {
+    if (dia.anulado || inicial.anulado || dia.data !== inicial.data) return true
+    const m = mudancasDoDia(e, inicial, dia, eram.length === dia.locais.length ? eram : emparelhar(inicial.locais, dia.locais))
+    if (m.length) setSeguintes(m)
+    return !m.length
+  }
+  const paraTodos = (x: Estado) => { for (const m of seguintes ?? []) mudarSaida(x, m, { desde: inicial.data }) }
+  const outros = () => { const x = structuredClone(e); paraTodos(x); const f = efeito(e, x); return new Set([...f.mudados, ...f.tirados, ...f.novos].filter((d) => d !== inicial.data)).size }
   return (
-    <Janela
+    <Janela antes={perguntar}
       titulo={`${maiuscula(DIAS[data.getDay()])}, ${data.getDate()} de ${MESES[data.getMonth()]}`} sub={f && `É ${f}.`} fechar={sair}
       rodape={<Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => { x.meses[chave].dias = x.meses[chave].dias.filter((d) => d.id !== diaId) }); dizer('Dia tirado do programa.', true); fechar() }}>Tirar o dia</Botao>}
     >
@@ -68,8 +89,8 @@ export function EditarDia({ chave, diaId, fechar }: { chave: string; diaId: stri
             <ListaLocais
               locais={dia.locais}
               por={(i, v) => alterar((d) => { d.locais[i] = v }, `local${i}`)}
-              tirar={(i) => alterar((d) => { d.locais.splice(i, 1); d.saidas.forEach((s) => s.nomes.splice(i, 1)) })}
-              juntar={() => alterar((d) => { d.locais.push(''); d.saidas.forEach((s) => s.nomes.push({})) })}
+              tirar={(i) => { setEram(eram.filter((_, k) => k !== i)); alterar((d) => { d.locais.splice(i, 1); d.saidas.forEach((s) => s.nomes.splice(i, 1)) }) }}
+              juntar={() => { setEram([...eram, undefined]); alterar((d) => { d.locais.push(''); d.saidas.forEach((s) => s.nomes.push({})) }) }}
             />
           </Grupo>
         </>
@@ -77,6 +98,14 @@ export function EditarDia({ chave, diaId, fechar }: { chave: string; diaId: stri
       <Campo rotulo="Nota para a folha" ajuda="Aparece por baixo deste dia. Podes deixar vazio.">
         <input type="text" value={dia.nota ?? ''} placeholder="Por exemplo, levar convites" onChange={(ev) => alterar((d) => { d.nota = ev.target.value || undefined }, 'nota')} />
       </Campo>
+      {seguintes && (
+        <Janela titulo="Só neste dia?" sub={`Mudaste ${diaPorExtenso(inicial.data)}.`} fim={null} fechar={() => setSeguintes(undefined)}>
+          <div className="menu">
+            <button type="button" onClick={sair}><Icone n="programa" /><span>Só neste dia<small>{`${maiuscula(DIAS[data.getDay()])} continua como era nas outras semanas`}</small></span></button>
+            <button type="button" onClick={() => { const n = outros(); mudar(paraTodos); dizer(n ? `Mudou também ${n === 1 ? 'mais 1 dia' : `mais ${n} dias`} e a semana-tipo.` : 'Mudou também a semana-tipo.', true); sair() }}><Icone n="repor" /><span>Neste e nos seguintes<small>Muda os que já estão criados e os meses que vierem</small></span></button>
+          </div>
+        </Janela>
+      )}
     </Janela>
   )
 }

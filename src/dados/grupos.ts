@@ -1,0 +1,85 @@
+import { alternarCargo } from './cargos'
+import { corNumero, type Cor } from './cores'
+import type { Cargo, Estado, Grupo, Pessoa } from './tipos'
+
+/** Quem cuida do grupo. O superintendente do grupo é quem o preside e o ajudante é quem o substitui, se houver. */
+export type Papel = 'responsavel' | 'ajudante'
+export const PAPEIS: { v: Papel; t: string; curto: string; cargo: string }[] = [
+  { v: 'responsavel', t: 'Superintendente do grupo', curto: 'Superintendente', cargo: 'superintendente-grupo' },
+  { v: 'ajudante', t: 'Ajudante do grupo', curto: 'Ajudante', cargo: 'ajudante-grupo' },
+]
+
+export const gruposPorOrdem = (e: Estado): Grupo[] => [...e.grupos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt', { numeric: true }) || a.id.localeCompare(b.id))
+export const corDoGrupo = (e: Estado, id: string): Cor => corNumero(Math.max(0, gruposPorOrdem(e).findIndex((g) => g.id === id)))
+export const papelDe = (e: Estado, pessoa: string) => { for (const g of e.grupos) for (const p of PAPEIS) if (g[p.v] === pessoa) return { grupo: g, papel: p } }
+/** O grupo de cada um, um só. Quem cuida de um grupo é desse grupo, diga a ficha o que disser. */
+export const grupoDe = (e: Estado, p: Pessoa): Grupo | undefined => papelDe(e, p.id)?.grupo ?? e.grupos.find((g) => g.id === p.grupo)
+/** Primeiro quem cuida do grupo, depois os outros por ordem do nome. */
+export function pessoasDoGrupo(e: Estado, g: Grupo): Pessoa[] {
+  const peso = (p: Pessoa) => (p.id === g.responsavel ? 0 : p.id === g.ajudante ? 1 : 2)
+  return e.pessoas.filter((p) => grupoDe(e, p)?.id === g.id).sort((a, b) => peso(a) - peso(b) || a.nome.localeCompare(b.nome, 'pt'))
+}
+export const semGrupo = (e: Estado) => e.pessoas.filter((p) => !grupoDe(e, p))
+
+/** O cargo acompanha o papel, para não se ter de dizer a mesma coisa em dois sítios. */
+function cargoCerto(e: Estado, pessoa: string | undefined) {
+  const p = e.pessoas.find((x) => x.id === pessoa)
+  if (!p) return
+  for (const { v, cargo } of PAPEIS) {
+    if (!e.cargos.some((c) => c.id === cargo)) continue
+    const tem = e.grupos.some((g) => g[v] === pessoa)
+    p.cargos = tem ? [...new Set([...p.cargos, cargo])] : p.cargos.filter((c) => c !== cargo)
+  }
+}
+/** Devolve quem deixou de ter um papel. */
+function largarPapeis(e: Estado, pessoa: string, menos?: string) {
+  let largou = false
+  for (const g of e.grupos) if (g.id !== menos) for (const { v } of PAPEIS) if (g[v] === pessoa) { delete g[v]; largou = true }
+  return largou
+}
+
+/** Cada pessoa está num grupo só. `fichas` é falso para quem não pode mudar as pessoas, e aí só muda o grupo. */
+export function darPapel(e: Estado, grupo: string, papel: Papel, pessoa: string | undefined, fichas = true) {
+  const g = e.grupos.find((x) => x.id === grupo)
+  if (!g) return
+  const era = g[papel]
+  if (pessoa) { largarPapeis(e, pessoa); g[papel] = pessoa } else delete g[papel]
+  if (!fichas) return
+  const p = e.pessoas.find((x) => x.id === pessoa)
+  if (p) p.grupo = grupo
+  cargoCerto(e, era)
+  cargoCerto(e, pessoa)
+}
+
+export function mudarDeGrupo(e: Estado, pessoa: string, grupo: string | undefined) {
+  const p = e.pessoas.find((x) => x.id === pessoa)
+  if (!p) return
+  p.grupo = grupo
+  if (largarPapeis(e, pessoa, grupo)) cargoCerto(e, pessoa)
+  // Quem já tinha o cargo passa a cuidar do grupo onde entra, se ainda não houver ninguém.
+  const g = e.grupos.find((x) => x.id === grupo)
+  if (g) for (const { v, cargo } of PAPEIS) if (!g[v] && p.cargos.includes(cargo) && !papelDe(e, pessoa)) g[v] = pessoa
+}
+
+/** Dar o cargo a quem já está num grupo sem ninguém nesse lugar põe essa pessoa a cuidar dele. Tirar o cargo tira o lugar. */
+export function trocarCargo(e: Estado, pessoa: string, cargo: Cargo) {
+  const p = e.pessoas.find((x) => x.id === pessoa)
+  if (!p) return
+  alternarCargo(p, cargo, e.cargos)
+  const papel = PAPEIS.find((x) => x.cargo === cargo.id), g = grupoDe(e, p)
+  if (!papel || !g) return
+  if (!p.cargos.includes(cargo.id)) { if (g[papel.v] === pessoa) delete g[papel.v] } else if (!g[papel.v]) darPapel(e, g.id, papel.v, pessoa)
+}
+
+/** O grupo acaba. As pessoas passam para outro ou ficam sem grupo. */
+export function acabarGrupo(e: Estado, id: string, para?: string, fichas = true) {
+  const g = e.grupos.find((x) => x.id === id)
+  if (!g) return
+  const gente = pessoasDoGrupo(e, g)
+  e.grupos = e.grupos.filter((x) => x.id !== id)
+  e.visitas = e.visitas.filter((v) => v.grupo !== id)
+  if (!fichas) return
+  for (const p of gente) p.grupo = para
+  cargoCerto(e, g.responsavel)
+  cargoCerto(e, g.ajudante)
+}

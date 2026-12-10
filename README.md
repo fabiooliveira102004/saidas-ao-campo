@@ -4,8 +4,10 @@ App para quem faz o programa mensal das saídas ao campo. Serve no telemóvel, n
 
 - **Início** diz o que há para tratar, a começar pelo mês seguinte e pelo que correu mal no mês já entregue.
 - **Programa** mostra o mês ao lado da folha. Distribui quem dirige, faz outra proposta, publica e diz o que mudou desde então. Sai em PDF, imagem, texto e Excel.
-- **Pessoas** criam-se uma vez e usam-se em todo o lado. Têm cargos, que se podem inventar e dar a várias de uma vez, aquilo em que entram, dias em que podem e ausências. Juntar o email cria a conta.
-- **Serviço** tem grupos e visitas, territórios, testemunho público, lembretes e escalas (som, indicadores, limpeza ou outra que se crie).
+- **Pessoas** criam-se uma vez e usam-se em todo o lado. Têm cargos, que se podem inventar e dar a várias de uma vez, aquilo em que entram, o grupo, as manhãs e as tardes em que podem e as ausências. Juntar o email cria a conta.
+- **Semana-tipo** é o que se repete. Quando uma casa, uma hora ou um dia muda, a app pergunta a partir de quando e acerta os dias já criados. O que passou fica como foi.
+- **Grupos** tem quem está em cada grupo da congregação, o superintendente, o ajudante se houver, e as visitas.
+- **Serviço** tem territórios, testemunho público, lembretes e escalas (som, indicadores, limpeza ou outra que se crie).
 - **Meses anteriores** lê PDFs e ficheiros do Excel antigos, para a distribuição contar com eles.
 
 ## Duas formas de usar

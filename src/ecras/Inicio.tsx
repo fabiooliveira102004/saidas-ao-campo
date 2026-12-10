@@ -6,7 +6,7 @@ import { entra, SAIDAS } from '../dados/participa'
 import { useNuvem } from '../dados/nuvem'
 import { diferencas, situacao } from '../dados/publicar'
 import { dataParaVisita, grupoSeguinte, marcarTarefa, mesATratar, proximaVisita, proximos, situacaoTerritorio, tarefasDoMes } from '../dados/servico'
-import { podeVer, ROTAS, ir, type Ecra } from '../rotas'
+import { podeVer, ROTAS, ir, usePode, type Ecra } from '../rotas'
 import { Botao, dizer } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { NoInicio } from './Meu'
@@ -15,6 +15,7 @@ import { novoId } from '../dados/calendario'
 export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   const e = useEstado()
   const n = useNuvem()
+  const servico = usePode('servico')
   const hoje = paraIso(new Date())
   const ve = (v: Ecra) => podeVer(ROTAS.find((r) => r.v === v)!, n)
   const chave = mesATratar(e)
@@ -41,8 +42,8 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   const pronto = passos.every((p) => p.feito)
   const tarefas = ve('lembretes') ? tarefasDoMes(e, hoje.slice(0, 7)).filter((t) => !t.feita && (t.atrasada || diasEntre(hoje, t.data) <= 7)) : []
   const parados = ve('territorios') ? e.territorios.filter((t) => situacaoTerritorio(t).parado) : []
-  const visita = ve('grupos') ? e.visitas.filter((v) => !v.feita).sort((a, b) => a.data.localeCompare(b.data))[0] : undefined
-  const semVisita = ve('grupos') && !visita ? grupoSeguinte(e) : undefined
+  const visita = servico ? e.visitas.filter((v) => !v.feita && e.grupos.some((g) => g.id === v.grupo)).sort((a, b) => a.data.localeCompare(b.data))[0] : undefined
+  const semVisita = servico && !visita ? grupoSeguinte(e) : undefined
 
   return (
     <div className="pagina inicio">

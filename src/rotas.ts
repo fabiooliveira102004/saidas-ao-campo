@@ -13,7 +13,7 @@ const TODAS = [
   { v: 'inicio', t: 'Início', i: 'inicio', zona: 'topo', ajuda: 'O que há para tratar' },
   { v: 'programa', t: 'Programa', i: 'programa', zona: 'topo', ajuda: 'As saídas do mês', precisa: ['programa'] },
   { v: 'pessoas', t: 'Pessoas', i: 'pessoas', zona: 'topo', ajuda: 'Lista, cargos e contas', precisa: ['pessoas', 'programa', 'contas'] },
-  { v: 'grupos', t: 'Grupos e visitas', i: 'grupos', zona: 'servico', ajuda: 'A visita do mês a cada grupo', precisa: ['servico'] },
+  { v: 'grupos', t: 'Grupos', i: 'grupos', zona: 'servico', ajuda: 'Quem está em cada um, e as visitas', precisa: ['pessoas', 'servico'] },
   { v: 'territorios', t: 'Territórios', i: 'territorio', zona: 'servico', ajuda: 'Quem tem cada um e há quanto tempo', precisa: ['territorios'] },
   { v: 'publico', t: 'Testemunho público', i: 'turno', zona: 'servico', ajuda: 'Turnos com o expositor', precisa: ['servico'] },
   { v: 'lembretes', t: 'Lembretes', i: 'lembrete', zona: 'servico', ajuda: 'O que se repete todos os meses', precisa: ['servico'] },

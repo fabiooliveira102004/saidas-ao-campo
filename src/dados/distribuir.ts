@@ -1,6 +1,7 @@
 import { entra, SAIDAS } from './participa'
 import { respostaDe } from './respostas'
 import { deIso, diaSemana, diasEntre, inicioSemana, partesMes } from './calendario'
+import { noDia, parteDoDia } from './disponivel'
 import type { Dia, Pessoa, Estado, Mes, Nome, Resposta, Saida } from './tipos'
 
 export const vazio = (n: Nome | undefined) => !n || (!n.d && !n.t?.trim())
@@ -21,9 +22,8 @@ export function impedimento(d: Pessoa, data: string, hora: string): string | und
   const a = ausenteEm(d, data)
   if (a) return 'Ausente neste dia'
   if (!d.ativo) return 'Em pausa'
-  if (!d.dias.includes(diaSemana(data))) return 'Não costuma poder neste dia da semana'
-  if (d.periodo === 'manha' && hora >= '13:00') return 'Só pode de manhã'
-  if (d.periodo === 'tarde' && hora < '13:00') return 'Só pode de tarde'
+  const dia = diaSemana(data), parte = parteDoDia(hora)
+  if (!d[parte].includes(dia)) return d[parte === 'manhas' ? 'tardes' : 'manhas'].includes(dia) ? `${noDia(dia)} só pode de ${parte === 'manhas' ? 'tarde' : 'manhã'}` : 'Não costuma poder neste dia da semana'
   return undefined
 }
 

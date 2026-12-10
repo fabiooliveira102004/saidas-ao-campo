@@ -8,6 +8,8 @@ export const ORDEM_DIAS: DiaSemana[] = [1, 2, 3, 4, 5, 6, 0]
 
 export const novoId = () => Math.random().toString(36).slice(2, 10)
 export const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+/** "a, b e c" */
+export const juntarPalavras = (l: string[]) => (l.length < 2 ? (l[0] ?? '') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`)
 
 const dois = (n: number) => String(n).padStart(2, '0')
 export const paraIso = (d: Date) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`
@@ -58,7 +60,7 @@ export function porSemanas(dias: Dia[]): Dia[][] {
 }
 
 export function regraVale(r: Regra, iso: string): boolean {
-  if (!r.ativa || diaSemana(iso) !== r.dia) return false
+  if (!r.ativa || diaSemana(iso) !== r.dia || (r.de && iso < r.de) || (r.ate && iso > r.ate)) return false
   const n = numeroDia(iso)
   if (r.meses.length && !r.meses.includes(Number(iso.slice(5, 7)))) return false
   if (!r.ocorrencias.length) return true
@@ -67,7 +69,7 @@ export function regraVale(r: Regra, iso: string): boolean {
   return r.ocorrencias.includes(ocorrencia) || (ultima && r.ocorrencias.includes(-1))
 }
 
-const mesmosLocais = (a: string[], b: string[]) => a.length === b.length && a.every((l, i) => l === b[i])
+export const mesmosLocais = (a: string[], b: string[]) => a.length === b.length && a.every((l, i) => l === b[i])
 
 export function gerarMes(chave: string, regras: Regra[]): Mes {
   const dias: Dia[] = []

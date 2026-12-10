@@ -1,4 +1,5 @@
 import type regras from '../../acessos.json'
+import type { Cor } from './cores'
 
 /** 0 = domingo … 6 = sábado, como no Date do JavaScript. */
 export type DiaSemana = 0 | 1 | 2 | 3 | 4 | 5 | 6
@@ -19,7 +20,7 @@ export type Acesso = keyof typeof regras.acessos
 
 /** Situação e nomeação só há uma por pessoa. Responsabilidades pode haver várias. */
 export type TipoCargo = 'situacao' | 'nomeacao' | 'funcao'
-export interface Cargo { id: string; nome: string; tipo: TipoCargo; acesso: Acesso[]; ordem: number }
+export interface Cargo { id: string; nome: string; tipo: TipoCargo; acesso: Acesso[]; ordem: number; /** Sem ela, a cor é a de costume para este cargo. */ cor?: Cor }
 
 /** Só as datas. O motivo é da vida de cada um e a app não precisa dele. */
 export interface Ausencia { id: string; de: string; ate: string }
@@ -39,9 +40,9 @@ export interface Pessoa {
   entra: string[]
   /** Em pausa continua na lista e não é escolhido. */
   ativo: boolean
-  /** Dias da semana em que pode dirigir. */
-  dias: DiaSemana[]
-  periodo: 'todos' | 'manha' | 'tarde'
+  /** Dias da semana em que pode dirigir de manhã, e os dias em que pode de tarde. São listas à parte porque muita gente só pode numa das duas. */
+  manhas: DiaSemana[]
+  tardes: DiaSemana[]
   /** Máximo de saídas por mês. 0 = sem limite. */
   maxMes: number
   ausencias: Ausencia[]
@@ -57,6 +58,9 @@ export interface Regra {
   /** Meses em que vale, 1 a 12. Vazio = todo o ano. */
   meses: number[]
   ativa: boolean
+  /** Primeiro e último dia em que vale. Quando uma casa ou uma hora muda, a de antes acaba e começa outra, e o que passou fica como foi. */
+  de?: string
+  ate?: string
 }
 
 export interface Saida { id: string; hora: string; nomes: Nome[] }
@@ -78,6 +82,7 @@ export interface Mes {
   publicado?: { quando: string; dias: Dia[]; /** A primeira vez, se depois disso houve mudanças publicadas. */ desde?: string }
 }
 
+/** Grupo de serviço de campo. O responsável é o superintendente do grupo. O ajudante só se houver. */
 export interface Grupo { id: string; nome: string; responsavel?: string; ajudante?: string }
 /** Visita do superintendente de serviço a um grupo. */
 export interface Visita { id: string; grupo: string; data: string; feita: boolean }

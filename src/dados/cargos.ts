@@ -1,4 +1,5 @@
 import regras from '../../acessos.json'
+import { corNumero, type Cor } from './cores'
 import type { Acesso, Cargo, Estado, Pessoa, TipoCargo } from './tipos'
 
 /** O que se pode dar a uma conta. Vem de acessos.json, que o servidor também lê. */
@@ -24,6 +25,13 @@ export const cargosPadrao = (): Cargo[] => [
     ['territorios', 'Encarregado dos territórios', ['territorios']], ['testemunho-publico', 'Encarregado do testemunho público', ['servico']],
     ['publicacoes', 'Encarregado das publicações'], ['contas', 'Servo das contas'], ['som', 'Som e vídeo'], ['indicador', 'Indicador']),
 ].map((c, i) => ({ ...c, ordem: i }))
+
+const COR_DE_COSTUME: Record<string, Cor> = {
+  anciao: 'roxo', servo: 'azul', publicador: 'verde', 'nao-batizado': 'amarelo', 'pioneiro-auxiliar': 'turquesa', 'pioneiro-regular': 'laranja', 'pioneiro-especial': 'vermelho',
+  'superintendente-servico': 'indigo', coordenador: 'roxo', secretario: 'rosa', 'superintendente-grupo': 'laranja', 'ajudante-grupo': 'amarelo',
+}
+/** A cor escolhida, a de costume, ou uma ao calhas mas sempre a mesma. */
+export const corDoCargo = (c: Cargo): Cor => c.cor ?? COR_DE_COSTUME[c.id] ?? corNumero(c.ordem)
 
 const ORDEM_TIPO: Record<TipoCargo, number> = { nomeacao: 0, situacao: 1, funcao: 2 }
 export const ordenarCargos = (l: Cargo[]) => [...l].sort((a, b) => ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo] || a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt'))

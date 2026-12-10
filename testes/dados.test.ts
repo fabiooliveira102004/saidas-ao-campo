@@ -9,6 +9,9 @@ import { lerPessoa } from '../src/dados/leitores'
 import { LISTAS } from '../src/dados/listas'
 import { abrirCopia, juntarPessoas, novaPessoa, parecida, tirarPessoa } from '../src/dados/pessoas'
 import { diferencas, publicar, situacao } from '../src/dados/publicar'
+import { corDoCargo } from '../src/dados/cargos'
+import { acabarGrupo, darPapel, mudarDeGrupo, pessoasDoGrupo, semGrupo, trocarCargo } from '../src/dados/grupos'
+import { lerCargo } from '../src/dados/leitores'
 import { aplicar, igual, juntar, lerRegisto, montar, registos } from '../src/dados/registos'
 import { dataParaVisita, grupoSeguinte, livres, marcarTarefa, mesATratar, situacaoTerritorio, tarefasDoMes } from '../src/dados/servico'
 import type { Estado, Mes, Pessoa, Regra } from '../src/dados/tipos'
@@ -58,7 +61,7 @@ describe('registos e sincronização', () => {
 describe('pessoas e cargos', () => {
   it('uma cópia da versão antiga abre com os dirigentes como pessoas', () => {
     const e = lerEstado({ versao: 1, meses: {}, regras: [], folha: {}, dirigentes: [{ id: 'abc', nome: 'Rui', ativo: true, dias: [0], periodo: 'manha', maxMes: 1, ausencias: [{ id: 'a', de: '2026-08-01', ate: '2026-08-10', motivo: 'férias' }] }] })
-    expect(e.pessoas[0]).toMatchObject({ id: 'abc', nome: 'Rui', entra: ['saidas'], dias: [0], periodo: 'manha', maxMes: 1, cargos: [] })
+    expect(e.pessoas[0]).toMatchObject({ id: 'abc', nome: 'Rui', entra: ['saidas'], manhas: [0], tardes: [], maxMes: 1, cargos: [] })
     expect(e.pessoas[0].ausencias).toEqual([{ id: 'a', de: '2026-08-01', ate: '2026-08-10' }])
     expect(e.cargos.some((c) => c.nome === 'Ancião')).toBe(true)
   })
@@ -262,7 +265,7 @@ describe('respostas e mudanças', () => {
   })
   it('procura trocas antes de dizer que ninguém está livre', () => {
     const e = estadoVazio()
-    const p = (nome: string, dias: Pessoa['dias']) => novaPessoa(nome, { maxMes: 1, dias })
+    const p = (nome: string, dias: Pessoa['manhas']) => novaPessoa(nome, { maxMes: 1, manhas: dias, tardes: dias })
     e.pessoas = [p('A', [0, 1, 2, 3, 4, 5, 6]), p('B', [6]), p('C', [3])]
     const b = e.pessoas[1].id
     e.meses['2026-11'] = { chave: '2026-11', dias: [{ id: 'x', data: '2026-11-28', locais: [''], saidas: [{ id: 'y', hora: '09:30', nomes: [{ d: b }] }] }] }
@@ -324,5 +327,70 @@ describe('aquilo em que cada pessoa entra', () => {
   })
   it('cada lista do estado tem regras de acesso no servidor', () => {
     expect(Object.keys(regras.registos).sort()).toEqual([...Object.keys(LISTAS), 'pessoa', 'ausencia', 'mes', 'geral'].sort())
+  })
+})
+
+describe('grupos da congregação', () => {
+  const com = () => { const e = estadoVazio(); e.pessoas = ['A', 'B', 'C', 'D'].map((n) => novaPessoa(n, { id: n })); e.grupos = [{ id: 'g1', nome: 'Grupo 1' }, { id: 'g2', nome: 'Grupo 2' }]; return e }
+  const p = (e: Estado, id: string) => e.pessoas.find((x) => x.id === id)!
+  it('o superintendente entra no grupo e fica com o cargo, e quem sai perde-o', () => {
+    const e = com()
+    darPapel(e, 'g1', 'responsavel', 'A')
+    darPapel(e, 'g1', 'ajudante', 'B')
+    expect([p(e, 'A').grupo, p(e, 'A').cargos, p(e, 'B').cargos]).toEqual(['g1', ['superintendente-grupo'], ['ajudante-grupo']])
+    darPapel(e, 'g1', 'responsavel', 'B')
+    expect(e.grupos[0]).toEqual({ id: 'g1', nome: 'Grupo 1', responsavel: 'B' })
+    expect([p(e, 'A').cargos, p(e, 'A').grupo, p(e, 'B').cargos]).toEqual([[], 'g1', ['superintendente-grupo']])
+  })
+  it('mudar de grupo larga o papel, e quem já tinha o cargo cuida do grupo onde entra', () => {
+    const e = com()
+    darPapel(e, 'g1', 'responsavel', 'A')
+    mudarDeGrupo(e, 'A', 'g2')
+    expect([e.grupos[0].responsavel, e.grupos[1].responsavel, p(e, 'A').cargos]).toEqual([undefined, undefined, []])
+    p(e, 'C').cargos = ['superintendente-grupo']
+    p(e, 'D').cargos = ['superintendente-grupo']
+    mudarDeGrupo(e, 'C', 'g2')
+    mudarDeGrupo(e, 'D', 'g2')
+    expect([e.grupos[1].responsavel, p(e, 'D').grupo, p(e, 'D').cargos]).toEqual(['C', 'g2', ['superintendente-grupo']])
+    expect(pessoasDoGrupo(e, e.grupos[1]).map((x) => x.id)).toEqual(['C', 'A', 'D'])
+  })
+  it('quando um grupo acaba as pessoas passam para outro', () => {
+    const e = com()
+    darPapel(e, 'g1', 'responsavel', 'A')
+    mudarDeGrupo(e, 'B', 'g1')
+    e.visitas = [{ id: 'v', grupo: 'g1', data: '2026-12-12', feita: false }]
+    acabarGrupo(e, 'g1', 'g2')
+    expect([e.grupos.map((g) => g.id), e.visitas, p(e, 'A').grupo, p(e, 'B').grupo, p(e, 'A').cargos]).toEqual([['g2'], [], 'g2', 'g2', []])
+    expect(semGrupo(e).map((x) => x.id)).toEqual(['C', 'D'])
+  })
+  it('quem só organiza o serviço muda o grupo sem mexer nas fichas das pessoas', () => {
+    const e = com(), antes = structuredClone(e.pessoas)
+    darPapel(e, 'g1', 'responsavel', 'A', false)
+    acabarGrupo(e, 'g2', undefined, false)
+    expect(e.pessoas).toEqual(antes)
+    expect(e.grupos).toEqual([{ id: 'g1', nome: 'Grupo 1', responsavel: 'A' }])
+  })
+  it('cada pessoa conta num grupo só, o de que cuida, e o cargo dado na ficha também conta', () => {
+    const e = com()
+    p(e, 'A').grupo = 'g2'
+    e.grupos[0].responsavel = 'A'
+    expect(e.grupos.map((g) => pessoasDoGrupo(e, g).length)).toEqual([1, 0])
+    const cargo = e.cargos.find((c) => c.id === 'ajudante-grupo')!
+    p(e, 'B').grupo = p(e, 'C').grupo = 'g1'
+    trocarCargo(e, 'B', cargo)
+    trocarCargo(e, 'C', cargo)
+    expect([e.grupos[0].ajudante, p(e, 'C').cargos]).toEqual(['B', ['ajudante-grupo']])
+    trocarCargo(e, 'B', cargo)
+    expect([e.grupos[0].ajudante, p(e, 'B').cargos]).toEqual([undefined, []])
+  })
+  it('no exemplo ninguém está em dois grupos', () => {
+    const e = estadoExemplo()
+    expect(e.grupos.flatMap((g) => pessoasDoGrupo(e, g)).length).toBe(e.pessoas.length)
+  })
+  it('a cor de um cargo guarda-se, e uma que não existe volta à de costume', () => {
+    const c = estadoVazio().cargos.find((x) => x.id === 'anciao')!
+    expect(corDoCargo(c)).toBe('roxo')
+    expect(corDoCargo(lerCargo({ ...c, cor: 'rosa' }))).toBe('rosa')
+    expect(corDoCargo(lerCargo({ ...c, cor: 'url(x)' }))).toBe('roxo')
   })
 })

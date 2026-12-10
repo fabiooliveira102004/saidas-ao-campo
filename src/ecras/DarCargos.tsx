@@ -1,8 +1,11 @@
-import { useState } from 'react'
-import { alternarCargo, cargosDe, ordenarCargos, TIPOS_CARGO } from '../dados/cargos'
+import { useState, type ReactNode } from 'react'
+import { cargosDe, corDoCargo, ordenarCargos, TIPOS_CARGO } from '../dados/cargos'
+import type { Cor } from '../dados/cores'
+import { trocarCargo } from '../dados/grupos'
 import { mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
 import { alternarEntra, participacoes } from '../dados/participa'
+import type { Pessoa } from '../dados/tipos'
 import { Botao, Grupo, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
@@ -10,24 +13,47 @@ type Marca = { t: 'cargo' | 'entra'; id: string }
 /** Os que quase toda a gente precisa. Os outros ficam a um toque. */
 const FREQUENTES = ['anciao', 'servo', 'publicador', 'pioneiro-regular']
 
+/** Os cargos de uma pessoa, cada um com a sua cor. */
+export function EtiquetasCargos({ pessoa }: { pessoa: Pessoa }) {
+  const e = useEstado()
+  return <span className="etiquetas">{cargosDe(pessoa, e.cargos).map((c) => <i key={c.id} data-cor={corDoCargo(c)}>{c.nome}</i>)}</span>
+}
+
+/** Toda a gente à vista, para marcar uma atrás da outra. */
+export function TocarEmQuem({ titulo, cor, tem, tocar, info }: { titulo: string; cor: Cor; tem: (p: Pessoa) => boolean; tocar: (id: string) => void; info: (p: Pessoa) => ReactNode }) {
+  const e = useEstado()
+  const [procura, setProcura] = useState('')
+  const gente = [...e.pessoas].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), n = gente.filter(tem).length
+  return (
+    <div className="dar-a" data-cor={cor}>
+      <h3 aria-live="polite">{titulo}<small>{n === 1 ? '1 pessoa' : `${n} pessoas`}</small></h3>
+      {gente.length > 20 && <input type="search" value={procura} placeholder="Procurar" aria-label="Procurar pessoa" onChange={(ev) => setProcura(ev.target.value)} />}
+      <ul>
+        {gente.filter((p) => simples(p.nome).includes(simples(procura))).map((p) => (
+          <li key={p.id}><button type="button" aria-pressed={tem(p)} onClick={() => tocar(p.id)}><span className="visto"><Icone n="certo" t={18} /></span><span>{p.nome}<small>{info(p)}</small></span></button></li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /** Escolhe-se um cargo e toca-se em todas as pessoas que o têm. É mais rápido do que abrir a ficha de cada uma. */
 export function DarCargos({ fechar, lista }: { fechar: () => void; lista: () => void }) {
   const e = useEstado()
   const cargos = ordenarCargos(e.cargos), entradas = participacoes(e)
   const [marca, setMarca] = useState<Marca>({ t: 'cargo', id: cargos[0]?.id ?? '' })
   const [mais, setMais] = useState(false)
-  const [procura, setProcura] = useState('')
   const cargo = marca.t === 'cargo' ? cargos.find((c) => c.id === marca.id) : undefined
   const nome = cargo?.nome ?? entradas.find((x) => x.id === marca.id)?.nome ?? ''
-  const gente = [...e.pessoas].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
   const tem = (id: string, m: Marca) => { const p = e.pessoas.find((x) => x.id === id)!; return (m.t === 'cargo' ? p.cargos : p.entra).includes(m.id) }
   const quantos = (m: Marca) => e.pessoas.filter((p) => tem(p.id, m)).length
-  const tocar = (id: string) => mudar((x) => { const p = x.pessoas.find((y) => y.id === id)!; if (marca.t === 'entra') alternarEntra(p, marca.id); else if (cargo) alternarCargo(p, cargo, x.cargos) })
-  const chip = (m: Marca, t: string) => { const n = quantos(m); return <button type="button" key={m.id} aria-pressed={marca.t === m.t && marca.id === m.id} onClick={() => { setMarca(m); setMais(false) }}>{t}{n > 0 && <small>{n}</small>}</button> }
+  const tocar = (id: string) => mudar((x) => { if (marca.t === 'entra') alternarEntra(x.pessoas.find((y) => y.id === id)!, marca.id); else if (cargo) trocarCargo(x, id, cargo) })
+  const cor = (m: Marca): Cor => { const c = m.t === 'cargo' && cargos.find((x) => x.id === m.id); return c ? corDoCargo(c) : 'azul' }
+  const chip = (m: Marca, t: string) => { const n = quantos(m); return <button type="button" key={m.id} data-cor={cor(m)} aria-pressed={marca.t === m.t && marca.id === m.id} onClick={() => { setMarca(m); setMais(false) }}>{t}{n > 0 && <small>{n}</small>}</button> }
   // Uma escolha feita nos outros cargos continua à vista depois de a lista se fechar.
   const avista = cargos.filter((c) => FREQUENTES.includes(c.id) || (marca.t === 'cargo' && marca.id === c.id)), resto = cargos.filter((c) => !avista.includes(c))
   return (
-    <Janela larga titulo="Dar cargos" sub="Escolhe o cargo e toca em quem o tem." fechar={fechar} rodape={<Botao tipo="leve" icone="editar" onClick={lista}>Mudar a lista de cargos</Botao>}>
+    <Janela larga titulo="Dar cargos" sub="Escolhe o cargo e toca em quem o tem." fechar={fechar} rodape={<Botao tipo="leve" icone="editar" onClick={lista}>Mudar a lista</Botao>}>
       <div className="dar-marcas">
         <div className="opcoes miudas" role="group" aria-label="O que dar">
           {avista.map((c) => chip({ t: 'cargo', id: c.id }, c.nome))}
@@ -36,15 +62,8 @@ export function DarCargos({ fechar, lista }: { fechar: () => void; lista: () => 
         {mais && TIPOS_CARGO.filter((t) => resto.some((c) => c.tipo === t.v)).map((t) => <Grupo key={t.v} rotulo={t.t}><div className="opcoes miudas" role="group" aria-label={t.t}>{resto.filter((c) => c.tipo === t.v).map((c) => chip({ t: 'cargo', id: c.id }, c.nome))}</div></Grupo>)}
         <Grupo rotulo="Ou aquilo em que entra"><div className="opcoes miudas" role="group" aria-label="Entra em">{entradas.map((x) => chip({ t: 'entra', id: x.id }, x.nome))}</div></Grupo>
       </div>
-      <div className="dar-a">
-        <h3 aria-live="polite">{marca.t === 'cargo' ? nome : `Entra em ${nome}`}<small>{quantos(marca) === 1 ? '1 pessoa' : `${quantos(marca)} pessoas`}</small></h3>
-        {gente.length > 20 && <input type="search" value={procura} placeholder="Procurar" aria-label="Procurar pessoa" onChange={(ev) => setProcura(ev.target.value)} />}
-        <ul>
-          {gente.filter((p) => simples(p.nome).includes(simples(procura))).map((p) => (
-            <li key={p.id}><button type="button" aria-pressed={tem(p.id, marca)} onClick={() => tocar(p.id)}><span className="visto"><Icone n="certo" t={18} /></span><span>{p.nome}<small>{cargosDe(p, e.cargos).map((c) => c.nome).join(', ') || 'Sem cargo'}</small></span></button></li>
-          ))}
-        </ul>
-      </div>
+      <TocarEmQuem titulo={marca.t === 'cargo' ? nome : `Entra em ${nome}`} cor={cor(marca)} tem={(p) => tem(p.id, marca)} tocar={tocar}
+        info={(p) => cargosDe(p, e.cargos).length ? <EtiquetasCargos pessoa={p} /> : 'Sem cargo'} />
     </Janela>
   )
 }

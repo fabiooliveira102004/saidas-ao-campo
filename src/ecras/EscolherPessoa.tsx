@@ -21,14 +21,16 @@ interface Props {
   podeCriar?: boolean
   /** Quem entra nisto aparece primeiro. */
   primeiro?: string
+  /** Estas pessoas aparecem antes das outras. */
+  antes?: string[]
 }
 
-export function EscolherPessoa({ titulo, sub, ativas, varias, escolher, fechar, info, podeCriar = true, primeiro }: Props) {
+export function EscolherPessoa({ titulo, sub, ativas, varias, escolher, fechar, info, podeCriar = true, primeiro, antes = [] }: Props) {
   const e = useEstado()
   const [procura, setProcura] = useState('')
   const comTeclado = useLargo(800)
   const p = simples(procura)
-  const lista = e.pessoas.filter((x) => simples(x.nome).includes(p)).sort((a, b) => (primeiro ? Number(entra(b, primeiro)) - Number(entra(a, primeiro)) : 0) || a.nome.localeCompare(b.nome, 'pt'))
+  const lista = e.pessoas.filter((x) => simples(x.nome).includes(p)).sort((a, b) => Number(antes.includes(b.id)) - Number(antes.includes(a.id)) || (primeiro ? Number(entra(b, primeiro)) - Number(entra(a, primeiro)) : 0) || a.nome.localeCompare(b.nome, 'pt'))
   const um = (id: string) => { escolher(id); if (!varias) fechar() }
   const criar = () => {
     const n = novaPessoa(procura.trim(), { entra: [] })

@@ -1,7 +1,8 @@
 import { novoId } from './calendario'
 import { TODOS_ACESSOS } from './cargos'
+import { CORES } from './cores'
 import { SAIDAS } from './participa'
-import type { Ausencia, Cargo, ConfigFolha, Dia, Escala, Grupo, Mes, Nome, Opcoes, Pessoa, Regra, Resposta, Tarefa, Territorio, Turno, Visita } from './tipos'
+import type { Ausencia, Cargo, ConfigFolha, Dia, DiaSemana, Escala, Grupo, Mes, Nome, Opcoes, Pessoa, Regra, Resposta, Tarefa, Territorio, Turno, Visita } from './tipos'
 
 /*
  * Tudo o que vem de fora passa por aqui, seja de uma cópia, de um PDF ou do servidor. Cada função aceita qualquer coisa e
@@ -35,6 +36,15 @@ export function lerAusencia(x: unknown): Ausencia | undefined {
   return { id: id(x.id), de, ate: ate && ate >= de ? ate : de }
 }
 
+const TODOS_OS_DIAS: DiaSemana[] = [0, 1, 2, 3, 4, 5, 6]
+const diasDaSemana = (x: unknown): DiaSemana[] => TODOS_OS_DIAS.filter((n) => lista(x).includes(n))
+/** Antes havia uma lista de dias e uma parte do dia igual para todos eles. */
+function lerQuando(d: Record<string, unknown>): Pick<Pessoa, 'manhas' | 'tardes'> {
+  if (Array.isArray(d.manhas) || Array.isArray(d.tardes)) return { manhas: diasDaSemana(d.manhas), tardes: diasDaSemana(d.tardes) }
+  const dias = Array.isArray(d.dias) ? diasDaSemana(d.dias) : TODOS_OS_DIAS
+  return { manhas: d.periodo === 'tarde' ? [] : [...dias], tardes: d.periodo === 'manha' ? [] : [...dias] }
+}
+
 export function lerPessoa(x: unknown): Pessoa {
   const d = objeto(x) ? x : {}
   return {
@@ -44,8 +54,7 @@ export function lerPessoa(x: unknown): Pessoa {
     // As cópias antigas só sabiam se a pessoa dirigia. Agora isso é uma das coisas em que ela entra.
     entra: Array.isArray(d.entra) ? ([...new Set(d.entra.filter((x) => typeof x === 'string' && x))] as string[]).slice(0, 60) : d.dirige === false ? [] : [SAIDAS],
     ativo: d.ativo !== false,
-    dias: Array.isArray(d.dias) ? ([...new Set(d.dias)].filter((n) => Number.isInteger(n) && n >= 0 && n <= 6) as Pessoa['dias']) : [0, 1, 2, 3, 4, 5, 6],
-    periodo: d.periodo === 'manha' || d.periodo === 'tarde' ? d.periodo : 'todos',
+    ...lerQuando(d),
     maxMes: Math.max(0, Math.min(31, Math.trunc(Number(d.maxMes)) || 0)),
     ausencias: semVazios(lista(d.ausencias).map(lerAusencia)),
   }
@@ -53,7 +62,7 @@ export function lerPessoa(x: unknown): Pessoa {
 
 export function lerCargo(x: unknown): Cargo {
   const c = objeto(x) ? x : {}
-  return { id: id(c.id), nome: curto(c.nome, 60) || 'Sem nome', tipo: c.tipo === 'situacao' || c.tipo === 'nomeacao' ? c.tipo : 'funcao', acesso: TODOS_ACESSOS.filter((a) => lista(c.acesso).includes(a)), ordem: Math.trunc(Number(c.ordem)) || 0 }
+  return { id: id(c.id), nome: curto(c.nome, 60) || 'Sem nome', tipo: c.tipo === 'situacao' || c.tipo === 'nomeacao' ? c.tipo : 'funcao', acesso: TODOS_ACESSOS.filter((a) => lista(c.acesso).includes(a)), ordem: Math.trunc(Number(c.ordem)) || 0, cor: CORES.find((k) => k === c.cor) }
 }
 export function lerGrupo(x: unknown): Grupo {
   const g = objeto(x) ? x : {}
@@ -106,7 +115,7 @@ export function lerRegra(x: unknown): Regra {
   return {
     id: id(r.id), dia: (Math.abs(Math.trunc(Number(r.dia)) || 0) % 7) as Regra['dia'],
     horas: lista(r.horas).map((h) => texto(h)).filter((h) => HORA.test(h)), locais: lista(r.locais).slice(0, 4).map((l) => texto(l).slice(0, 120)),
-    ocorrencias: numeros(r.ocorrencias), meses: numeros(r.meses), ativa: r.ativa !== false,
+    ocorrencias: numeros(r.ocorrencias), meses: numeros(r.meses), ativa: r.ativa !== false, de: data(r.de), ate: data(r.ate),
   }
 }
 

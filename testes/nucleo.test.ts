@@ -74,8 +74,8 @@ describe('distribuição', () => {
     const e = preparar()
     e.pessoas[0].ausencias = [{ id: 'a', de: '2026-09-01', ate: '2026-09-15' }]
     e.pessoas[1].maxMes = 1
-    e.pessoas[2].periodo = 'manha'
-    e.pessoas[3].dias = [0]
+    e.pessoas[2].tardes = []
+    e.pessoas[3].manhas = [0]; e.pessoas[3].tardes = [0]
     e.meses['2026-09'].dias[0].saidas[0].nomes[0] = { t: 'Visitante' }
     e.meses['2026-09'] = distribuir(e, '2026-09').mes
     const u = usos(e.meses)
@@ -87,7 +87,7 @@ describe('distribuição', () => {
   })
   it('deixa por atribuir quando ninguém pode', () => {
     const e = preparar()
-    e.pessoas = [{ ...novaPessoa('Só um'), dias: [6] }]
+    e.pessoas = [{ ...novaPessoa('Só um'), manhas: [6], tardes: [6] }]
     const r = distribuir(e, '2026-09')
     expect(r.porResolver).toBeGreaterThan(0)
     e.meses['2026-09'] = r.mes

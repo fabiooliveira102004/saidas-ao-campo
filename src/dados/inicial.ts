@@ -26,6 +26,7 @@ export function estadoExemplo(hoje = new Date()): Estado {
   const dirigem = nomes.map((n, i) => novaPessoa(n, { cargos: ['publicador', i < 4 ? 'anciao' : 'servo'], entra: i % 2 ? [SAIDAS, PUBLICO] : [SAIDAS], grupo: `g${i % 3}` }))
   const outros = ['Lídia Moura', 'Marta Pires', 'Noémia Leal', 'Olga Tavares'].map((n, i) => novaPessoa(n, { cargos: [i % 2 ? 'publicador' : 'pioneiro-regular'], entra: [PUBLICO], grupo: `g${i % 3}` }))
   dirigem[0].cargos.push('superintendente-servico')
+  for (const i of [0, 1, 2]) { dirigem[i + 1].grupo = dirigem[i + 4].grupo = `g${i}`; dirigem[i + 1].cargos.push('superintendente-grupo'); dirigem[i + 4].cargos.push('ajudante-grupo') }
   dirigem[5].cargos.push('territorios')
   const dia = (n: number) => somarDias(paraIso(hoje), n)
   const entrega = (p: Pessoa, saiu: number, voltou?: number) => ({ id: novoId(), quem: { d: p.id }, saiu: dia(saiu), voltou: voltou === undefined ? undefined : dia(voltou) })

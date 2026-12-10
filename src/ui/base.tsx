@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { desfazer } from '../dados/loja'
+import { aoMudar, desfazer } from '../dados/loja'
 import { Icone, type NomeIcone } from './Icone'
 
 export function Botao({ icone, children, tipo = 'normal', ...r }: { icone?: NomeIcone; tipo?: 'forte' | 'normal' | 'leve' | 'perigo' } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -58,7 +58,7 @@ export function Janela({ titulo, sub, fechar, children, rodape, larga, fim, ante
           <BotaoIcone icone="fechar" rotulo="Fechar" onClick={() => void sair()} />
         </header>
         <div className="janela-corpo">{children}</div>
-        <footer>{rodape}{fim !== null && <Botao tipo="forte" onClick={() => void sair()}>Concluído</Botao>}</footer>
+        {(rodape || fim !== null) && <footer>{rodape}{fim !== null && <Botao tipo="forte" onClick={() => void sair()}>Concluído</Botao>}</footer>}
       </div>
     </dialog>
   )
@@ -125,6 +125,9 @@ export function dizer(texto: string, desfaz = false) {
   relogio = setTimeout(() => { mensagem = null; avisarTodos() }, desfaz ? 7000 : 4000)
   avisarTodos()
 }
+
+// O Desfazer do aviso é para aquilo que ele diz. Se entretanto se mudou outra coisa, o aviso sai.
+aoMudar(() => { if (mensagem?.desfaz) { mensagem = null; avisarTodos() } })
 
 export function Recado() {
   const m = useSyncExternalStore((f) => { ouvintes.add(f); return () => ouvintes.delete(f) }, () => mensagem)
