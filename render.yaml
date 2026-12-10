@@ -16,6 +16,4 @@ services:
       # Sem isto, qualquer pessoa podia criar uma congregação neste servidor. O Render inventa o valor e mostra-o no painel.
       - key: ChaveCriacao
         generateValue: true
-      # Opcional, para entrar com o Google. É um identificador público, não é segredo.
-      - key: Google__IdCliente
-        sync: false
+      # Para entrar com o Google, junta-se mais tarde no painel a variável Google__IdCliente. É um identificador público.
