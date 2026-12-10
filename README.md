@@ -23,6 +23,6 @@ React e Vite, sem servidor. Tudo fica no `localStorage` do aparelho e abre sem i
 
 ## Comandos
 
-`npm run dev` (porta 5190), `npm test`, `npm run build`, `npm run preview` (porta 5191).
+`npm run dev` (porta 5190), `npm test`, `npm run build`, `npm run preview` (porta 5191), `./publicar.sh` (põe a versão nova no link).
 
 As letras da folha são a Liberation Serif e a Liberation Sans (licença SIL OFL 1.1), reduzidas aos carateres latinos e cirílicos.
