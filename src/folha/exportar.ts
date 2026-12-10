@@ -1,0 +1,88 @@
+import { deIso, DIAS, maiuscula, nomeMes, numeroDia, diaSemana, ordenar, tituloMes } from '../dados/calendario'
+import { textoNome, usos, vazio } from '../dados/distribuir'
+import type { Estado, Mes } from '../dados/tipos'
+import { compor, tituloFolha } from './compor'
+import { bytesLetras, familia, medidor } from './letras'
+
+export const nomeFicheiro = (chave: string, ext: string) => `Saídas ao campo - ${tituloMes(chave)}.${ext}`
+
+/** Troca os números internos pelos nomes, para o PDF abrir em qualquer aparelho. */
+const mesComNomes = (mes: Mes, e: Estado): Mes => ({
+  ...mes,
+  dias: mes.dias.map((d) => ({ ...d, saidas: d.saidas.map((s) => ({ ...s, nomes: s.nomes.map((n) => (vazio(n) ? {} : { t: textoNome(n, e.dirigentes) })) })) })),
+})
+
+export async function pdfDoMes(e: Estado, chave: string): Promise<File> {
+  const { gerarPdf } = await import('./pdf')
+  const mes = e.meses[chave]
+  const comp = compor(mes, e.dirigentes, e.folha, medidor(e.folha.letra))
+  const bytes = await gerarPdf(comp, await bytesLetras(e.folha.letra), tituloFolha(e.folha.titulo, chave), { app: 'saidas-ao-campo', versao: 1, mes: mesComNomes(mes, e), folha: e.folha })
+  return new File([bytes as BlobPart], nomeFicheiro(chave, 'pdf'), { type: 'application/pdf' })
+}
+
+export async function imagemDoMes(e: Estado, chave: string): Promise<File> {
+  const comp = compor(e.meses[chave], e.dirigentes, e.folha, medidor(e.folha.letra))
+  const k = 2.5
+  const tela = document.createElement('canvas')
+  tela.width = Math.round(comp.largura * k)
+  tela.height = Math.round(comp.altura * k)
+  const c = tela.getContext('2d')!
+  for (const el of comp.elementos) {
+    c.setTransform(k, 0, 0, k, 0, 0)
+    if (el.t === 'ret') { c.fillStyle = el.cor; c.fillRect(el.x, el.y, el.w, el.h) }
+    else if (el.t === 'texto') { c.fillStyle = el.cor; c.font = `${el.negrito ? 700 : 400} ${el.tam}px ${familia(e.folha.letra)}`; c.fillText(el.txt, el.x, el.y) }
+    else if (el.t === 'traco') {
+      c.translate(el.x, el.y); c.scale(el.escala, el.escala)
+      c.strokeStyle = el.cor; c.lineWidth = el.esp; c.lineCap = 'round'; c.stroke(new Path2D(el.d))
+    } else {
+      const img = new Image()
+      img.src = el.src
+      await img.decode()
+      const f = Math.min(el.w / img.width, el.h / img.height)
+      c.drawImage(img, el.x + (el.w - img.width * f) / 2, el.y + (el.h - img.height * f) / 2, img.width * f, img.height * f)
+    }
+  }
+  const blob = await new Promise<Blob | null>((r) => tela.toBlob(r, 'image/png'))
+  if (!blob) throw new Error('Não foi possível criar a imagem.')
+  return new File([blob], nomeFicheiro(chave, 'png'), { type: 'image/png' })
+}
+
+export function textoGrupo(e: Estado, chave: string): string {
+  const linhas = [`*Saídas ao campo, ${nomeMes(chave)} de ${chave.slice(0, 4)}*`]
+  for (const d of ordenar(e.meses[chave].dias)) {
+    const dia = `*${maiuscula(DIAS[diaSemana(d.data)])}, ${numeroDia(d.data)}*`
+    if (d.anulado) { linhas.push('', dia, ['Sem saída', d.anulado.motivo].filter(Boolean).join(', ')); continue }
+    linhas.push('', d.locais.length === 1 && d.locais[0] ? `${dia}, ${d.locais[0]}` : dia)
+    for (const s of d.saidas)
+      s.nomes.forEach((n, i) => linhas.push([s.hora, d.locais.length > 1 ? `${d.locais[i]},` : '', vazio(n) ? 'por atribuir' : textoNome(n, e.dirigentes)].filter(Boolean).join(' ')))
+    if (d.nota) linhas.push(d.nota)
+  }
+  return linhas.join('\n')
+}
+
+export interface MensagemDirigente { id: string; nome: string; vezes: number; texto: string }
+
+export function mensagens(e: Estado, chave: string): MensagemDirigente[] {
+  const mes = e.meses[chave]
+  const mapa = usos({ [chave]: mes })
+  return e.dirigentes.filter((d) => mapa.has(d.id)).map((d) => {
+    const lista = mapa.get(d.id)!.sort((a, b) => a.data.localeCompare(b.data) || a.hora.localeCompare(b.hora))
+    const linhas = lista.map((u) => {
+      const local = mes.dias.find((x) => x.id === u.diaId)?.locais[u.indice]
+      return `${maiuscula(DIAS[deIso(u.data).getDay()])}, dia ${numeroDia(u.data)}, às ${u.hora}${local ? `, ${local}` : ''}`
+    })
+    const intro = lista.length === 1 ? `Olá ${d.nome.split(' ')[0]}. Em ${nomeMes(chave)} diriges esta saída ao campo.` : `Olá ${d.nome.split(' ')[0]}. Em ${nomeMes(chave)} diriges estas ${lista.length} saídas ao campo.`
+    return { id: d.id, nome: d.nome, vezes: lista.length, texto: `${intro}\n\n${linhas.join('\n')}\n\nSe não puderes em algum dia, avisa-me. Obrigado.` }
+  })
+}
+
+export function guardar(f: File | Blob, nome = (f as File).name) {
+  const url = URL.createObjectURL(f)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nome
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
+export const podePartilhar = (f: File) => !!navigator.canShare?.({ files: [f] })

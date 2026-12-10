@@ -1,0 +1,8 @@
+node_modules
+dist
+.DS_Store
+*.local
+# Cópias com nomes reais nunca entram no git
+*.saidas.json
+copias/
+.claude

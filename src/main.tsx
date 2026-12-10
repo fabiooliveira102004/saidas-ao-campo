@@ -1,0 +1,13 @@
+import '@fontsource-variable/atkinson-hyperlegible-next'
+import { createRoot } from 'react-dom/client'
+import { App } from './App'
+import { carregarLetras } from './folha/letras'
+import './estilo.css'
+
+const raiz = createRoot(document.getElementById('raiz')!)
+// Mesmo que uma letra falhe, a app abre. A folha usa então a letra do sistema no ecrã.
+carregarLetras().catch(console.error).finally(() => raiz.render(<App />))
+
+// Pede ao navegador para não apagar os dados quando faltar espaço.
+navigator.storage?.persist?.().catch(() => {})
+if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error)
