@@ -4,7 +4,8 @@ import { PARTES, type Vaga } from '../dados/disponivel'
 import { gruposDoLocal, juntarIguais, localDe, mudarFeriados, porGrupoEm, REUNIOES, salao, trocarNoTempo, type Prazo } from '../dados/horario'
 import { mapaCerto, MAX_FOTOS } from '../dados/leitores'
 import { mudar, useEstado } from '../dados/loja'
-import { dataPorExtenso, efeito, mudarLocal } from '../dados/mudancas'
+import { dataPorExtenso, efeito, locaisEmUso, mudarLocal, mudarNomeDoLocal } from '../dados/mudancas'
+import { simples } from '../dados/nomes'
 import { igual } from '../dados/registos'
 import type { Estado, Pausa, Reuniao, SaidaFeriados, TipoReuniao } from '../dados/tipos'
 import { ir } from '../rotas'
@@ -110,6 +111,8 @@ export function EditarLocal({ nome, onde, usado, quando, fechar }: { nome: strin
   const [texto, setTexto] = useState(l?.mapa ?? '')
   const [mudou, setMudou] = useState(false)
   const certo = endereco(texto), mau = !!texto.trim() && !certo
+  const [chama, setChama] = useState(nome), novo = chama.trim()
+  const repetido = novo !== nome && locaisEmUso(e, '').some((x) => x.nome !== nome && simples(x.nome) === simples(novo))
   const guardar = () => {
     if (mau) return false
     if (certo !== l?.mapa) mudar((x) => {
@@ -117,6 +120,12 @@ export function EditarLocal({ nome, onde, usado, quando, fechar }: { nome: strin
       if (y) { if (certo) y.mapa = certo; else delete y.mapa } else x.locais.push({ id: novoId(), nome, mapa: certo })
       x.locais = x.locais.filter((z) => z.mapa || z.fotos?.length)
     })
+    return true
+  }
+  /** O nome só muda ao fechar, para não ficar meio escrito nas folhas. */
+  const fecharCerto = () => {
+    if (!guardar() || repetido) return false
+    if (novo && novo !== nome) { mudar((x) => mudarNomeDoLocal(x, nome, novo, paraIso(new Date()))); dizer(`Passou a chamar-se ${novo} em todo o lado.`, true) }
     return true
   }
   const mudarFotos = (f: (l: string[]) => string[]) => mudar((x) => {
@@ -129,8 +138,12 @@ export function EditarLocal({ nome, onde, usado, quando, fechar }: { nome: strin
   const fotos = l?.fotos ?? []
   const grupos = gruposDoLocal(e, nome, quando.de, quando.ate)
   return (
-    <Janela titulo={nome} sub={onde} antes={guardar} fechar={fechar}
+    <Janela titulo={nome} sub={onde} antes={fecharCerto} fechar={fechar}
       rodape={usado || onde ? <Botao icone="repor" onClick={() => { if (guardar()) setMudou(true) }}>Mudou de sítio</Botao> : <Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => { x.locais = x.locais.filter((y) => y.id !== l?.id) }); dizer('Local tirado.', true); fechar() }}>Tirar</Botao>}>
+      <Campo rotulo="Nome" ajuda={repetido ? undefined : 'Muda em todo o lado onde este local aparece. Se passou a ser noutro sítio, toca em Mudou de sítio.'}>
+        <input type="text" value={chama} maxLength={60} aria-invalid={repetido || undefined} onChange={(ev) => setChama(ev.target.value)} />
+        {repetido && <small className="fora">Já há um local com este nome. Se passaram para lá, toca em Mudou de sítio.</small>}
+      </Campo>
       <Campo rotulo="Link do mapa" ajuda={mau ? undefined : 'No Google Maps, toca em Partilhar e copia o link. Cola-o aqui.'}>
         <input type="url" inputMode="url" value={texto} placeholder="https://maps.app.goo.gl/" aria-invalid={mau || undefined} onChange={(ev) => setTexto(ev.target.value)} onBlur={guardar} />
         {mau && <small className="fora">Isto não parece um link. Tem de começar por https.</small>}

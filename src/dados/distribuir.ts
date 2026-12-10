@@ -3,7 +3,7 @@ import { respostaDe } from './respostas'
 import { deIso, diaSemana, diasEntre, inicioSemana, juntarPalavras, paraIso, parteDoDia, partesMes } from './calendario'
 import { noDia } from './disponivel'
 import { grupoDe, gruposPorOrdem } from './grupos'
-import { eDoFeriado, gruposDoLugar } from './horario'
+import { apanha, eDoFeriado, gruposDoLugar, reuniaoEmCima } from './horario'
 import type { Dia, Pessoa, Estado, Mes, Nome, Saida } from './tipos'
 
 export const vazio = (n: Nome | undefined) => !n || (!n.d && !n.t?.trim())
@@ -29,6 +29,11 @@ export function impedimento(d: Pessoa, data: string, hora: string, feriado = fal
   if (!d[parte].includes(dia)) return d[parte === 'manhas' ? 'tardes' : 'manhas'].includes(dia) ? `${noDia(dia)} só pode de ${parte === 'manhas' ? 'tarde' : 'manhã'}` : 'Não costuma poder neste dia da semana'
   return undefined
 }
+
+/** Quem está no testemunho público a essa hora não pode dirigir uma saída. */
+export const noExpositor = (e: Pick<Estado, 'turnos'>, pessoa: string, data: string, hora: string) => e.turnos.find((t) => t.data === data && t.nomes.some((n) => n.d === pessoa) && apanha(hora, t.de, t.ate))
+/** A saída que esta pessoa dirige enquanto dura um turno. */
+export const dirigeEntre = (e: Pick<Estado, 'meses'>, pessoa: string, data: string, de: string, ate: string) => e.meses[data.slice(0, 7)]?.dias.filter((d) => d.data === data && !d.anulado).flatMap((d) => d.saidas).find((s) => s.nomes.some((n) => n.d === pessoa) && apanha(s.hora, de, ate))
 
 export interface Uso { data: string; diaId: string; saidaId: string; indice: number; hora: string }
 
@@ -82,7 +87,7 @@ function doLugar(e: Estado, dia: Dia, saida: Saida, indice: number): DoLugar {
 const OUTRO_GRUPO = 5000
 
 /** Quão indicada é esta pessoa para este lugar. Quanto menor o custo, melhor. */
-function avaliar(d: Pessoa, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, indice: number, { respostas }: Estado, { grupos, feriado }: DoLugar, meu?: { id: string; nome: string }): Candidato {
+function avaliar(d: Pessoa, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, indice: number, e: Estado, { grupos, feriado }: DoLugar, meu?: { id: string; nome: string }): Candidato {
   const mesAtual = indiceMes(dia.data.slice(0, 7)), semana = inicioSemana(dia.data), ds = diaSemana(dia.data)
   let noMes = 0, recentes = 0, peso = 0, iguais = 0, distancia = 84, mesmoDia = false, mesmaSemana = false
   let ultima: string | undefined
@@ -101,7 +106,8 @@ function avaliar(d: Pessoa, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, in
     else if (inicioSemana(u.data) === semana) mesmaSemana = true
   }
   let impedido = impedimento(d, dia.data, saida.hora, feriado)
-  if (!impedido && respostaDe(respostas, { data: dia.data, hora: saida.hora, saida: saida.id, indice }, d.id)?.pode === false) impedido = 'Avisou que não pode'
+  if (!impedido && noExpositor(e, d.id, dia.data, saida.hora)) impedido = 'Está no testemunho público a essa hora'
+  if (!impedido && respostaDe(e.respostas, { data: dia.data, hora: saida.hora, saida: saida.id, indice }, d.id)?.pode === false) impedido = 'Avisou que não pode'
   if (!impedido && d.maxMes > 0 && noMes >= d.maxMes) impedido = d.maxMes === 1 ? 'Já tem a saída do mês' : `Já tem as ${d.maxMes} saídas do mês`
   const deFora = grupos.length && !grupos.includes(meu?.id ?? '') ? (meu ? `É do ${meu.nome}` : 'Ainda não tem grupo') : undefined
   const custo = noMes * 100 + peso * 26 + iguais * 12 - distancia + (mesmoDia ? 1000 : 0) + (mesmaSemana ? 160 : 0) + (deFora ? OUTRO_GRUPO : 0)
@@ -166,7 +172,7 @@ export function distribuir(estado: Estado, chave: string, semente = 0): Resultad
     .filter((l) => vazio(l.saida.nomes[l.indice]))
     .map((l) => {
       const onde = doLugar(estado, l.dia, l.saida, l.indice)
-      return { ...l, onde, livres: gente.filter((d) => !impedimento(d, l.dia.data, l.saida.hora, onde.feriado) && (!onde.grupos.length || onde.grupos.includes(grupo.get(d.id)?.id ?? '')) && respostaDe(estado.respostas, uso(l), d.id)?.pode !== false).length }
+      return { ...l, onde, livres: gente.filter((d) => !impedimento(d, l.dia.data, l.saida.hora, onde.feriado) && !noExpositor(estado, d.id, l.dia.data, l.saida.hora) && (!onde.grupos.length || onde.grupos.includes(grupo.get(d.id)?.id ?? '')) && respostaDe(estado.respostas, uso(l), d.id)?.pode !== false).length }
     })
     .sort((a, b) => a.livres - b.livres || a.dia.data.localeCompare(b.dia.data) || a.saida.hora.localeCompare(b.saida.hora) || a.indice - b.indice)
   type Lugar = (typeof lugares)[number]
@@ -234,7 +240,9 @@ export function verificar(estado: Estado, chave: string, hoje = paraIso(new Date
   const porPessoa = new Map<string, { data: string; hora: string; diaId: string; saidaId: string; indice: number; nome: string }[]>()
   for (const dia of mes.dias) {
     if (dia.anulado) continue
-    for (const s of dia.saidas)
+    for (const s of dia.saidas) {
+      const r = dia.data >= hoje ? reuniaoEmCima(estado, dia.data, s.hora) : undefined
+      if (r) avisos.push({ nivel: 'atencao', texto: `A saída do ${quando(dia.data)} às ${s.hora} calha em cima da reunião das ${r.hora}`, curto: `Há reunião às ${r.hora}`, diaId: dia.id, saidaId: s.id })
       s.nomes.forEach((n, indice) => {
         const base = { diaId: dia.id, saidaId: s.id, indice }
         if (vazio(n)) {
@@ -246,6 +254,7 @@ export function verificar(estado: Estado, chave: string, hoje = paraIso(new Date
         const d = n.d ? estado.pessoas.find((x) => x.id === n.d) : undefined
         const razaoNao = d && impedimento(d, dia.data, s.hora, eDoFeriado(estado, dia, s.hora))
         if (razaoNao) avisos.push({ nivel: ausenteEm(d, dia.data) ? 'erro' : 'atencao', texto: `${nome} no ${quando(dia.data)}. ${razaoNao}`, curto: razaoNao, ...base })
+        if (n.d && dia.data >= hoje && noExpositor(estado, n.d, dia.data, s.hora)) avisos.push({ nivel: 'erro', texto: `${nome} está no testemunho público no ${quando(dia.data)} à hora da saída das ${s.hora}`, curto: 'Está no testemunho público', ...base })
         if (n.d && respostaDe(estado.respostas, { data: dia.data, hora: s.hora, saida: s.id, indice }, n.d)?.pode === false) avisos.push({ nivel: 'erro', texto: `${nome} avisou que não pode no ${quando(dia.data)} às ${s.hora}`, curto: 'Avisou que não pode', ...base })
         // O que já passou não se discute. Os grupos podem ter mudado desde aí.
         const deles = d && dia.data >= hoje ? gruposDoLugar(estado, dia, indice, s.hora) : [], meu = d && grupoDe(estado, d)
@@ -253,6 +262,7 @@ export function verificar(estado: Estado, chave: string, hoje = paraIso(new Date
         const k = n.d ?? nome.trim().toLocaleLowerCase('pt')
         porPessoa.set(k, [...(porPessoa.get(k) ?? []), { data: dia.data, hora: s.hora, nome, ...base }])
       })
+    }
   }
   for (const lista of porPessoa.values())
     for (let i = 1; i < lista.length; i++) {

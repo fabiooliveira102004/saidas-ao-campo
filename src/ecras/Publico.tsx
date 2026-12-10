@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { deIso, maiuscula, MESES, novoId, paraIso, somarDias } from '../dados/calendario'
-import { textoNome, ausenteEm } from '../dados/distribuir'
+import { ausenteEm, dirigeEntre, textoNome } from '../dados/distribuir'
 import { mudar, useEstado } from '../dados/loja'
 import { PUBLICO } from '../dados/participa'
 import type { Estado, Turno } from '../dados/tipos'
@@ -62,6 +62,7 @@ function EditarTurno({ id, fechar }: { id: string; fechar: () => void }) {
   const t = e.turnos.find((x) => x.id === id)
   if (!t) return null
   const alterar = (f: (t: Turno) => void, fusao = '') => mudar((x) => f(x.turnos.find((y) => y.id === id)!), fusao && id + fusao)
+  const naoPode = (p: string) => { const s = dirigeEntre(e, p, t.data, t.de, t.ate); return ausenteEm(e.pessoas.find((x) => x.id === p)!, t.data) ? 'Ausente neste dia' : s ? `Dirige a saída das ${s.hora}` : '' }
   const locais = [...new Set(e.turnos.map((x) => x.local).filter(Boolean))]
   return (
     <Janela titulo={maiuscula(dataLonga(t.data))} sub={`Das ${t.de} às ${t.ate}`} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => { x.turnos = x.turnos.filter((y) => y.id !== id) }); dizer('Turno tirado.', true); fechar() }}>Tirar</Botao>}>
@@ -73,11 +74,11 @@ function EditarTurno({ id, fechar }: { id: string; fechar: () => void }) {
       <Campo rotulo="Local"><input type="text" list="locais-turno" value={t.local} placeholder="Por exemplo, junto à estação" onChange={(ev) => alterar((x) => { x.local = ev.target.value }, 'local')} /></Campo>
       <datalist id="locais-turno">{locais.map((l) => <option key={l} value={l} />)}</datalist>
       <Grupo rotulo="Quem vai">
-        {t.nomes.map((n, i) => { const p = e.pessoas.find((x) => x.id === n.d); return <div className="linha-nome" key={n.d ?? i}><span>{textoNome(n, e.pessoas)}{p && ausenteEm(p, t.data) && <small className="fora">Ausente neste dia</small>}</span><BotaoIcone icone="fechar" rotulo={`Tirar ${textoNome(n, e.pessoas)}`} onClick={() => alterar((x) => { x.nomes.splice(i, 1) })} /></div> })}
+        {t.nomes.map((n, i) => { const p = e.pessoas.find((x) => x.id === n.d); return <div className="linha-nome" key={n.d ?? i}><span>{textoNome(n, e.pessoas)}{p && naoPode(p.id) && <small className="fora">{naoPode(p.id)}</small>}</span><BotaoIcone icone="fechar" rotulo={`Tirar ${textoNome(n, e.pessoas)}`} onClick={() => alterar((x) => { x.nomes.splice(i, 1) })} /></div> })}
         <Botao tipo="leve" icone="mais" onClick={() => setEscolher(true)}>Escolher pessoas</Botao>
       </Grupo>
       {escolher && <EscolherPessoa varias titulo="Quem vai" sub={maiuscula(dataLonga(t.data))} ativas={t.nomes.flatMap((n) => n.d ?? [])} podeCriar={false} primeiro={PUBLICO} fechar={() => setEscolher(false)}
-        info={(p) => (ausenteEm(e.pessoas.find((x) => x.id === p)!, t.data) ? 'Ausente neste dia' : '')}
+        info={naoPode}
         escolher={(p) => alterar((x) => { x.nomes = x.nomes.some((n) => n.d === p) ? x.nomes.filter((n) => n.d !== p) : [...x.nomes, { d: p }] })} />}
     </Janela>
   )

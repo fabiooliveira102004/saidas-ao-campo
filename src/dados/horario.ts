@@ -1,4 +1,4 @@
-import { acertarDatas, DIAS, emparelhar, feriadosDoAno, juntarPalavras, noFeriado, regraVale, somarDias, valeEm } from './calendario'
+import { acertarDatas, DIAS, diaSemana, emparelhar, feriadosDoAno, juntarPalavras, noFeriado, regraVale, somarDias, valeEm } from './calendario'
 import { igual } from './registos'
 import type { Datado, Dia, DiaSemana, Estado, Local, Parte, Regra, Reuniao, SaidaFeriados, TipoReuniao } from './tipos'
 
@@ -117,6 +117,17 @@ export const REUNIOES: { v: TipoReuniao; t: string; curto: string; dia: Reuniao[
 ]
 export const reunioesEntre = (e: Estado, tipo: TipoReuniao, de: string, ate?: string) => e.reunioes.filter((r) => r.tipo === tipo && (!r.ate || r.ate >= de) && (!ate || !r.de || r.de <= ate)).sort((a, b) => (a.de ?? '').localeCompare(b.de ?? ''))
 export const haReuniao = (e: Pick<Estado, 'reunioes'>, data: string, dia: number) => e.reunioes.some((r) => r.dia === dia && valeEm(r, data))
+
+const minutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3))
+/** Uma saída conta como duas horas. Serve para saber o que lhe calha em cima. */
+const SAIDA = 120
+/** Se uma coisa que vai de uma hora a outra apanha uma saída a esta hora. */
+export const apanha = (hora: string, de: string, ate: string) => minutos(de) < minutos(hora) + SAIDA && minutos(ate) > minutos(hora)
+/** A reunião que calha em cima de uma saída, por exemplo um feriado ao domingo de manhã quando a reunião também é de manhã. */
+export const reuniaoEmCima = (e: Pick<Estado, 'reunioes'>, data: string, hora: string) => e.reunioes.find((r) => r.dia === diaSemana(data) && valeEm(r, data) && Math.abs(minutos(r.hora) - minutos(hora)) < SAIDA)
+/** A reunião que calha em cima de uma saída da semana, nalgum dia entre estas datas em que as duas valem. */
+export const reuniaoNaSaida = (e: Pick<Estado, 'reunioes'>, r: Regra, de: string, ate: string) => e.reunioes.find((m) => m.dia === r.dia && r.horas.some((h) => Math.abs(minutos(m.hora) - minutos(h)) < SAIDA)
+  && [de, r.de ?? '', m.de ?? ''].sort().at(-1)! <= [ate, r.ate ?? ate, m.ate ?? ate].sort()[0])
 
 /* ---------- Feriados e pausas ---------- */
 

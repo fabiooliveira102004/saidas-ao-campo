@@ -144,6 +144,19 @@ export function mudarLocal(e: Estado, local: string, novo: string | undefined, p
 }
 
 /**
+ * O sítio é o mesmo e só se passa a chamar de outra maneira. Muda em todo o lado, e o mapa, as fotografias e os grupos
+ * ficam. O que já passou fica escrito como estava.
+ */
+export function mudarNomeDoLocal(e: Estado, local: string, novo: string, hoje: string) {
+  const l = localDe(e, local), troca = (x: string) => (x === local ? novo : x)
+  if (l) l.nome = novo
+  for (const r of e.regras) r.locais = r.locais.map(troca)
+  for (const x of [...e.feriados, ...e.reunioes]) x.local = troca(x.local)
+  for (const t of e.turnos) if (t.data >= hoje) t.local = troca(t.local)
+  for (const m of Object.values(e.meses)) for (const d of m.dias) if (d.data >= hoje) d.locais = d.locais.map(troca)
+}
+
+/**
  * Alguém mudou um dia e quer o mesmo daí para a frente. Devolve as mudanças a fazer ao horário, ou nada se esse dia não
  * vinha de lá. `locais` diz a posição que cada local tinha quando se abriu o dia.
  */

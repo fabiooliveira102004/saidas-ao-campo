@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { acertarDatas, deIso, DIAS, juntarPalavras as juntar, maiuscula, novoId, ORDEM_DIAS, paraIso, parteDoDia, valeEm } from '../dados/calendario'
 import { vagasComSaida } from '../dados/disponivel'
 import { corDoGrupo, gruposPorOrdem } from '../dados/grupos'
-import { feriadosCom, feriadosEntre, gruposDoLocal, gruposVivos, juntarIguais, localDe, mapaDe, mudarFeriados, novidadesDoAno, REUNIOES, reunioesEntre } from '../dados/horario'
+import { feriadosCom, feriadosEntre, gruposDoLocal, gruposVivos, juntarIguais, localDe, mapaDe, mudarFeriados, novidadesDoAno, REUNIOES, reuniaoEmCima, reuniaoNaSaida, reunioesEntre } from '../dados/horario'
 import { mudar, useEstado } from '../dados/loja'
 import { dataPorExtenso, locaisEmUso } from '../dados/mudancas'
 import type { Datado, DiaSemana, Pausa, Regra, Reuniao, SaidaFeriados, TipoReuniao } from '../dados/tipos'
@@ -45,7 +45,8 @@ export function Horario() {
   const vagas = vagasComSaida(e, quando.de, quando.ate)
 
   const feriados = feriadosEntre(e, quando.de, quando.ate), como = feriados[0]
-  const lista = feriadosCom(e, ano, undefined).filter((f) => f.data >= hoje).map((f) => { const c = e.feriados.find((x) => valeEm(x, f.data)); return { ...f, como: c, ha: !!c && !c.fora.includes(f.id) } })
+  const lista = feriadosCom(e, ano, undefined).filter((f) => f.data >= hoje).map((f) => { const c = e.feriados.find((x) => valeEm(x, f.data)); return { ...f, como: c, ha: !!c && !c.fora.includes(f.id), reuniao: c?.horas.map((h) => reuniaoEmCima(e, f.data, h)).find(Boolean) } })
+  const emCima = (r: Regra) => (r.ativa ? reuniaoNaSaida(e, r, quando.de, quando.ate) : undefined)
   const alternar = (id: string, c: SaidaFeriados) => mudar((x) => {
     mudarFeriados(x, c.id, { ...c, fora: c.fora.includes(id) ? c.fora.filter((y) => y !== id) : [...c.fora, id] }, { desde: quando.de }, novoId)
     juntarIguais(x.feriados)
@@ -96,6 +97,7 @@ export function Horario() {
                             <small>{r.ativa ? quandoVale(r) : 'Desligada'}</small>
                             {prazo(r) && !acabou(r) && <em>{prazo(r)}</em>}
                             {acabou(r) && <em>Até {dataPorExtenso(r.ate!)} de {r.ate!.slice(0, 4)}</em>}
+                            {!acabou(r) && emCima(r) && <em>Calha em cima da reunião das {emCima(r)!.hora}</em>}
                             {!acabou(r) && pausasDe(r).map((p) => <em key={p.id}>Sem saída {p.parte === 'tardes' ? 'à tarde' : 'de manhã'} {datas(p)}</em>)}
                           </span>
                         </>
@@ -127,7 +129,7 @@ export function Horario() {
             <>
               <p>A saída é de toda a congregação, e não de um grupo.</p>
               {feriados.map((f) => <button type="button" key={f.id} className="regra dos-feriados" onClick={() => setAberto({ t: 'feriados', como: f })}><strong>{juntar(f.horas)}</strong><span>{f.local || 'Sem local'}<small>{f.so ? 'Nesses dias só há esta' : 'As do costume a outras horas continuam'}</small>{prazo(f) && <em>{prazo(f)}</em>}</span><Icone n="direita" t={18} /></button>)}
-              {lista.length > 0 && <ul className="os-feriados">{lista.map((f) => <li key={f.id} className={f.ha ? '' : 'fora'}>{f.como ? <Interruptor rotulo={maiuscula(f.nome)} ajuda={`${maiuscula(DIAS[deIso(f.data).getDay()])}, ${dataPorExtenso(f.data)}${f.ha ? '' : ', sem saída'}`} valor={f.ha} mudar={() => alternar(f.id, f.como!)} /> : <span className="interruptor"><span>{maiuscula(f.nome)}<small>{dataPorExtenso(f.data)}</small></span></span>}</li>)}</ul>}
+              {lista.length > 0 && <ul className="os-feriados">{lista.map((f) => <li key={f.id} className={f.ha ? (f.reuniao ? 'com-reuniao' : '') : 'fora'}>{f.como ? <Interruptor rotulo={maiuscula(f.nome)} ajuda={`${maiuscula(DIAS[deIso(f.data).getDay()])}, ${dataPorExtenso(f.data)}${f.ha ? (f.reuniao ? `, há reunião às ${f.reuniao.hora}` : '') : ', sem saída'}`} valor={f.ha} mudar={() => alternar(f.id, f.como!)} /> : <span className="interruptor"><span>{maiuscula(f.nome)}<small>{dataPorExtenso(f.data)}</small></span></span>}</li>)}</ul>}
             </>
           ) : (
             <>

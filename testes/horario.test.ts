@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { acertarDatas, feriadosDoAno, gerarMes, mesDe, novoId, regerarMes } from '../src/dados/calendario'
-import { candidatos, distribuir, impedimento, razao, usos, verificar } from '../src/dados/distribuir'
+import { candidatos, dirigeEntre, distribuir, impedimento, razao, usos, verificar } from '../src/dados/distribuir'
 import { datasDaEscala } from '../src/dados/escalas'
-import { casaDoGrupo, casas, gruposDoLocal, gruposDoLugar, mudarFeriados, novidadesDoAno, porGrupoNoLocal, trocarNoTempo } from '../src/dados/horario'
+import { casaDoGrupo, casas, gruposDoLocal, gruposDoLugar, mudarFeriados, novidadesDoAno, porGrupoNoLocal, reuniaoNaSaida, trocarNoTempo } from '../src/dados/horario'
 import { estadoVazio, lerEstado } from '../src/dados/inicial'
 import { lerLocal, lerPausa, lerRegra } from '../src/dados/leitores'
-import { efeito, mudancasDoDia, mudarLocal, mudarSaida, tudoIgual } from '../src/dados/mudancas'
+import { efeito, mudancasDoDia, mudarLocal, mudarNomeDoLocal, mudarSaida, tudoIgual } from '../src/dados/mudancas'
 import { novaPessoa } from '../src/dados/pessoas'
 import type { Estado, Regra, SaidaFeriados } from '../src/dados/tipos'
 
@@ -182,6 +182,40 @@ describe('o horário de outro ano', () => {
     const e = ano(); mudarLocal(e, 'Salão', 'Salão novo', { desde: '2027-06-01' })
     expect(dia(e, '2027-05-27')).toEqual(['Salão 09:30 15:00']); expect(dia(e, '2027-06-10')).toEqual(['Salão novo 09:30 15:00'])
     expect(e.reunioes.filter((r) => !r.ate).map((r) => r.local)).toEqual(['Salão novo', 'Salão novo'])
+  })
+})
+
+describe('uma coisa influencia as outras', () => {
+  it('avisa quando uma saída calha em cima da reunião, e deixa de avisar se a reunião mudar', () => {
+    const e = criar(com({ reunioes: [{ id: 'f', tipo: 'fim', dia: 0, hora: '10:00', local: 'Salão', de: '2027-01-01' }] }), '2026-12', '2027-04')
+    const deles = (k: string) => verificar(e, k, '2026-12-01').filter((a) => a.curto === 'Há reunião às 10:00').map((a) => e.meses[k].dias.find((d) => d.id === a.diaId)!.data)
+    expect(deles('2026-12')).toEqual([]); expect(deles('2027-04')).toContain('2027-04-25')
+    expect(reuniaoNaSaida(e, e.regras[0], '2026-12-01', '2026-12-31')).toBeUndefined(); expect(reuniaoNaSaida(e, e.regras[0], '2027-01-01', '2027-12-31')?.hora).toBe('10:00')
+    expect(reuniaoNaSaida(e, { ...e.regras[0], ate: '2026-12-31' }, '2026-12-01', '2027-12-31')).toBeUndefined()
+    e.reunioes[0].hora = '17:00'; expect(deles('2027-04')).toEqual([])
+  })
+  it('quem está no testemunho público a essa hora não é escolhido, e o turno diz quem dirige', () => {
+    const turno = { id: 't', data: '2026-12-12', de: '10:00', ate: '12:00', local: '', nomes: NOMES.slice(1).map((d) => ({ d })) }
+    const e = criar(com({ turnos: [turno] }), '2026-12'), s = e.meses['2026-12'].dias.find((d) => d.data === '2026-12-12')!.saidas
+    expect(s[0].nomes[0].d).toBe('Abel'); expect(s[1].nomes[0].d).not.toBe('Abel')
+    expect([dirigeEntre(e, 'Abel', '2026-12-12', '10:00', '12:00')?.hora, dirigeEntre(e, 'Abel', '2026-12-12', '12:00', '13:00')]).toEqual(['09:30', undefined])
+    s[0].nomes[0] = { d: 'Caio' }
+    expect(verificar(e, '2026-12', '2026-12-01').find((a) => a.saidaId === s[0].id)).toMatchObject({ nivel: 'erro', curto: 'Está no testemunho público' })
+  })
+  it('mudar só o nome de um local muda em todo o lado e guarda o mapa, as fotografias e os grupos', () => {
+    const e = criar(com({ locais: [{ id: 'l', nome: 'Casa Abel', mapa: 'https://x.pt/1', fotos: ['f'] }, { id: 's', nome: 'salão', mapa: 'https://x.pt/2' }], reunioes: [{ id: 'm', tipo: 'meio', dia: 3, hora: '20:00', local: 'Salão' }] }), '2026-12')
+    const quem = e.meses['2026-12'].dias.map((d) => d.saidas.map((s) => s.nomes))
+    mudarNomeDoLocal(e, 'Casa Abel', 'Casa dos Abel', '2026-12-10'); mudarNomeDoLocal(e, 'Salão', 'Salão do Reino', '2026-12-10')
+    expect(e.locais.map((l) => [l.nome, l.mapa, l.fotos])).toEqual([['Casa dos Abel', 'https://x.pt/1', ['f']], ['Salão do Reino', 'https://x.pt/2', undefined]])
+    expect([dia(e, '2026-12-06'), dia(e, '2026-12-13'), dia(e, '2027-12-01')]).toEqual([['Casa Abel+Casa Bento 09:30'], ['Casa dos Abel+Casa Bento 09:30'], ['Salão do Reino 09:30']])
+    expect([gruposDoLocal(e, 'Casa dos Abel', '2026-12-10'), e.reunioes[0].local, e.meses['2026-12'].dias.map((d) => d.saidas.map((s) => s.nomes))]).toEqual([['g1', 'g2'], 'Salão do Reino', quem])
+  })
+  it('a pessoa muda de grupo, fica fora ou deixa de dirigir, e o programa já feito dá por isso', () => {
+    const e = criar(com(), '2026-12'), d = e.meses['2026-12'].dias.find((x) => x.data === '2026-12-13')!, p = e.pessoas.find((x) => x.id === d.saidas[0].nomes[0].d)!
+    const aviso = () => verificar(e, '2026-12', '2026-12-01').filter((a) => a.diaId === d.id && a.indice === 0).map((a) => a.nivel)
+    expect(aviso()).toEqual([])
+    p.grupo = 'g3'; expect(aviso()).toEqual(['atencao'])
+    p.ausencias = [{ id: 'a', de: '2026-12-12', ate: '2026-12-14' }]; expect(aviso()).toContain('erro')
   })
 })
 

@@ -404,7 +404,7 @@ input[type=checkbox]:not([role=switch]) { appearance: none; -webkit-appearance: 
 .horario-dias { margin-top: .7rem; } .casa-grupos { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; } .casa-grupos + .casa-grupos { margin-top: .3rem; }
 .horario .lista { margin-bottom: .9rem; } .linha-pausa { flex: 1; display: flex; align-items: center; gap: .9rem; padding: .6rem 0 .6rem 1.1rem; } .linha-pausa .icone { color: #c27c00; } .linha-pausa small { display: block; }
 .dos-feriados { grid-template-columns: 7.2rem minmax(0, 1fr) auto; align-items: center; width: 100%; background: var(--papel); border-color: var(--linha); border-radius: 14px; padding: .8rem 1.1rem; } .dos-feriados + .dos-feriados { margin-top: .4rem; }
-.os-feriados { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 0 2rem; margin-top: .6rem; } .os-feriados li { border-bottom: 1px solid var(--linha); padding: .35rem .2rem; } .os-feriados .fora { color: var(--tinta2); }
+.os-feriados { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 0 2rem; margin-top: .6rem; } .os-feriados li { border-bottom: 1px solid var(--linha); padding: .35rem .2rem; } .os-feriados .fora { color: var(--tinta2); } .os-feriados .com-reuniao small { color: #6b4300; font-weight: 600; }
 .do-concelho { margin-top: 1rem; }
 .horario .lista .etiquetas { margin-top: .3rem; }
 .grupos-por-casa { display: grid; gap: .9rem; } .grupos-por-casa > div { display: grid; gap: .45rem; }
