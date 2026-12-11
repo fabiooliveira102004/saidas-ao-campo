@@ -1,7 +1,8 @@
 import { versaoDe } from '../dados/publicar'
-import { DIAS, diaSemana, feriado, maiuscula, nomeMes, numeroDia, partesMes, porSemanas } from '../dados/calendario'
+import { DIAS, diaSemana, feriado, maiuscula, nomeMes, numeroDia, parteDoDia, partesMes, porSemanas } from '../dados/calendario'
+import { clarear, letraSobre } from '../dados/cores'
 import { textoNome, vazio } from '../dados/distribuir'
-import type { ConfigFolha, Dia, Pessoa, Mes } from '../dados/tipos'
+import type { ConfigFolha, Dia, Parte, Pessoa, Mes } from '../dados/tipos'
 
 /** Tudo em pontos (1/72 de polegada), com a origem no canto de cima à esquerda. */
 export type Elemento =
@@ -20,7 +21,18 @@ export const ICONE_CONVERSA =
 
 const TEXTO = '#000000'
 const LARGURA_TABELA = 488.28
-const FUNDO_FERIADO = '#FFEFC2', COR_FERIADO = '#8A4B00'
+/** Os feriados vão a vermelho, como nos calendários. O amarelo é da manhã. */
+const FUNDO_FERIADO = '#FCE1DE'
+export const COR_FERIADO = '#B3261E'
+
+/** As cores de uma saída, conforme seja de manhã ou de tarde. A hora leva o tom cheio e os nomes um mais claro. */
+export function tomDaHora(cfg: Pick<ConfigFolha, 'coresHora' | 'corManha' | 'corTarde'>, hora: string) {
+  return cfg.coresHora ? tomDaParte(cfg, parteDoDia(hora)) : undefined
+}
+export function tomDaParte(cfg: Pick<ConfigFolha, 'corManha' | 'corTarde'>, parte: Parte) {
+  const forte = parte === 'manhas' ? cfg.corManha : cfg.corTarde
+  return { forte, claro: clarear(forte, 0.68), letra: letraSobre(forte) }
+}
 
 export function tituloFolha(modelo: string, chave: string): string {
   const mes = nomeMes(chave)
@@ -83,6 +95,22 @@ function rodape(c: Contexto) {
   if (c.cfg.rodape.trim()) c.p.caixa(c.cfg.rodape, c.x0, c.H - 46, LARGURA_TABELA, 14, { tam: 10, cor: '#4A5560' })
 }
 
+const ALTURA_LEGENDA = 17
+const partesDe = (c: Contexto): Parte[] => {
+  const ha = new Set(c.semanas.flat().flatMap((d) => (d.anulado ? [] : d.saidas.map((s) => parteDoDia(s.hora)))))
+  return c.cfg.coresHora ? (['manhas', 'tardes'] as const).filter((p) => ha.has(p)) : []
+}
+const folgaLegenda = (c: Contexto) => (partesDe(c).length ? ALTURA_LEGENDA : 0)
+/** Diz qual é a cor da manhã e qual é a da tarde, logo por baixo da tabela. */
+function legenda(c: Contexto, y: number) {
+  let x = c.x0
+  for (const parte of partesDe(c)) {
+    c.p.ret(x, y + 6, 18, 10, tomDaParte(c.cfg, parte).forte)
+    c.p.caixa(parte === 'manhas' ? 'Manhã' : 'Tarde', x + 23, y + 6, 50, 10, { tam: 9.5, cor: '#333F4A', alinhar: 'esq' })
+    x += 72
+  }
+}
+
 /** A folha de sempre, com as mesmas medidas do programa original. */
 function classico(c: Contexto) {
   const { p, cfg, x0, H } = c
@@ -90,7 +118,7 @@ function classico(c: Contexto) {
   const topo = 96
   const linhasTabela = 1 + Number(cfg.linhaVazia) + c.semanas.flat().reduce((n, d) => n + 1 + Math.max(1, d.anulado ? 1 : d.saidas.length) + Number(!!d.nota?.trim()), 0)
   const intervalos = c.semanas.length - 1
-  const limite = H - topo - (cfg.rodape.trim() ? 56 : 40)
+  const limite = H - topo - (cfg.rodape.trim() ? 56 : 40) - folgaLegenda(c)
   const total = linhasTabela * cfg.alturaLinha + intervalos * cfg.alturaLinha * 0.79
   const k = Math.min(1, limite / total)
   const h = cfg.alturaLinha * k, vao = h * 0.79, tam = cfg.tamanho * k, e = cfg.linhas
@@ -125,8 +153,10 @@ function classico(c: Contexto) {
       const n = d.anulado ? 1 : d.locais.length
       const col = (xf - x2) / n
       const xc = (i: number) => x2 + col * i, fer = c.feriado(d)
-      if (fer) p.ret(x0 + e / 2, y + e / 2, x2 - x0 - e, h - e, FUNDO_FERIADO)
-      p.caixa(c.cx(DIAS[diaSemana(d.data)] + (fer ? ', feriado' : '')), x0, y, x2 - x0, h, { tam, negrito: true, cor: fer ? COR_FERIADO : cfg.cor })
+      const cheio = fer ? COR_FERIADO : cfg.cor, fundoDia = cfg.destacarDia ? cheio : fer ? FUNDO_FERIADO : undefined
+      const letraDia = cfg.destacarDia ? letraSobre(cheio) : undefined
+      if (fundoDia) p.ret(x0 + e / 2, y + e / 2, x2 - x0 - e, h - e, fundoDia)
+      p.caixa(c.cx(DIAS[diaSemana(d.data)] + (fer ? ', feriado' : '')), x0, y, x2 - x0, h, { tam, negrito: true, cor: letraDia ?? (fer ? COR_FERIADO : cfg.cor) })
       if (d.anulado) p.caixa(c.cx('Sem saída'), x2, y, xf - x2, h, { tam, negrito: true, cor: '#5B6670' })
       else d.locais.forEach((l, i) => p.caixa(c.cx(l), xc(i), y, col, h, { tam, negrito: true, cor: cfg.cor }))
       y += h
@@ -137,8 +167,10 @@ function classico(c: Contexto) {
         y += h
       } else {
         d.saidas.forEach((s, j) => {
+          const tom = tomDaHora(cfg, s.hora)
+          if (tom) { p.ret(x1 + e / 2, y + e / 2, x2 - x1 - e, h - e, tom.forte); p.ret(x2 + e / 2, y + e / 2, xf - x2 - e, h - e, tom.claro) }
           if (j > 0) hor(x1, xf, y)
-          p.caixa(s.hora, x1, y, x2 - x1, h, { tam })
+          p.caixa(s.hora, x1, y, x2 - x1, h, { tam, cor: tom?.letra })
           s.nomes.forEach((nm, i) => {
             p.caixa(nomeDe(c, d, j, i), xc(i), y, col, h, { tam, chave: `${s.id}-${i}` })
             p.zonas.push({ x: xc(i), y, w: col, h, diaId: d.id, saidaId: s.id, indice: i, vazia: vazio(nm) })
@@ -147,8 +179,10 @@ function classico(c: Contexto) {
         })
         if (!d.saidas.length) y += h
       }
-      if (fer) p.ret(x0 + e / 2, corpo + e / 2, x1 - x0 - e, y - corpo - e, FUNDO_FERIADO)
-      p.caixa(String(numeroDia(d.data)), x0, corpo, x1 - x0, y - corpo, { tam, negrito: true, cor: fer ? COR_FERIADO : cfg.corDia })
+      // Em fundo cheio, o nome do dia e o número fazem um bloco só, sem o traço pelo meio.
+      const sobe = cfg.destacarDia ? -e / 2 : e / 2
+      if (fundoDia) p.ret(x0 + e / 2, corpo + sobe, x1 - x0 - e, y - corpo - e / 2 - sobe, fundoDia)
+      p.caixa(String(numeroDia(d.data)), x0, corpo, x1 - x0, y - corpo, { tam: cfg.destacarDia ? Math.min(tam * 1.35, h * 0.95) : tam, negrito: true, cor: letraDia ?? (fer ? COR_FERIADO : cfg.corDia) })
       ver(x1, corpo, y)
       for (let i = 1; i < n; i++) ver(xc(i), inicio, y)
       if (d.nota?.trim()) {
@@ -162,6 +196,7 @@ function classico(c: Contexto) {
       ver(x2, inicio, d.nota?.trim() ? y - h : y)
     }
   })
+  legenda(c, y)
 }
 
 /** Mais leve, sem grelha. Número grande à esquerda e os nomes em destaque. */
@@ -170,7 +205,7 @@ function semanasLimpas(c: Contexto) {
   const xf = x0 + LARGURA_TABELA, topo = 112
   const alturaDia = (d: Dia) => 16 + (d.anulado ? 20 : 12 + d.saidas.length * 17) + (d.nota?.trim() ? 14 : 0)
   const total = c.semanas.flat().reduce((n, d) => n + alturaDia(d), 0) + (c.semanas.length - 1) * 14
-  const k = Math.min(1.25, (H - topo - (cfg.rodape.trim() ? 58 : 40)) / total)
+  const k = Math.min(1.25, (H - topo - (cfg.rodape.trim() ? 58 : 40) - folgaLegenda(c)) / total)
   const fator = (cfg.tamanho / 12) * k
   const temIcone = cfg.icone !== 'nenhum'
   if (temIcone) icone(c, x0, 52, 34)
@@ -184,8 +219,10 @@ function semanasLimpas(c: Contexto) {
       if (iD > 0) p.ret(x0, y, LARGURA_TABELA, 0.6, '#C9D2DC')
       const meio = a - (d.nota?.trim() ? 14 * k : 0)
       const fer = c.feriado(d), desce = fer ? 6.5 * k : 0
-      if (fer) p.ret(x0 - 5, y + 2.2, 138, a - 3, FUNDO_FERIADO)
-      p.caixa(String(numeroDia(d.data)), x0, y, 40, meio, { tam: 24 * k, negrito: true, cor: fer ? COR_FERIADO : cfg.corDia, alinhar: 'esq' })
+      const cheio = fer ? COR_FERIADO : cfg.cor
+      if (cfg.destacarDia) p.ret(x0, y + 4 * k, 37, a - 8 * k, cheio)
+      else if (fer) p.ret(x0 - 5, y + 2.2, 138, a - 3, FUNDO_FERIADO)
+      p.caixa(String(numeroDia(d.data)), x0, y, cfg.destacarDia ? 37 : 40, cfg.destacarDia ? a : meio, { tam: (cfg.destacarDia ? 20 : 24) * k, negrito: true, cor: cfg.destacarDia ? letraSobre(cheio) : fer ? COR_FERIADO : cfg.corDia, alinhar: cfg.destacarDia ? 'centro' : 'esq' })
       p.caixa(c.cx(DIAS[diaSemana(d.data)]), x0 + 44, y - desce, 86, meio, { tam: 10.5 * fator, negrito: true, cor: fer ? COR_FERIADO : cfg.cor, alinhar: 'esq' })
       if (fer) p.caixa('Feriado', x0 + 44, y + desce, 86, meio, { tam: 9.5 * fator, cor: COR_FERIADO, alinhar: 'esq' })
       const xh = x0 + 144, xn = x0 + 198
@@ -196,7 +233,9 @@ function semanasLimpas(c: Contexto) {
         d.locais.forEach((l, i) => p.caixa(c.cx(l), xn + col * i, yy, col - 8, 12 * k, { tam: 8.5 * fator, negrito: true, cor: cfg.cor, alinhar: 'esq' }))
         yy += 12 * k
         d.saidas.forEach((s, j) => {
-          p.caixa(s.hora, xh, yy, 50, 17 * k, { tam: 13 * fator, cor: '#333F4A', alinhar: 'esq' })
+          const tom = tomDaHora(cfg, s.hora)
+          if (tom) { p.ret(xh - 6, yy + 0.7 * k, 48, 15.6 * k, tom.forte); p.ret(xh + 42, yy + 0.7 * k, xf - xh - 42, 15.6 * k, tom.claro) }
+          p.caixa(s.hora, tom ? xh - 6 : xh, yy, tom ? 48 : 50, 17 * k, { tam: 13 * fator, cor: tom?.letra ?? '#333F4A', alinhar: tom ? 'centro' : 'esq' })
           s.nomes.forEach((nm, i) => {
             p.caixa(nomeDe(c, d, j, i), xn + col * i, yy, col - 8, 17 * k, { tam: 13 * fator, alinhar: 'esq', chave: `${s.id}-${i}` })
             p.zonas.push({ x: xn + col * i - 4, y: yy, w: col - 4, h: 17 * k, diaId: d.id, saidaId: s.id, indice: i, vazia: vazio(nm) })
@@ -209,6 +248,7 @@ function semanasLimpas(c: Contexto) {
       p.zonas.unshift({ x: x0, y: inicio, w: 140, h: a, diaId: d.id })
     })
   })
+  legenda(c, y)
 }
 
 /** Uma linha por saída, letra tão grande quanto couber. Para o quadro de anúncios e para ler no telemóvel. */
@@ -217,7 +257,7 @@ function lista(c: Contexto) {
   const topo = 104
   const NOTA = -2, linhas = c.semanas.map((s) => s.flatMap((d) => [...(d.anulado || !d.saidas.length ? [{ d, j: -1, i: 0 }] : d.saidas.flatMap((x, j) => x.nomes.map((_, i) => ({ d, j, i })))), ...(d.nota?.trim() ? [{ d, j: NOTA, i: 0 }] : [])]))
   const n = linhas.flat().length + 1
-  const alt = Math.min(27, (H - topo - (cfg.rodape.trim() ? 56 : 38)) / (n + (c.semanas.length - 1) * 0.35))
+  const alt = Math.min(27, (H - topo - (cfg.rodape.trim() ? 56 : 38) - folgaLegenda(c)) / (n + (c.semanas.length - 1) * 0.35))
   const tam = Math.min((cfg.tamanho / 12) * 14.5, alt * 0.62)
   const cols = [0, 128, 186, 318, LARGURA_TABELA].map((v) => x0 + v)
   const temIcone = cfg.icone !== 'nenhum'
@@ -230,22 +270,24 @@ function lista(c: Contexto) {
   linhas.forEach((semana, iS) => {
     if (iS > 0) y += alt * 0.35
     const inicio = y
-    if (iS % 2 === 0) p.ret(x0, inicio, LARGURA_TABELA, semana.length * alt, '#F1F5FA')
+    if (iS % 2 === 0 && !cfg.coresHora) p.ret(x0, inicio, LARGURA_TABELA, semana.length * alt, '#F1F5FA')
     semana.forEach(({ d, j, i }, iL) => {
       const primeiro = iL === 0 || semana[iL - 1].d !== d
+      const s = j >= 0 ? d.saidas[j] : undefined, tom = s && tomDaHora(cfg, s.hora)
+      if (tom) { p.ret(cols[1], y, cols[2] - cols[1], alt, tom.forte); p.ret(cols[2], y, cols[4] - cols[2], alt, tom.claro) }
       if (primeiro) {
-        if (iL > 0) p.ret(x0, y - 0.3, LARGURA_TABELA, 0.6, '#B9C6D4')
-        const ds = DIAS[diaSemana(d.data)].replace('-feira', ''), fer = c.feriado(d)
-        if (fer) p.ret(cols[0], y + 0.5, cols[1] - cols[0], alt - 1, FUNDO_FERIADO)
-        p.caixa(`${numeroDia(d.data)}`, cols[0] + 8, y, 26, alt, { tam, negrito: true, cor: fer ? COR_FERIADO : cfg.corDia, alinhar: 'esq' })
-        p.caixa(c.cx(ds + (fer ? ', feriado' : '')), cols[0] + 36, y, 88, alt, { tam: tam * 0.85, negrito: true, cor: fer ? COR_FERIADO : cfg.cor, alinhar: 'esq' })
+        const ds = DIAS[diaSemana(d.data)].replace('-feira', ''), fer = c.feriado(d), cheio = fer ? COR_FERIADO : cfg.cor
+        const fundo = cfg.destacarDia ? cheio : fer ? FUNDO_FERIADO : undefined, letra = cfg.destacarDia ? letraSobre(cheio) : undefined
+        if (fundo) p.ret(cols[0], y, cols[1] - cols[0], alt * semana.filter((x) => x.d === d).length, fundo)
+        if (iL > 0) p.ret(x0, y - 0.6, LARGURA_TABELA, 1.2, cfg.destacarDia || cfg.coresHora ? '#FFFFFF' : '#B9C6D4')
+        p.caixa(`${numeroDia(d.data)}`, cols[0] + 8, y, 26, alt, { tam, negrito: true, cor: letra ?? (fer ? COR_FERIADO : cfg.corDia), alinhar: 'esq' })
+        p.caixa(c.cx(ds + (fer ? ', feriado' : '')), cols[0] + 36, y, 88, alt, { tam: tam * 0.85, negrito: true, cor: letra ?? (fer ? COR_FERIADO : cfg.cor), alinhar: 'esq' })
       }
       if (j === NOTA) p.caixa(d.nota!.trim(), cols[1] + 8, y, cols[4] - cols[1] - 12, alt, { tam: tam * 0.85, cor: '#4A5560', alinhar: 'esq' })
-      else if (j < 0) {
+      else if (!s) {
         p.caixa(['Sem saída', d.anulado?.motivo].filter(Boolean).join(', '), cols[1] + 8, y, cols[4] - cols[1] - 12, alt, { tam, cor: '#5B6670', alinhar: 'esq' })
       } else {
-        const s = d.saidas[j]
-        if (i === 0) p.caixa(s.hora, cols[1] + 8, y, 48, alt, { tam, alinhar: 'esq' })
+        if (i === 0) p.caixa(s.hora, cols[1] + 8, y, 48, alt, { tam, cor: tom?.letra, alinhar: 'esq' })
         p.caixa(c.cx(d.locais[i] ?? ''), cols[2] + 8, y, cols[3] - cols[2] - 12, alt, { tam: tam * 0.85, cor: '#333F4A', alinhar: 'esq' })
         p.caixa(nomeDe(c, d, j, i), cols[3] + 8, y, cols[4] - cols[3] - 12, alt, { tam, negrito: true, alinhar: 'esq', chave: `${s.id}-${i}` })
         p.zonas.push({ x: cols[2], y, w: cols[4] - cols[2], h: alt, diaId: d.id, saidaId: s.id, indice: i, vazia: vazio(s.nomes[i]) })
@@ -254,6 +296,7 @@ function lista(c: Contexto) {
       y += alt
     })
   })
+  legenda(c, y)
 }
 
 export function compor(mes: Mes, pessoas: Pessoa[], cfg: ConfigFolha, medir: Medir, /** O feriado do concelho, MM-DD. */ concelho?: string): Composicao {

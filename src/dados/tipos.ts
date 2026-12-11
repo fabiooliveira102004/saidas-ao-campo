@@ -195,6 +195,12 @@ export interface ConfigFolha {
   mostrarAnulados: boolean
   /** Os feriados saltam à vista, para ninguém se enganar no dia. */
   destacarFeriados: boolean
+  /** O dia da semana e o número em fundo cheio. */
+  destacarDia: boolean
+  /** Uma cor para as saídas da manhã e outra para as da tarde. */
+  coresHora: boolean
+  corManha: string
+  corTarde: string
   textoPorAtribuir: string
 }
 

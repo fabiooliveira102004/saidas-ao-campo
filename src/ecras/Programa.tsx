@@ -7,6 +7,7 @@ import { distribuir, largarDaApp, textoNome, vazio, verificar, type Aviso } from
 import { pausaEm, tirarPausa } from '../dados/horario'
 import { desfazer, mudar, useEstado, useLoja } from '../dados/loja'
 import type { Dia, Mes } from '../dados/tipos'
+import { tomDaHora } from '../folha/compor'
 import { Folha } from '../folha/Folha'
 import { Botao, BotaoIcone, dizer, Interruptor, Janela, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
@@ -229,6 +230,8 @@ function LinhaDia({ dia, chave, avisos, nome, editar, piscar, destacar, sorteio,
   const e = useEstado()
   const f = feriado(dia.data, e.opcoes.feriado)
   const varios = dia.locais.length > 1
+  // As mesmas cores da folha, para se ler da mesma maneira nos dois lados.
+  const tom = (hora: string) => { const t = tomDaHora(e.folha, hora); return t && { background: t.forte, color: t.letra } }
   return (
     <article className={`dia ${f ? 'e-feriado' : ''} ${dia.anulado ? 'anulado' : ''} ${piscar ? 'piscar' : ''}`} data-dia={dia.id} data-mes={chave} onMouseEnter={() => destacar(dia.id)} onMouseLeave={() => destacar(undefined)}>
       <div className="data" aria-hidden="true">{numeroDia(dia.data)}</div>
@@ -241,7 +244,7 @@ function LinhaDia({ dia, chave, avisos, nome, editar, piscar, destacar, sorteio,
         </div>
         {!dia.anulado && dia.saidas.map((s) => (
           <div className="saida" key={s.id}>
-            <time>{s.hora}</time>
+            <time className={tom(s.hora) && 'com-tom'} style={tom(s.hora)}>{s.hora}</time>
             <div className="nomes">
               {s.nomes.map((n, i) => {
                 if (sorteio?.porVir(s.id, i)) return <button type="button" key={i} className="nome-botao a-rodar" onClick={() => nome(s.id, i)}>{varios && <small>{dia.locais[i] || 'Sem local'}</small>}<Roda nomes={dirigem} /></button>

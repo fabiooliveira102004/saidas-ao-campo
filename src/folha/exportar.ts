@@ -20,7 +20,7 @@ export async function pdfDoMes(e: Estado, chave: string): Promise<File> {
 
 export async function excelDoMes(e: Estado, chave: string): Promise<File> {
   const { escreverExcel } = await import('./excel')
-  return new File([escreverExcel(e.meses[chave], tituloFolha(e.folha.titulo, chave), e.pessoas, e.folha) as BlobPart], nomeFicheiro(chave, 'xlsx'), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  return new File([escreverExcel(e.meses[chave], tituloFolha(e.folha.titulo, chave), e.pessoas, e.folha, e.opcoes.feriado) as BlobPart], nomeFicheiro(chave, 'xlsx'), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
 }
 
 export async function imagemDoMes(e: Estado, chave: string): Promise<File> {

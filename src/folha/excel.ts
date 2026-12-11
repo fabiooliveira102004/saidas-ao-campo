@@ -1,6 +1,8 @@
-import { DIAS, diaSemana, maiuscula, numeroDia, ordenar } from '../dados/calendario'
+import { DIAS, diaSemana, feriado, maiuscula, numeroDia, ordenar, parteDoDia } from '../dados/calendario'
+import { letraSobre } from '../dados/cores'
 import { textoNome } from '../dados/distribuir'
 import type { ConfigFolha, Mes, Pessoa } from '../dados/tipos'
+import { COR_FERIADO, tomDaParte } from './compor'
 import type { Pedaco } from './lerAntigo'
 
 /* Um .xlsx é um zip com ficheiros XML. O navegador já sabe descomprimir, por isso não é preciso nenhuma biblioteca. */
@@ -94,7 +96,7 @@ const xml = (t: string) => t.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt
 const CABECA = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 
 /** A mesma tabela que se costuma fazer à mão, para quem quiser continuar no Excel. Lê-se de volta sem perder nada. */
-export function escreverExcel(mes: Mes, titulo: string, pessoas: Pessoa[], cfg: ConfigFolha): Uint8Array {
+export function escreverExcel(mes: Mes, titulo: string, pessoas: Pessoa[], cfg: ConfigFolha, /** O feriado do concelho, MM-DD. */ concelho?: string): Uint8Array {
   const n = Math.max(1, ...mes.dias.map((d) => d.locais.length))
   const letra = (i: number) => String.fromCharCode(65 + i), fim = letra(1 + n)
   const linhas: string[] = [], juntas: string[] = []
@@ -107,14 +109,17 @@ export function escreverExcel(mes: Mes, titulo: string, pessoas: Pessoa[], cfg: 
   for (const d of ordenar(mes.dias)) {
     if (d.anulado && !cfg.mostrarAnulados) continue
     const um = d.locais.length === 1 || !!d.anulado
+    const fer = cfg.destacarFeriados && !!feriado(d.data, concelho)
+    const [sDia, sNumero] = cfg.destacarDia || fer ? (fer ? [13, 14] : [11, 12]) : [3, 5]
     r++
-    linha(20, cel(0, maiuscula(DIAS[diaSemana(d.data)]), 3), cel(1, '', 3), ...(d.anulado ? [cel(2, ['Sem saída', d.anulado.motivo].filter(Boolean).join(', '), 4)] : d.locais.map((l, i) => cel(2 + i, l, 4))), ...(n > 1 && um ? cheia(3, 4) : []))
+    linha(20, cel(0, maiuscula(DIAS[diaSemana(d.data)]), sDia), cel(1, '', sDia), ...(d.anulado ? [cel(2, ['Sem saída', d.anulado.motivo].filter(Boolean).join(', '), 4)] : d.locais.map((l, i) => cel(2 + i, l, 4))), ...(n > 1 && um ? cheia(3, 4) : []))
     juntas.push(`A${r}:B${r}`); if (n > 1 && um) juntas.push(`C${r}:${fim}${r}`)
     const saidas = d.anulado ? [undefined] : d.saidas
     saidas.forEach((s, i) => {
       r++
       const [h, m] = (s?.hora ?? '0:0').split(':').map(Number)
-      linha(20, i ? cel(0, '', 5) : cel(0, numeroDia(d.data), 5), s ? cel(1, (h * 60 + m) / 1440, 6) : cel(1, '', 5), ...(s ? s.nomes.map((x, j) => cel(2 + j, textoNome(x, pessoas), 5)) : [cel(2, '', 5)]), ...(n > 1 && um ? cheia(3, 5) : []))
+      const [sHora, sNome] = !s || !cfg.coresHora ? [6, 5] : parteDoDia(s.hora) === 'manhas' ? [7, 8] : [9, 10]
+      linha(20, i ? cel(0, '', sNumero) : cel(0, numeroDia(d.data), sNumero), s ? cel(1, (h * 60 + m) / 1440, sHora) : cel(1, '', 5), ...(s ? s.nomes.map((x, j) => cel(2 + j, textoNome(x, pessoas), sNome)) : [cel(2, '', 5)]), ...(n > 1 && um ? cheia(3, sNome) : []))
       if (n > 1 && um) juntas.push(`C${r}:${fim}${r}`)
     })
     if (d.nota?.trim()) { r++; linha(20, cel(0, 'Nota', 5), cel(1, '', 5), cel(2, d.nota.trim(), 5), ...(n > 1 ? cheia(3, 5) : [])); if (n > 1) juntas.push(`C${r}:${fim}${r}`) }
@@ -122,12 +127,18 @@ export function escreverExcel(mes: Mes, titulo: string, pessoas: Pessoa[], cfg: 
   const cor = (c: string) => `FF${c.replace('#', '').toUpperCase()}`
   const borda = '<border><left style="thin"><color rgb="FFBFC8D1"/></left><right style="thin"><color rgb="FFBFC8D1"/></right><top style="thin"><color rgb="FFBFC8D1"/></top><bottom style="thin"><color rgb="FFBFC8D1"/></bottom><diagonal/></border>'
   const estilo = (letraN: number, fundo: number, b: number, fmt = 0) => `<xf numFmtId="${fmt}" fontId="${letraN}" fillId="${fundo}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`
+  const manha = tomDaParte(cfg, 'manhas'), tarde = tomDaParte(cfg, 'tardes')
+  const letraXml = (tam: number, b: boolean, c?: string) => `<font>${b ? '<b/>' : ''}<sz val="${tam}"/>${c ? `<color rgb="${cor(c)}"/>` : ''}<name val="Cambria"/></font>`
+  const letras = [letraXml(12, false), letraXml(16, true), letraXml(12, true, letraSobre(cfg.cor)), letraXml(12, true, cfg.corDia), letraXml(12, true), letraXml(16, true, letraSobre(cfg.cor)), letraXml(12, true, manha.letra), letraXml(12, true, tarde.letra), letraXml(12, true, '#FFFFFF'), letraXml(16, true, '#FFFFFF')]
+  const fundos = [cfg.cor, '#E9EEF4', manha.forte, manha.claro, tarde.forte, tarde.claro, COR_FERIADO].map((c) => `<fill><patternFill patternType="solid"><fgColor rgb="${cor(c)}"/></patternFill></fill>`)
+  /* Pela ordem em que as células os usam. 1 título, 2 cabeçalho, 3 dia, 4 local, 5 nome, 6 hora, 7 e 8 manhã, 9 e 10 tarde, 11 e 12 dia em destaque, 13 e 14 feriado. */
+  const estilos = [estilo(1, 0, 0), estilo(2, 2, 1), estilo(3, 3, 1), estilo(4, 3, 1), estilo(0, 0, 1), estilo(0, 0, 1, 164), estilo(6, 4, 1, 164), estilo(0, 5, 1), estilo(7, 6, 1, 164), estilo(0, 7, 1), estilo(2, 2, 1), estilo(5, 2, 1), estilo(8, 8, 1), estilo(9, 8, 1)]
   return fazerZip([
     ['[Content_Types].xml', `${CABECA}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
     ['_rels/.rels', `${CABECA}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     ['xl/workbook.xml', `${CABECA}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xml(titulo.replace(/[[\]:*?/\\]/g, ' ').slice(-31).trim())}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels', `${CABECA}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
-    ['xl/styles.xml', `${CABECA}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="hh:mm"/></numFmts><fonts count="5"><font><sz val="12"/><name val="Cambria"/></font><font><b/><sz val="16"/><name val="Cambria"/></font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="Cambria"/></font><font><b/><sz val="12"/><color rgb="${cor(cfg.corDia)}"/><name val="Cambria"/></font><font><b/><sz val="12"/><name val="Cambria"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="${cor(cfg.cor)}"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE9EEF4"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${borda}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${estilo(1, 0, 0)}${estilo(2, 2, 1)}${estilo(3, 3, 1)}${estilo(4, 3, 1)}${estilo(0, 0, 1)}${estilo(0, 0, 1, 164)}</cellXfs></styleSheet>`],
+    ['xl/styles.xml', `${CABECA}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="hh:mm"/></numFmts><fonts count="${letras.length}">${letras.join('')}</fonts><fills count="${fundos.length + 2}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fundos.join('')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${borda}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${estilos.length + 1}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${estilos.join('')}</cellXfs></styleSheet>`],
     ['xl/worksheets/sheet1.xml', `${CABECA}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols><col min="1" max="1" width="9" customWidth="1"/><col min="2" max="2" width="11" customWidth="1"/><col min="3" max="${2 + n}" width="${n > 1 ? 30 : 46}" customWidth="1"/></cols><sheetData>${linhas.join('')}</sheetData><mergeCells count="${juntas.length}">${juntas.map((j) => `<mergeCell ref="${j}"/>`).join('')}</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="${cfg.papel === 'a4' ? 9 : 1}" fitToWidth="1" fitToHeight="1"/></worksheet>`],
   ])
 }

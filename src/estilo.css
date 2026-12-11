@@ -103,7 +103,7 @@ button:disabled { opacity: .42; cursor: default; pointer-events: none; }
 @keyframes piscar { 0%, 40% { background: var(--azul-leve); } }
 .saida { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); align-items: start; }
 .saida + .saida { margin-top: .4rem; }
-.saida time { padding-top: .72rem; color: var(--tinta2); }
+.saida time { padding-top: .72rem; color: var(--tinta2); } .saida time.com-tom { justify-self: start; align-self: center; padding: .18rem .34rem; margin-left: -.34rem; border-radius: 7px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .nomes { display: flex; gap: .5rem; padding-right: .6rem; }
 .nome-botao { flex: 1 1 0; min-width: 0; min-height: 48px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: .4rem .85rem; border: 1px solid transparent; border-radius: 10px; background: #f1f4f7; text-align: left; font-weight: 600; line-height: 1.25; transition: background-color .15s, border-color .15s; }
 .nome-botao:hover { background: var(--azul-leve); border-color: var(--azul-medio); }
@@ -121,7 +121,7 @@ button:disabled { opacity: .42; cursor: default; pointer-events: none; }
 .escrito { animation: escrever-folha .5s var(--suave) both; animation-delay: calc(var(--i) * 22ms); }
 @keyframes escrever-folha { from { opacity: 0; transform: translateX(-5px); } }
 .zona { fill: transparent; cursor: pointer; transition: fill .15s; }
-.zona:hover { fill: rgb(31 92 158 / .16); } .zona.destaque { fill: rgb(31 92 158 / .1); } .zona.vazia { fill: rgb(214 148 34 / .2); } .zona.vazia:hover { fill: rgb(214 148 34 / .38); }
+.zona:hover { fill: rgb(31 92 158 / .16); } .zona.destaque { fill: rgb(31 92 158 / .1); } .zona.vazia { fill: rgb(255 255 255 / .8); stroke: #b06f00; stroke-width: 1; stroke-dasharray: 3 2.4; } .zona.vazia:hover { fill: rgb(214 148 34 / .3); }
 
 .por-fazer { padding: 1.5rem 2rem 4rem; display: grid; justify-items: center; }
 .por-fazer .mudar-mes { margin: 0; }
@@ -202,7 +202,7 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--azul); }
 .modelos .escrito { animation: none; }
 .dois { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .cores { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; } .cores button { width: 46px; height: 46px; border-radius: 50%; border: 4px solid var(--fundo); background: var(--c); box-shadow: 0 0 0 1px var(--linha2); transition: box-shadow .15s; } .cores button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--c); }
-.outra-cor { display: flex; align-items: center; gap: .5rem; font-weight: 600; margin-left: .4rem; cursor: pointer; } .outra-cor input { width: 46px; height: 46px; padding: 0; border: 0; background: none; cursor: pointer; }
+.cores-hora { display: flex; gap: 1.6rem; padding: .1rem 0 .4rem; } .cores-hora .outra-cor { margin: 0; } .outra-cor { display: flex; align-items: center; gap: .5rem; font-weight: 600; margin-left: .4rem; cursor: pointer; } .outra-cor input { width: 46px; height: 46px; padding: 0; border: 0; background: none; cursor: pointer; }
 .bloco { padding: 1.4rem 0; border-top: 1px solid var(--linha); } .bloco h2 { font-size: 1.15rem; } .bloco p { color: var(--tinta2); margin: .3rem 0 .9rem; max-width: 36rem; }
 
 /* Entrada */
@@ -441,8 +441,8 @@ a.abrir-mapa { width: fit-content; } a.abrir-mapa:not(.botao) { display: inline-
 }
 
 /* Feriados */
-.marca-feriado { display: inline-flex; align-items: center; gap: .35rem; width: fit-content; padding: .18rem .6rem .18rem .45rem; border-radius: 99px; background: #ffe3a3; color: #6b3d00; font-size: .86rem; font-weight: 700; line-height: 1.25; } .marca-feriado .icone { fill: #e39a00; stroke: none; } .proximas .marca-feriado, .minhas .marca-feriado { margin-left: .6rem; vertical-align: 1px; } .minhas .marca-feriado { display: inline-flex !important; margin: .15rem 0; }
-.dia.e-feriado { background: #fffaec; box-shadow: inset 4px 0 0 #f0b429; } .dia.e-feriado:first-of-type { border-top-color: #ecd9a8; } .dia.e-feriado .data { color: #a35a00; } .dia-topo .marca-feriado { margin-bottom: .35rem; } .dia.e-feriado .nome-botao:not(.vazio):not(.erro):not(.atencao):not(.falta) { background: #fff; border-color: #eadfc0; }
+.marca-feriado { display: inline-flex; align-items: center; gap: .35rem; width: fit-content; padding: .18rem .6rem .18rem .45rem; border-radius: 99px; background: #fcdedb; color: #8c1d16; font-size: .86rem; font-weight: 700; line-height: 1.25; } .marca-feriado .icone { fill: #c8352b; stroke: none; } .proximas .marca-feriado, .minhas .marca-feriado { margin-left: .6rem; vertical-align: 1px; } .minhas .marca-feriado { display: inline-flex !important; margin: .15rem 0; }
+.dia.e-feriado { background: #fff8f7; box-shadow: inset 4px 0 0 #c8352b; } .dia.e-feriado:first-of-type { border-top-color: #f0cfcb; } .dia.e-feriado .data { color: #b3261e; } .dia-topo .marca-feriado { margin-bottom: .35rem; } .dia.e-feriado .nome-botao:not(.vazio):not(.erro):not(.atencao):not(.falta) { background: #fff; border-color: #eed6d3; }
 .faixa.exemplo { margin: 1.1rem 2.25rem 0; background: #fff3da; color: #6b4300; flex-wrap: wrap; } .faixa.exemplo span { flex: 1 1 16rem; } @media (max-width: 799px) { .faixa.exemplo { margin: .8rem 1rem 0; } }
 
 /* Contas */

@@ -66,6 +66,13 @@ export function AspetoFolha({ chave }: { chave: string }) {
                 <label className="outra-cor">Outra<input type="color" value={f.cor} onChange={(ev) => { const v = ev.target.value; mudar((x) => { x.folha.cor = v; x.folha.corDia = escurecer(v) }, 'cor') }} /></label>
               </div>
             </Grupo>
+            <Interruptor rotulo="Uma cor para a manhã e outra para a tarde" ajuda="Vê-se logo a que horas é cada saída." valor={f.coresHora} mudar={(v) => por('coresHora', v)} />
+            {f.coresHora && (
+              <div className="cores-hora">
+                {([['corManha', 'Manhã'], ['corTarde', 'Tarde']] as const).map(([k, t]) => <label className="outra-cor" key={k}><input type="color" value={f[k]} onChange={(ev) => por(k, ev.target.value, true)} />{t}</label>)}
+              </div>
+            )}
+            <Interruptor rotulo="Destacar o dia" ajuda="O dia da semana e o número ficam em fundo cheio." valor={f.destacarDia} mudar={(v) => por('destacarDia', v)} />
             <Grupo rotulo="Símbolo">
               <Opcoes rotulo="Símbolo" opcoes={[{ v: 'conversa', t: 'Conversa' }, { v: 'nenhum', t: 'Nenhum' }, ...(f.imagem ? [{ v: 'proprio' as const, t: 'A minha imagem' }] : [])]} ativas={[f.icone]} escolher={(v) => por('icone', v as ConfigFolha['icone'])} />
               <EscolherFicheiro icone="imagem" aceita="image/png,image/jpeg,image/webp" escolher={(x) => lerImagem(x).then((i) => mudar((y) => { y.folha.imagem = i; y.folha.icone = 'proprio' })).catch(() => dizer('Não deu para abrir essa imagem.'))}>{f.imagem ? 'Trocar a imagem' : 'Usar uma imagem minha'}</EscolherFicheiro>
@@ -78,11 +85,11 @@ export function AspetoFolha({ chave }: { chave: string }) {
             <Interruptor rotulo="Dias e locais em maiúsculas" valor={f.maiusculas} mudar={(v) => por('maiusculas', v)} />
             {classico && <Interruptor rotulo="Faixa cinzenta entre semanas" valor={f.faixas} mudar={(v) => por('faixas', v)} />}
             {classico && <Interruptor rotulo="Linha vazia por baixo do cabeçalho" valor={f.linhaVazia} mudar={(v) => por('linhaVazia', v)} />}
-            <Interruptor rotulo="Destacar os feriados" ajuda="O dia aparece a amarelo, com a palavra feriado." valor={f.destacarFeriados} mudar={(v) => por('destacarFeriados', v)} />
+            <Interruptor rotulo="Destacar os feriados" ajuda="O dia aparece a vermelho, com a palavra feriado." valor={f.destacarFeriados} mudar={(v) => por('destacarFeriados', v)} />
             <Interruptor rotulo="Mostrar os dias sem saída" valor={f.mostrarAnulados} mudar={(v) => por('mostrarAnulados', v)} />
             <Campo rotulo="Texto quando falta o dirigente" ajuda="Vazio deixa a casa em branco."><input type="text" value={f.textoPorAtribuir} placeholder="Por exemplo, a confirmar" onChange={(ev) => por('textoPorAtribuir', ev.target.value, true)} /></Campo>
             <Campo rotulo="Rodapé"><input type="text" value={f.rodape} placeholder="Por exemplo, o nome da congregação" onChange={(ev) => por('rodape', ev.target.value, true)} /></Campo>
-            <Botao tipo="leve" icone="repor" onClick={() => { mudar((x) => { x.folha = { ...FOLHA_PADRAO, imagem: x.folha.imagem } }); dizer('Folha igual à original.', true) }}>Voltar ao aspeto original</Botao>
+            <Botao tipo="leve" icone="repor" onClick={() => { mudar((x) => { x.folha = { ...FOLHA_PADRAO, imagem: x.folha.imagem } }); dizer('Folha como no início.', true) }}>Voltar ao aspeto do início</Botao>
           </div>
         )}
         {!largo && vista === 'folha' && <div className="mesa">{folha}</div>}

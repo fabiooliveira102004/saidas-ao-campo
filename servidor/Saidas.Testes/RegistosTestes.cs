@@ -71,7 +71,7 @@ public class RegistosTestes(Servidor s)
     {
         var a = s.NovoAparelho();
         await a.Criar();
-        await Task.WhenAll(Enumerable.Range(0, 12).Select(i => a.Bem(Post, "/sincronizar", new { desde = 0, formato = 4, mudancas = new[] { new { tipo = "pessoa", id = $"p{i}", @base = 0, dados = new { nome = $"P{i}" } } } })));
+        await Task.WhenAll(Enumerable.Range(0, 12).Select(i => a.Bem(Post, "/sincronizar", new { desde = 0, formato = 5, mudancas = new[] { new { tipo = "pessoa", id = $"p{i}", @base = 0, dados = new { nome = $"P{i}" } } } })));
         var novos = (await a.Trocar())["novos"]!.AsArray();
         Assert.Equal(12, novos.Count);
         Assert.Equal(12, novos.Select(x => (long)x!["versao"]!).Distinct().Count());
