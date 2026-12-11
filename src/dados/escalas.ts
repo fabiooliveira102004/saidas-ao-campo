@@ -1,6 +1,6 @@
 import { datasDoMes, diasEntre, diaSemana, somarMeses } from './calendario'
 import { ausenteEm, vazio } from './distribuir'
-import { haReuniao } from './horario'
+import { haReuniao, type ComReunioes } from './horario'
 import { entra } from './participa'
 import type { Escala, Estado, Nome, Pessoa } from './tipos'
 
@@ -15,7 +15,7 @@ export const IDEIAS: { nome: string; lugares: string[] }[] = [
 ]
 
 /** As datas do mês em que esta escala acontece, e as que já têm alguém mesmo que o dia da semana tenha mudado. */
-export const datasDaEscala = (e: Pick<Estado, 'reunioes'>, s: Escala, chave: string): string[] => datasDoMes(chave).filter((d) => (s.reunioes ? haReuniao(e, d, diaSemana(d)) : s.dias.includes(diaSemana(d))) || s.feita[d]?.some((n) => !vazio(n)))
+export const datasDaEscala = (e: ComReunioes, s: Escala, chave: string): string[] => datasDoMes(chave).filter((d) => (s.reunioes ? haReuniao(e, d) : s.dias.includes(diaSemana(d))) || s.feita[d]?.some((n) => !vazio(n)))
 export const lugarDe = (s: Escala, data: string, i: number): Nome => s.feita[data]?.[i] ?? {}
 export const porLugar = (s: Escala, data: string, i: number, n: Nome) => { s.feita[data] = s.lugares.map((_, k) => (k === i ? n : lugarDe(s, data, k))) }
 

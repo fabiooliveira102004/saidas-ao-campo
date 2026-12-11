@@ -92,6 +92,27 @@ export interface SaidaFeriados extends Datado {
 /** Uns tempos sem saída numa parte da semana, por exemplo o sábado à tarde em julho e agosto, por causa do calor. */
 export interface Pausa { id: string; dia: DiaSemana; parte: Parte; de: string; ate: string }
 
+/** O que a congregação tem marcado e que mexe com as saídas ou com as reuniões, por exemplo uma assembleia. */
+export type TipoEvento = 'assembleia' | 'congresso' | 'celebracao' | 'campanha' | 'visita' | 'especial' | 'outro'
+export interface Evento {
+  id: string
+  tipo: TipoEvento
+  nome: string
+  /** Primeiro e último dia. São iguais quando é um dia só. */
+  de: string
+  ate: string
+  hora?: string
+  local?: string
+  /** Nesses dias não há saída nenhuma. */
+  semSaida: boolean
+  /** O que acontece às reuniões dessa semana. "nao" é que não há, e uma data é o dia para onde passa. */
+  reunioes?: Partial<Record<TipoReuniao, string>>
+  /** Quantos dias antes é que se começa a lembrar. */
+  avisar?: number
+  /** Já está tudo tratado, e não se lembra mais. */
+  pronto?: boolean
+}
+
 /** Um sítio de onde se sai. O nome é o que está nas saídas, e aqui guarda-se onde fica. */
 export interface Local { id: string; nome: string; /** Endereço do mapa, sempre https. */ mapa?: string; /** Imagens pequenas, já dentro do registo. */ fotos?: string[] }
 
@@ -104,7 +125,7 @@ export interface Dia {
   locais: string[]
   saidas: Saida[]
   nota?: string
-  anulado?: { motivo: string }
+  anulado?: { motivo: string; /** O motivo que alguém já tinha escrito antes de o evento ou o feriado tirar a saída. Volta se ele sair. */ antes?: string }
 }
 
 export interface Mes {
@@ -193,6 +214,8 @@ export interface ConfigFolha {
   imagem?: string
   rodape: string
   mostrarAnulados: boolean
+  /** Os eventos do mês escritos por baixo da tabela. */
+  mostrarEventos: boolean
   /** Os feriados saltam à vista, para ninguém se enganar no dia. */
   destacarFeriados: boolean
   /** O dia da semana e o número em fundo cheio. */
@@ -222,6 +245,7 @@ export interface Estado {
   reunioes: Reuniao[]
   feriados: SaidaFeriados[]
   pausas: Pausa[]
+  eventos: Evento[]
   locais: Local[]
   ultimaCopia?: string
 }

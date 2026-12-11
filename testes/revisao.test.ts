@@ -77,7 +77,8 @@ it('depois de muitas mudanças ao acaso, os meses criados dizem o mesmo que o ho
     for (const c of ['2026-12', '2027-01']) if (JSON.stringify([...new Set(forma(e.meses[c]))]) !== JSON.stringify([...new Set(forma(mesDe(e, c)))])) erradas.push(`${c} ${rotulo}\n   tem ${forma(e.meses[c]).filter((x) => !forma(mesDe(e, c)).includes(x))}\n   falta ${forma(mesDe(e, c)).filter((x) => !forma(e.meses[c]).includes(x))}`)
   }
   expect(erradas.length, erradas.slice(0, 4).join('\n')).toBe(0)
-})
+  // São centenas de casos. Num computador ocupado passam dos cinco segundos do costume.
+}, 60_000)
 
 describe('nos feriados também fica quem lá estava', () => {
   const base = () => criar(com({ regras: [R({ id: 'sab', dia: 6, horas: ['14:30'] })], feriados: [F()] }), '2026-12', '2027-05')

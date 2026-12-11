@@ -1,8 +1,9 @@
 import { versaoDe } from '../dados/publicar'
-import { DIAS, diaSemana, feriado, maiuscula, nomeMes, numeroDia, parteDoDia, partesMes, porSemanas } from '../dados/calendario'
+import { DIAS, diaSemana, feriado, maiuscula, nomeMes, numeroDia, parteDoDia, partesMes, porSemanas, semRepetir } from '../dados/calendario'
 import { clarear, letraSobre } from '../dados/cores'
 import { textoNome, vazio } from '../dados/distribuir'
-import type { ConfigFolha, Dia, Parte, Pessoa, Mes } from '../dados/tipos'
+import { linhaDoEvento, paraAFolha } from '../dados/eventos'
+import type { ConfigFolha, Dia, Evento, Parte, Pessoa, Mes } from '../dados/tipos'
 
 /** Tudo em pontos (1/72 de polegada), com a origem no canto de cima à esquerda. */
 export type Elemento =
@@ -74,7 +75,7 @@ class Pincel {
   }
 }
 
-interface Contexto { p: Pincel; cfg: ConfigFolha; pessoas: Pessoa[]; W: number; H: number; x0: number; chave: string; semanas: Dia[][]; cx: (t: string) => string; feriado: (d: Dia) => boolean }
+interface Contexto { p: Pincel; cfg: ConfigFolha; pessoas: Pessoa[]; W: number; H: number; x0: number; chave: string; semanas: Dia[][]; /** O que há nesse mês, já escrito. */ eventos: string[]; cx: (t: string) => string; feriado: (d: Dia) => boolean }
 
 function icone(c: Contexto, x: number, y: number, lado: number) {
   const { cfg, p } = c
@@ -100,14 +101,21 @@ const partesDe = (c: Contexto): Parte[] => {
   const ha = new Set(c.semanas.flat().flatMap((d) => (d.anulado ? [] : d.saidas.map((s) => parteDoDia(s.hora)))))
   return c.cfg.coresHora ? (['manhas', 'tardes'] as const).filter((p) => ha.has(p)) : []
 }
-const folgaLegenda = (c: Contexto) => (partesDe(c).length ? ALTURA_LEGENDA : 0)
-/** Diz qual é a cor da manhã e qual é a da tarde, logo por baixo da tabela. */
+const ALTURA_EVENTO = 14
+const folgaLegenda = (c: Contexto) => (partesDe(c).length ? ALTURA_LEGENDA : 0) + (c.eventos.length ? 8 + c.eventos.length * ALTURA_EVENTO : 0)
+/** Diz qual é a cor da manhã e qual é a da tarde, logo por baixo da tabela, e depois os eventos do mês. */
 function legenda(c: Contexto, y: number) {
   let x = c.x0
   for (const parte of partesDe(c)) {
     c.p.ret(x, y + 6, 18, 10, tomDaParte(c.cfg, parte).forte)
     c.p.caixa(parte === 'manhas' ? 'Manhã' : 'Tarde', x + 23, y + 6, 50, 10, { tam: 9.5, cor: '#333F4A', alinhar: 'esq' })
     x += 72
+  }
+  let ye = y + (partesDe(c).length ? ALTURA_LEGENDA : 0) + 8
+  for (const t of c.eventos) {
+    c.p.ret(c.x0, ye + 4.5, 5, 5, c.cfg.cor)
+    c.p.caixa(t, c.x0 + 11, ye, LARGURA_TABELA - 11, ALTURA_EVENTO, { tam: 10.5, negrito: true, cor: '#26323C', alinhar: 'esq' })
+    ye += ALTURA_EVENTO
   }
 }
 
@@ -299,13 +307,13 @@ function lista(c: Contexto) {
   legenda(c, y)
 }
 
-export function compor(mes: Mes, pessoas: Pessoa[], cfg: ConfigFolha, medir: Medir, /** O feriado do concelho, MM-DD. */ concelho?: string): Composicao {
+export function compor(mes: Mes, pessoas: Pessoa[], cfg: ConfigFolha, medir: Medir, /** O feriado do concelho, MM-DD. */ concelho?: string, eventos: Evento[] = []): Composicao {
   const { w: W, h: H } = PAPEL[cfg.papel]
   const p = new Pincel(medir)
   p.ret(0, 0, W, H, '#FFFFFF')
-  const semanas = porSemanas(mes.dias.filter((d) => cfg.mostrarAnulados || !d.anulado))
+  const semanas = porSemanas(semRepetir(mes.dias.filter((d) => cfg.mostrarAnulados || !d.anulado)))
   const c: Contexto = {
-    p, cfg, pessoas, W, H, x0: (W - LARGURA_TABELA) / 2, chave: mes.chave, semanas,
+    p, cfg, pessoas, W, H, x0: (W - LARGURA_TABELA) / 2, chave: mes.chave, semanas, eventos: paraAFolha(mes, eventos, cfg).map(linhaDoEvento).slice(0, 6),
     feriado: (d) => cfg.destacarFeriados && !!feriado(d.data, concelho),
     cx: (t) => (cfg.maiusculas ? t.toLocaleUpperCase('pt') : maiuscula(t)),
   }

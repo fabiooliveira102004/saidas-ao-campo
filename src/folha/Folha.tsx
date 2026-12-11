@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { ConfigFolha, Pessoa, Mes } from '../dados/tipos'
+import type { ConfigFolha, Evento, Pessoa, Mes } from '../dados/tipos'
 import { compor, tituloFolha, type Zona } from './compor'
 import { familia, medidor } from './letras'
 
@@ -9,11 +9,13 @@ interface Props {
   destaque?: string
   /** O feriado do concelho, MM-DD. */
   concelho?: string
+  /** Os eventos da congregação. A folha escolhe os deste mês. */
+  eventos?: Evento[]
 }
 
 /** A folha tal como sai no PDF. Cada nome e cada dia é um sítio onde se pode tocar. */
-export function Folha({ mes, pessoas, cfg, tocar, destaque, concelho }: Props) {
-  const c = useMemo(() => compor(mes, pessoas, cfg, medidor(cfg.letra), concelho), [mes, pessoas, cfg, concelho])
+export function Folha({ mes, pessoas, cfg, tocar, destaque, concelho, eventos }: Props) {
+  const c = useMemo(() => compor(mes, pessoas, cfg, medidor(cfg.letra), concelho, eventos), [mes, pessoas, cfg, concelho, eventos])
   let ordem = 0
   return (
     <svg className="papel" viewBox={`0 0 ${c.largura} ${c.altura}`} role="img" aria-label={`Folha ${tituloFolha(cfg.titulo, mes.chave)}`} fontFamily={familia(cfg.letra)}>

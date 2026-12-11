@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { deIso, maiuscula, MESES, novoId, paraIso, somarDias } from '../dados/calendario'
+import { deIso, maiuscula, MESES, novoId, paraIso, semSaidaPor, somarDias } from '../dados/calendario'
 import { ausenteEm, dirigeEntre, textoNome } from '../dados/distribuir'
 import { mudar, useEstado } from '../dados/loja'
 import { PUBLICO } from '../dados/participa'
@@ -28,14 +28,14 @@ export function Publico() {
     <li key={t.id}>
       <button type="button" onClick={() => setAberto(t.id)}>
         <span className="numero">{deIso(t.data).getDate()}<small>{MESES[deIso(t.data).getMonth()].slice(0, 3)}</small></span>
-        <span><strong>{t.de} às {t.ate}{t.local && `, ${t.local}`}</strong><small className={t.nomes.length ? '' : 'fora'}>{t.nomes.map((n) => textoNome(n, e.pessoas)).join(', ') || 'Falta escolher quem vai'}</small></span>
+        <span><strong>{t.de} às {t.ate}{t.local && `, ${t.local}`}</strong><small className={t.nomes.length ? '' : 'fora'}>{t.nomes.map((n) => textoNome(n, e.pessoas)).join(', ') || 'Falta escolher quem vai'}</small>{t.data >= hoje && semSaidaPor(e, t.data) && <small className="fora">Nesse dia há {semSaidaPor(e, t.data)!.nome}</small>}</span>
       </button>
-      {t.data >= hoje && <BotaoIcone icone="repor" rotulo="Repetir na semana seguinte" onClick={() => { mudar((x) => { x.turnos.push({ ...structuredClone(t), id: novoId(), data: somarDias(t.data, 7) }) }); dizer(`Repetido para ${dataLonga(somarDias(t.data, 7))}.`, true) }} />}
+      {t.data >= hoje && <Botao tipo="leve" icone="repor" aria-label="Repetir na semana seguinte" onClick={() => { mudar((x) => { x.turnos.push({ ...structuredClone(t), id: novoId(), data: somarDias(t.data, 7) }) }); dizer(`Repetido para ${dataLonga(somarDias(t.data, 7))}.`, true) }}>Repetir</Botao>}
     </li>
   )
   return (
     <div className="pagina">
-      <header className="cabeca-pagina com-acao"><div><h1>Testemunho público</h1><p>Os turnos com o expositor, com quem vai e onde.</p></div>{proximos.length > 0 && <Botao tipo="forte" icone="mais" onClick={criar}>Juntar turno</Botao>}</header>
+      <header className="cabeca-pagina com-acao"><div><h1>Testemunho público</h1><p>Os turnos com o expositor, com quem vai e onde.</p></div>{proximos.length > 0 && <Botao tipo="forte" icone="mais" onClick={criar}>Juntar</Botao>}</header>
       {proximos.length ? (
         <>
           <ul className="lista">{proximos.map(linha)}</ul>

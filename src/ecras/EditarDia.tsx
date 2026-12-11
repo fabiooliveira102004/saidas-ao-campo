@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { deIso, DIAS, diasNoMes, emparelhar, feriado, maiuscula, MESES, novoId, ordenar } from '../dados/calendario'
+import { deIso, DIAS, diasNoMes, emparelhar, feriado, maiuscula, MESES, novoId, ordenar, semSaidaPor } from '../dados/calendario'
+import { tipoPeloNome } from '../dados/eventos'
 import { mapaDe } from '../dados/horario'
 import { mudar, useEstado } from '../dados/loja'
 import { igual } from '../dados/registos'
@@ -7,6 +8,7 @@ import { diaPorExtenso, efeito, mudancasDoDia, mudarSaida, type Mudanca } from '
 import type { Dia, Estado } from '../dados/tipos'
 import { Botao, BotaoIcone, Campo, dizer, Grupo, Interruptor, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
+import { EditarEvento } from './Eventos'
 
 const MOTIVOS = ['Assembleia de circuito', 'Congresso', 'Visita do superintendente de circuito', 'Celebração']
 
@@ -39,10 +41,13 @@ export function EditarDia({ chave, diaId, fechar }: { chave: string; diaId: stri
   const [inicial] = useState(() => dia && structuredClone(dia))
   const [eram, setEram] = useState<(number | undefined)[]>(() => dia?.locais.map((_, i) => i) ?? [])
   const [seguintes, setSeguintes] = useState<Mudanca[]>()
+  const [oEvento, setOEvento] = useState<{ id?: string }>()
   if (!dia || !inicial) return null
   const alterar = (f: (d: Dia) => void, fusao = '') => mudar((x) => f(x.meses[chave].dias.find((d) => d.id === diaId)!), fusao && `${diaId}${fusao}`)
   const data = deIso(dia.data)
   const f = feriado(dia.data, e.opcoes.feriado)
+  /** O evento que tirou a saída a este dia. Muda-se lá, e o dia vai atrás. */
+  const evento = dia.anulado && semSaidaPor(e, dia.data), doEvento = evento?.nome === dia.anulado?.motivo ? evento : undefined
   /** Um espaço a mais no fim fazia do mesmo sítio outro. */
   const limpo = { ...dia, locais: dia.locais.map((l) => l.trim()) }
   const sair = () => {
@@ -63,18 +68,21 @@ export function EditarDia({ chave, diaId, fechar }: { chave: string; diaId: stri
   return (
     <Janela antes={perguntar}
       titulo={`${maiuscula(DIAS[data.getDay()])}, ${data.getDate()} de ${MESES[data.getMonth()]}`} sub={f && `É ${f}.`} fechar={sair}
-      rodape={<Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => { x.meses[chave].dias = x.meses[chave].dias.filter((d) => d.id !== diaId) }); dizer('Dia tirado do programa.', true); fechar() }}>Tirar o dia</Botao>}
+      rodape={!doEvento && <Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => { x.meses[chave].dias = x.meses[chave].dias.filter((d) => d.id !== diaId) }); dizer('Dia tirado do programa.', true); fechar() }}>Tirar o dia</Botao>}
     >
       <Interruptor
         rotulo="Não há saída neste dia" ajuda="O dia continua na folha, com o motivo escrito." valor={!!dia.anulado}
         mudar={(v) => alterar((d) => { if (v) d.anulado = { motivo: '' }; else delete d.anulado })}
       />
-      {dia.anulado ? (
+      {doEvento ? (
+        <button type="button" className="abrir-evento" onClick={() => setOEvento({ id: doEvento.id })}><Icone n="evento" /><span><strong>{doEvento.nome}</strong><small>É um evento da congregação. Toca para o ver ou mudar.</small></span><Icone n="direita" t={18} /></button>
+      ) : dia.anulado ? (
         <>
           <Campo rotulo="Motivo">
             <input type="text" value={dia.anulado.motivo} placeholder="Por exemplo, Assembleia de circuito" onChange={(ev) => alterar((d) => { d.anulado = { motivo: ev.target.value } }, 'motivo')} />
           </Campo>
           <div className="atalhos">{MOTIVOS.map((m) => <button type="button" key={m} onClick={() => alterar((d) => { d.anulado = { motivo: m } })}>{m}</button>)}</div>
+          <Botao tipo="leve" icone="evento" onClick={() => setOEvento({})}>Criar um evento para este dia</Botao>
         </>
       ) : (
         <>
@@ -104,6 +112,7 @@ export function EditarDia({ chave, diaId, fechar }: { chave: string; diaId: stri
       <Campo rotulo="Nota para a folha" ajuda="Aparece por baixo deste dia. Podes deixar vazio.">
         <input type="text" value={dia.nota ?? ''} placeholder="Por exemplo, levar convites" onChange={(ev) => alterar((d) => { d.nota = ev.target.value || undefined }, 'nota')} />
       </Campo>
+      {oEvento && <EditarEvento id={oEvento.id} tipo={oEvento.id ? undefined : tipoPeloNome(dia.anulado?.motivo)} dia={dia.data} fechar={() => setOEvento(undefined)} />}
       {seguintes && (
         <Janela titulo="Só neste dia?" sub={`Mudaste ${diaPorExtenso(inicial.data)}.`} fim={null} fechar={() => setSeguintes(undefined)}>
           <div className="menu">

@@ -1,4 +1,4 @@
-import { acertarDatas, DIAS, deIso, emPausa, gerarMes, idsLivres, juntarPalavras, mesmosLocais, MESES, noFeriado, novoId, numeroDia, ordenar, regraVale, somarDias } from './calendario'
+import { acertarDatas, DIAS, deIso, emPausa, gerarMes, idsLivres, juntarPalavras, mesmosLocais, MESES, noFeriado, novoId, numeroDia, ordenar, regraVale, semSaidaPor, somarDias } from './calendario'
 import { textoNome, vazio } from './distribuir'
 import { feriadosEntre, gruposDepois, locaisDe, localDe, regrasDoDia, regrasEntre, trocarNoTempo, type Prazo } from './horario'
 import { igual } from './registos'
@@ -22,11 +22,11 @@ export interface Mudanca {
 export const tudoIgual = (r: Regra): Origem => ({ locais: r.locais.map((_, i) => i), horas: r.horas.map((_, i) => i) })
 
 /**
- * Muda uma saída da semana. Os feriados têm regras próprias, por isso essas datas acertam-se à parte, pelo que o horário
+ * Muda uma saída da semana. Os feriados e os eventos têm regras próprias, por isso essas datas acertam-se à parte, pelo que o horário
  * passa a dizer delas.
  */
 export function mudarSaida(e: Estado, mudanca: Mudanca, prazo: Prazo) {
-  const especial = (data: string) => !!noFeriado(e, data)
+  const especial = (data: string) => !!noFeriado(e, data) || !!semSaidaPor(e, data)
   const velha = e.regras.find((r) => r.id === mudanca.regra), { agora, de } = mudanca
   const veio = !velha || !agora || velha.dia !== agora.dia ? [] : agora.horas.flatMap((h, j) => locaisDe(agora).flatMap((l, i): [string, string][] => {
     const hora = velha.horas[de.horas[j] ?? -1], local = locaisDe(velha)[de.locais[i] ?? (agora.locais.length ? -1 : 0)]

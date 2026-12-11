@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
-import { agrupar, deIso, DIAS, diasEntre, feriado, maiuscula, MESES, nomeMes, numeroDia, paraIso, quandoE } from '../dados/calendario'
+import { agrupar, deIso, DIAS, diasEntre, feriado, maiuscula, MESES, nomeMes, numeroDia, paraIso, quandoE, semRepetir } from '../dados/calendario'
 import { ausenteEm, textoNome, vazio, verificar } from '../dados/distribuir'
+import { aPreparar, daqui, dizerQuando, proximosEventos } from '../dados/eventos'
 import { mudar, useEstado } from '../dados/loja'
 import { entra, SAIDAS } from '../dados/participa'
 import { useNuvem } from '../dados/nuvem'
@@ -11,6 +12,7 @@ import { podeVer, ROTAS, ir, usePode, type Ecra } from '../rotas'
 import { Botao, BotaoIcone, dizer } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { EditarLembrete } from './EditarLembrete'
+import { EditarEvento, LinhaEvento } from './Eventos'
 import { NoInicio } from './Meu'
 import { QuemDirige } from './QuemDirige'
 import { novoId } from '../dados/calendario'
@@ -35,9 +37,10 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
     ...(m.publicado && situacao(m) === 'mudado' ? [{ mes: m.chave, texto: `Há mudanças em ${nomeMes(m.chave)} por publicar`, ajuda: 'Quem tem o programa ainda não sabe' }] : []),
   ]) : []), [e, chave, hoje, n])
   const eu = n.sessao?.eu?.pessoa
-  const [lembrete, setLembrete] = useState<string>()
+  const [lembrete, setLembrete] = useState<string>(), [evento, setEvento] = useState<string>()
   // No mesmo dia pode haver saídas de sítios diferentes. O dia escreve-se uma vez só.
-  const dias = agrupar(proximos(e.meses, hoje, 8), (d) => d.data).slice(0, 4)
+  const dias = agrupar(semRepetir(proximos(e.meses, hoje, 8)), (d) => d.data).slice(0, 4)
+  const eventos = proximosEventos(e.eventos, hoje, 120).slice(0, 4), chegam = ve('programa') ? aPreparar(e.eventos, hoje) : []
   // Cada coisa é de alguém. O que não é de quem está a ver aparece com o nome de quem trata.
   const doServico = donoDoCargo(e, DO_SERVICO), dosTerritorios = donoDoCargo(e, DOS_TERRITORIOS)
   const servicoMeu = eMeu(doServico, eu), territoriosMeus = eMeu(dosTerritorios, eu)
@@ -69,9 +72,10 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
     if (visita) deles.push({ dono: doServico!, texto: nomeVisita!, ajuda: quandoVisita!, abrir: () => ir('grupos') })
     if (semVisita) deles.push({ dono: doServico!, texto: `Marcar a visita ao ${semVisita.nome}`, ajuda: 'É o que espera há mais tempo', abrir: () => ir('grupos') })
   }
+  if (!servicoMeu) for (const v of chegam) deles.push({ dono: doServico!, texto: `Preparar, ${v.nome}`, ajuda: `${daqui(v, hoje)}, ${dizerQuando(v)}`, abrir: () => setEvento(v.id) })
   for (const x of tarefas) if (!eMeu(x.dono, eu)) deles.push({ dono: x.dono!, texto: x.tarefa.titulo, ajuda: x.quando, abrir: () => setLembrete(x.tarefa.id) })
   if (parados.length && !territoriosMeus) deles.push({ dono: dosTerritorios!, texto: textoParados, ajuda: 'Há mais de quatro meses com a mesma pessoa', abrir: () => ir('territorios') })
-  const ocartao = ve('programa') && servicoMeu, nadaMeu = !minhas.length && !(servicoMeu && (visita || semVisita)) && !(territoriosMeus && parados.length)
+  const ocartao = ve('programa') && servicoMeu, nadaMeu = !minhas.length && !(servicoMeu && (visita || semVisita || chegam.length)) && !(territoriosMeus && parados.length)
 
   return (
     <div className="pagina inicio">
@@ -95,10 +99,10 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
         </section>
       )}
       <div className="duas">
-        {ve('programa') && dias.length > 0 && (
+        {ve('programa') && (dias.length > 0 || eventos.length > 0) && (
           <section>
-            <h2>A seguir</h2>
-            <ul className="proximas">
+            {dias.length > 0 && <h2>A seguir</h2>}
+            {dias.length > 0 && <ul className="proximas">
               {dias.map(([data, doDia]) => (
                 <li key={data} className={doDia.every((d) => d.anulado) ? 'anulado' : ''}>
                   <strong>{quandoE(data)}{feriado(data, e.opcoes.feriado) && <small className="marca-feriado"><Icone n="estrela" t={14} />Feriado</small>}</strong>
@@ -107,7 +111,8 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
                   ))}</Fragment>)}
                 </li>
               ))}
-            </ul>
+            </ul>}
+            {eventos.length > 0 && <div className="os-eventos"><div className="titulo-com-botao"><h2>Eventos</h2><a className="botao leve" href="#eventos">Ver todos</a></div><ul className="linhas-evento">{eventos.map((v) => <LinhaEvento key={v.id} v={v} hoje={hoje} abrir={() => setEvento(v.id)} />)}</ul></div>}
           </section>
         )}
         {(ve('programa') || ve('lembretes') || ve('territorios')) && <section>
@@ -117,6 +122,12 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
               <li key={t.tarefa.id}>
                 <label><input type="checkbox" checked={false} onChange={() => { mudar((x) => marcarTarefa(x.tarefas.find((y) => y.id === t.tarefa.id)!, hoje.slice(0, 7), true)); dizer('Feito.', true) }} /><span>{t.tarefa.titulo}<small>{t.quando}</small></span></label>
                 <BotaoIcone icone="editar" rotulo={`Mudar ${t.tarefa.titulo}`} onClick={() => setLembrete(t.tarefa.id)} />
+              </li>
+            ))}
+            {servicoMeu && chegam.map((v) => (
+              <li key={v.id}>
+                <label><input type="checkbox" checked={false} onChange={() => { mudar((x) => { x.eventos.find((y) => y.id === v.id)!.pronto = true }); dizer('Já está preparado.', true) }} /><span>Preparar, {v.nome}<small>{daqui(v, hoje)}, {dizerQuando(v)}</small></span></label>
+                <BotaoIcone icone="direita" rotulo={`Ver ${v.nome}`} onClick={() => setEvento(v.id)} />
               </li>
             ))}
             {servicoMeu && visita && <li><a href="#grupos"><span>{nomeVisita}<small>{quandoVisita}</small></span><Icone n="direita" t={18} /></a></li>}
@@ -141,6 +152,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
       </div>
       {ve('programa') && <QuemDirige />}
       {lembrete !== undefined && <EditarLembrete key={lembrete} id={lembrete || undefined} fechar={() => setLembrete(undefined)} />}
+      {evento && <EditarEvento key={evento} id={evento} fechar={() => setEvento(undefined)} />}
       {n.ligacao === 'dentro' && eu && <NoInicio veOPrograma={ve('programa')} veOsLembretes={servico} />}
     </div>
   )

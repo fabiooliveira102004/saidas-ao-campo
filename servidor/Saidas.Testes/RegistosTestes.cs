@@ -71,7 +71,7 @@ public class RegistosTestes(Servidor s)
     {
         var a = s.NovoAparelho();
         await a.Criar();
-        await Task.WhenAll(Enumerable.Range(0, 12).Select(i => a.Bem(Post, "/sincronizar", new { desde = 0, formato = 5, mudancas = new[] { new { tipo = "pessoa", id = $"p{i}", @base = 0, dados = new { nome = $"P{i}" } } } })));
+        await Task.WhenAll(Enumerable.Range(0, 12).Select(i => a.Bem(Post, "/sincronizar", new { desde = 0, formato = 6, mudancas = new[] { new { tipo = "pessoa", id = $"p{i}", @base = 0, dados = new { nome = $"P{i}" } } } })));
         var novos = (await a.Trocar())["novos"]!.AsArray();
         Assert.Equal(12, novos.Count);
         Assert.Equal(12, novos.Select(x => (long)x!["versao"]!).Distinct().Count());
@@ -257,6 +257,30 @@ public class RegistosTestes(Servidor s)
         Assert.Equal("Ver os mapas", (string)mapas["titulo"]!);
         foreach (var id in new[] { "doutro", "ninguem", "naoha" }) await ana.Recusa(HttpStatusCode.NotFound, Put, "/meu/lembrete", new { id, mes = "2026-12" });
         await ana.Recusa(HttpStatusCode.BadRequest, Put, "/meu/lembrete", new { id = "dela", mes = "ontem" });
+    }
+
+    [Fact]
+    public async Task Os_eventos_sao_de_todos_mas_so_quem_organiza_ve_o_que_falta_preparar()
+    {
+        var pai = s.NovoAparelho();
+        await pai.Criar();
+        static string Dia(int n) => DateTime.UtcNow.AddDays(n).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        await pai.Trocar(
+            ("evento", "longe", 0, new { tipo = "assembleia", nome = "Assembleia", de = Dia(60), ate = Dia(60), semSaida = true, reunioes = new { meio = "nao" }, avisar = 14, pronto = true }),
+            ("evento", "perto", 0, new { tipo = "visita", nome = "Visita", de = Dia(-2), ate = Dia(3), hora = "20:00", local = "Salão", semSaida = false }),
+            ("evento", "antigo", 0, new { tipo = "outro", nome = "Há muito tempo", de = Dia(-90), ate = Dia(-90), semSaida = false }));
+        var ana = await pai.ComConta(s, "ana");
+        var vistos = (await ana.Bem(Get, "/meu"))["eventos"]!.AsArray();
+        Assert.Equal(["Visita 20:00 Salão", "Assembleia  "], vistos.Select(v => $"{v!["nome"]} {v["hora"]} {v["local"]}"));
+        Assert.Equal("nao", (string)vistos[1]!["reunioes"]!["meio"]!);
+        Assert.DoesNotContain("pronto", vistos.ToJsonString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("avisar", vistos.ToJsonString(), StringComparison.Ordinal);
+
+        // Mudam meses, por isso só quem faz o programa lhes mexe. Os outros acessos só leem.
+        await ana.Recusa(HttpStatusCode.Forbidden, Post, "/sincronizar", ana.Pedido(("evento", "longe", 1, new { nome = "Outro" })));
+        var das = await pai.ComConta(s, "bia", "escalas");
+        Assert.Contains("evento/longe", Tipos(await Novo(das)));
+        await das.Recusa(HttpStatusCode.Forbidden, Post, "/sincronizar", das.Pedido(("evento", "novo", 0, new { nome = "Outro" })));
     }
 
     private static async Task<JsonNode> Novo(Aparelho a) { a.Ate = 0; return await a.Trocar(); }

@@ -26,13 +26,13 @@ async function lerImagem(f: File): Promise<string> {
 
 export function AspetoFolha({ chave }: { chave: string }) {
   const e = useEstado()
-  const largo = useLargo(1080)
+  const largo = useLargo(1000)
   const [vista, setVista] = useState<'ajustes' | 'folha'>('ajustes')
   const f = e.folha
   const mes = e.meses[chave] ?? mesDe(e, chave)
   const por = <K extends keyof ConfigFolha>(k: K, v: ConfigFolha[K], fusao = false) => mudar((x) => { x.folha[k] = v }, fusao ? `folha${k}` : '')
   const classico = f.modelo === 'classico'
-  const folha = <Folha concelho={e.opcoes.feriado} mes={mes} pessoas={e.pessoas} cfg={f} />
+  const folha = <Folha concelho={e.opcoes.feriado} eventos={e.eventos} mes={mes} pessoas={e.pessoas} cfg={f} />
   return (
     <div className="com-folha">
       <div className="lado-lista">
@@ -48,7 +48,7 @@ export function AspetoFolha({ chave }: { chave: string }) {
             <div className="modelos" role="group" aria-label="Modelo">
               {MODELOS.map((m) => (
                 <button type="button" key={m.v} aria-pressed={f.modelo === m.v} onClick={() => por('modelo', m.v)}>
-                  <Folha concelho={e.opcoes.feriado} mes={mes} pessoas={e.pessoas} cfg={{ ...f, modelo: m.v }} />
+                  <Folha concelho={e.opcoes.feriado} eventos={e.eventos} mes={mes} pessoas={e.pessoas} cfg={{ ...f, modelo: m.v }} />
                   <strong>{m.t}</strong><small>{m.d}</small>
                 </button>
               ))}
@@ -87,6 +87,7 @@ export function AspetoFolha({ chave }: { chave: string }) {
             {classico && <Interruptor rotulo="Linha vazia por baixo do cabeçalho" valor={f.linhaVazia} mudar={(v) => por('linhaVazia', v)} />}
             <Interruptor rotulo="Destacar os feriados" ajuda="O dia aparece a vermelho, com a palavra feriado." valor={f.destacarFeriados} mudar={(v) => por('destacarFeriados', v)} />
             <Interruptor rotulo="Mostrar os dias sem saída" valor={f.mostrarAnulados} mudar={(v) => por('mostrarAnulados', v)} />
+            <Interruptor rotulo="Escrever os eventos do mês" ajuda="Visitas, campanhas e outros que há em Eventos, por baixo da tabela." valor={f.mostrarEventos} mudar={(v) => por('mostrarEventos', v)} />
             <Campo rotulo="Texto quando falta o dirigente" ajuda="Vazio deixa a casa em branco."><input type="text" value={f.textoPorAtribuir} placeholder="Por exemplo, a confirmar" onChange={(ev) => por('textoPorAtribuir', ev.target.value, true)} /></Campo>
             <Campo rotulo="Rodapé"><input type="text" value={f.rodape} placeholder="Por exemplo, o nome da congregação" onChange={(ev) => por('rodape', ev.target.value, true)} /></Campo>
             <Botao tipo="leve" icone="repor" onClick={() => { mudar((x) => { x.folha = { ...FOLHA_PADRAO, imagem: x.folha.imagem } }); dizer('Folha como no início.', true) }}>Voltar ao aspeto do início</Botao>

@@ -1,7 +1,7 @@
 import { costumes, foraDoCostume, foraDoFeriado, nomeacaoDe, type Costumes } from './costume'
 import { entra, SAIDAS } from './participa'
 import { respostaDe } from './respostas'
-import { deIso, diaSemana, diasEntre, inicioSemana, juntarPalavras, paraIso, parteDoDia, partesMes } from './calendario'
+import { deIso, diaSemana, diasEntre, inicioSemana, juntarPalavras, paraIso, parteDoDia, partesMes, semSaidaPor } from './calendario'
 import { noDia } from './disponivel'
 import { grupoDe, gruposPorOrdem } from './grupos'
 import { apanha, eDoFeriado, gruposDoLugar, reuniaoEmCima } from './horario'
@@ -309,6 +309,8 @@ export function verificar(estado: Estado, chave: string, hoje = paraIso(new Date
   const porPessoa = new Map<string, { data: string; hora: string; diaId: string; saidaId: string; indice: number; nome: string }[]>()
   for (const dia of mes.dias) {
     if (dia.anulado || dia.data < hoje) continue
+    const evento = semSaidaPor(estado, dia.data)
+    if (evento) avisos.push({ nivel: 'atencao', texto: `No ${quando(dia.data)} há ${evento.nome} e está marcada uma saída`, curto: evento.nome, diaId: dia.id })
     for (const s of dia.saidas) {
       const r = reuniaoEmCima(estado, dia.data, s.hora)
       if (r) avisos.push({ nivel: 'atencao', texto: `A saída do ${quando(dia.data)} às ${s.hora} calha em cima da reunião das ${r.hora}`, curto: `Há reunião às ${r.hora}`, diaId: dia.id, saidaId: s.id })

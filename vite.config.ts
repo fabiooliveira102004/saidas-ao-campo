@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
+import type { AcceptedPlugin, Rule } from 'postcss'
 
 /**
  * Faz o sw.js com a lista exata dos ficheiros, para a app abrir sem internet logo à segunda vez. O servidor adormece e demora
@@ -26,8 +27,28 @@ e.respondWith(caches.match(r,{ignoreVary:true,ignoreSearch:true}).then(x=>x||fet
   },
 })
 
+/**
+ * Num telemóvel ou num iPad, o que muda quando o rato passa por cima fica preso depois de um toque. Assim só vale para quem
+ * tem rato, e no estilo escreve-se `:hover` como sempre.
+ */
+const soComRato: AcceptedPlugin = {
+  postcssPlugin: 'so-com-rato',
+  Once(raiz, { AtRule }) {
+    const regras: Rule[] = []
+    raiz.walkRules(/:hover/, (r) => { regras.push(r) })
+    for (const r of regras) {
+      const resto = r.selectors.filter((s) => !s.includes(':hover')), media = new AtRule({ name: 'media', params: '(hover: hover)' })
+      media.append(r.clone({ selectors: r.selectors.filter((s) => s.includes(':hover')) }))
+      r.after(media)
+      if (resto.length) r.selectors = resto
+      else r.remove()
+    }
+  },
+}
+
 export default defineConfig({
   base: './',
+  css: { postcss: { plugins: [soComRato] } },
   server: { proxy: { '/api': process.env.SAIDAS_API ?? 'http://127.0.0.1:5290' } },
   plugins: [react(), semRede()],
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500 },

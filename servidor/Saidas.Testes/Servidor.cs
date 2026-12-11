@@ -96,7 +96,7 @@ public sealed class Aparelho(HttpClient c)
     }
 
     public object Pedido(params (string Tipo, string Id, long Base, object? Dados)[] mudancas) =>
-        new { desde = Ate, acessos = Acessos, formato = 5, mudancas = mudancas.Select(m => new { tipo = m.Tipo, id = m.Id, @base = m.Base, dados = m.Dados }) };
+        new { desde = Ate, acessos = Acessos, formato = 6, mudancas = mudancas.Select(m => new { tipo = m.Tipo, id = m.Id, @base = m.Base, dados = m.Dados }) };
 
     /// <summary>Junta um email a uma pessoa e entra com ela noutro aparelho.</summary>
     public async Task<Aparelho> ComConta(Servidor s, string pessoa, params string[] pode)

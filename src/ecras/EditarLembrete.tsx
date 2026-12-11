@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MESES, novoId, paraIso, somarDias } from '../dados/calendario'
+import { MESES, novoId, paraIso } from '../dados/calendario'
 import { mudar, useEstado } from '../dados/loja'
 import { cargosDe, ordenarCargos } from '../dados/cargos'
 import { useNuvem } from '../dados/nuvem'
@@ -9,13 +9,11 @@ import type { Tarefa } from '../dados/tipos'
 import { Botao, Campo, CampoData, dizer, Grupo, Janela, Opcoes } from '../ui/base'
 
 /** Ajudam a começar quando se cria um lembrete. Escolher uma só enche os campos. */
-const IDEIAS: { titulo: string; cargo: string; dia?: number; meses?: number[]; daqui?: number }[] = [
+const IDEIAS: { titulo: string; cargo: string; dia: number; meses?: number[] }[] = [
   { titulo: 'Combinar a visita do mês a um grupo', cargo: DO_SERVICO, dia: 1 },
   { titulo: 'Falar com quem tem territórios parados', cargo: DOS_TERRITORIOS, dia: 20 },
   { titulo: 'Perguntar quem vai estar fora no mês seguinte', cargo: DO_SERVICO, dia: 15 },
-  { titulo: 'Preparar a campanha da Celebração', cargo: DO_SERVICO, dia: 1, meses: [2] },
   { titulo: 'Ver quem quer ser pioneiro auxiliar', cargo: DO_SERVICO, dia: 5, meses: [2, 3] },
-  { titulo: 'Preparar a visita do superintendente de circuito', cargo: DO_SERVICO, daqui: 30 },
 ]
 
 export function eliminarLembrete(id: string) {
@@ -44,7 +42,7 @@ export function EditarLembrete({ id, fechar }: { id?: string; fechar: () => void
       <Campo rotulo="O que é"><input type="text" autoFocus={!id} maxLength={200} value={t.titulo} placeholder="Por exemplo, pedir os convites" onKeyDown={(ev) => { if (ev.key === 'Enter' && !id) criar() }} onChange={(ev) => alterar((x) => { x.titulo = ev.target.value }, 'titulo')} /></Campo>
       {ideias.length > 0 && (
         <Grupo rotulo="Ou começa por uma ideia">
-          <div className="atalhos">{ideias.map((i) => <button type="button" key={i.titulo} onClick={() => alterar((x) => { x.titulo = i.titulo; x.meses = i.meses ?? []; if (donoDoCargo(e, i.cargo)) { x.cargo = i.cargo; delete x.quem } if (i.daqui) { x.data = somarDias(hoje, i.daqui); delete x.dia } else mudarDia(x, i.dia!, hoje) })}>{i.titulo}</button>)}</div>
+          <div className="atalhos">{ideias.map((i) => <button type="button" key={i.titulo} onClick={() => alterar((x) => { x.titulo = i.titulo; x.meses = i.meses ?? []; if (donoDoCargo(e, i.cargo)) { x.cargo = i.cargo; delete x.quem } mudarDia(x, i.dia, hoje) })}>{i.titulo}</button>)}</div>
         </Grupo>
       )}
       <QuemTrata t={t} alterar={alterar} />

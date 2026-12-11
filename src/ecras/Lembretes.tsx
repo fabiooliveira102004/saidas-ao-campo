@@ -1,12 +1,15 @@
 import { useState } from 'react'
-import { juntarPalavras, maiuscula, MESES, nomeMes, numeroDia, paraIso, somarMeses } from '../dados/calendario'
+import { juntarPalavras, maiuscula, MESES, nomeMes, numeroDia, paraIso, quandoE, somarDias, somarMeses } from '../dados/calendario'
+import { daqui, dizerQuando, porOrdem } from '../dados/eventos'
 import { mudar, useEstado } from '../dados/loja'
 import { donoDaTarefa } from '../dados/responsavel'
 import { marcarTarefa, tarefasDoMes } from '../dados/servico'
 import type { Aviso, Tarefa } from '../dados/tipos'
 import { usePode } from '../rotas'
 import { Botao, BotaoIcone, Interruptor } from '../ui/base'
+import { Icone } from '../ui/Icone'
 import { EditarLembrete, eliminarLembrete } from './EditarLembrete'
+import { EditarEvento } from './Eventos'
 
 const quando = (t: Tarefa) => (t.data ? `${numeroDia(t.data)} de ${nomeMes(t.data.slice(0, 7))}` : `Dia ${t.dia}${t.meses.length ? ` de ${juntarPalavras(t.meses.map((m) => MESES[m - 1]))}` : ', todos os meses'}`)
 
@@ -14,7 +17,8 @@ export function Lembretes() {
   const e = useEstado()
   const hoje = paraIso(new Date()), este = hoje.slice(0, 7), meses = [este, somarMeses(este, 1)]
   const [aberto, setAberto] = useState<string>()
-  const [aCriar, setACriar] = useState(false)
+  const [aCriar, setACriar] = useState(false), [evento, setEvento] = useState<string>()
+  const dosEventos = porOrdem(e.eventos.filter((v) => v.avisar && !v.pronto && v.ate >= hoje))
   // Os avisos são de toda a congregação, por isso só os desliga quem trata do programa.
   const programa = usePode('programa'), servico = usePode('servico'), territorios = usePode('territorios')
   const perto = new Set(meses.flatMap((k) => tarefasDoMes(e, k).map((t) => t.tarefa.id)))
@@ -53,6 +57,12 @@ export function Lembretes() {
           </section>
         )
       })}
+      {programa && dosEventos.length > 0 && (
+        <section className="bloco">
+          <h2>Dos eventos</h2>
+          <ul className="tratar">{dosEventos.map((v) => { const comeca = somarDias(v.de, -v.avisar!); return <li key={v.id}><button type="button" className="do-evento" onClick={() => setEvento(v.id)}><span>Preparar, {v.nome}<small>{maiuscula(dizerQuando(v))}</small><small>{comeca <= hoje ? `${daqui(v, hoje)}, já está no Início` : `Aparece no Início ${quandoE(comeca).toLowerCase()}`}</small></span><Icone n="direita" t={18} /></button></li> })}</ul>
+        </section>
+      )}
       {lista('Mais tarde', maisTarde)}
       {lista('Já feitos', feitos)}
       {programa && (servico || territorios) && (
@@ -63,6 +73,7 @@ export function Lembretes() {
           {territorios && <Interruptor rotulo="Territórios parados" ajuda="Há mais de quatro meses com a mesma pessoa." valor={!e.opcoes.calados?.includes('territorios')} mudar={(v) => aviso('territorios', v)} />}
         </section>
       )}
+      {evento && <EditarEvento key={evento} id={evento} fechar={() => setEvento(undefined)} />}
       {aCriar && <EditarLembrete fechar={() => setACriar(false)} />}
       {aberto && <EditarLembrete key={aberto} id={aberto} fechar={() => setAberto(undefined)} />}
     </div>

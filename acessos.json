@@ -1,7 +1,7 @@
 {
-  "formato": 5,
+  "formato": 6,
   "acessos": {
-    "programa": { "nome": "Fazer o programa", "ajuda": "Meses, horário, aspeto da folha e ausências" },
+    "programa": { "nome": "Fazer o programa", "ajuda": "Meses, horário, eventos, aspeto da folha e ausências" },
     "pessoas": { "nome": "Tratar das pessoas", "ajuda": "Criar e mudar pessoas, cargos e grupos" },
     "territorios": { "nome": "Tratar dos territórios", "ajuda": "Entregar e receber territórios" },
     "servico": { "nome": "Organizar o serviço", "ajuda": "Visitas aos grupos, testemunho público e lembretes" },
@@ -18,6 +18,7 @@
     "reuniao": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
     "feriado": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
     "pausa": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
+    "evento": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
     "local": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
     "mes": { "ler": ["programa"], "escrever": ["programa"] },
     "visita": { "ler": ["servico"], "escrever": ["servico"] },

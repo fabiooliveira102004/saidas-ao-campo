@@ -5,6 +5,7 @@ import { ContaEu } from './ecras/ContaEu'
 import { PaginaContas } from './ecras/Contas'
 import { AceitarConvite, CriarCongregacao, Entrar } from './ecras/Entrar'
 import { Escalas } from './ecras/Escalas'
+import { Eventos } from './ecras/Eventos'
 import { Grupos } from './ecras/Grupos'
 import { Horario } from './ecras/Horario'
 import { Inicio, Porta } from './ecras/Inicio'
@@ -30,7 +31,7 @@ import { QuemSou } from './ui/QuemSou'
 interface DoEcra { chave: string; setChave: (c: string) => void; abrirMes: (c?: string) => void }
 /** O que cada rota mostra. O TypeScript não deixa nenhuma de fora. */
 const ECRAS: Record<Ecra, ComponentType<DoEcra>> = {
-  inicio: Inicio, programa: Programa, pessoas: Pessoas, semana: Horario, folha: AspetoFolha, grupos: Grupos, territorios: Territorios, publico: Publico, lembretes: Lembretes, escalas: Escalas,
+  inicio: Inicio, programa: Programa, pessoas: Pessoas, semana: Horario, eventos: Eventos, folha: AspetoFolha, grupos: Grupos, territorios: Territorios, publico: Publico, lembretes: Lembretes, escalas: Escalas,
   conta: () => <ContaEu />,
   contas: () => <PaginaContas />,
   meses: ({ abrirMes }) => <Meses abrir={abrirMes} />,

@@ -1,4 +1,4 @@
-import { chaveMes, deIso, diasEntre, diasNoMes, paraIso, somarDias, somarMeses } from './calendario'
+import { chaveMes, deIso, diasEntre, diasNoMes, paraIso, semSaidaPor, somarDias, somarMeses } from './calendario'
 import type { Entrega, Estado, Grupo, Mes, Tarefa, Territorio } from './tipos'
 
 /** Dias com a mesma pessoa a partir dos quais vale a pena perguntar por um território. */
@@ -31,12 +31,12 @@ export function grupoSeguinte(e: Estado): Grupo | undefined {
 
 /**
  * Uma boa data para a visita do mês. Em regra é ao fim de semana, por isso procura o primeiro sábado livre de hoje em
- * diante, e nunca um dia que já tenha visita.
+ * diante, e nunca um dia que já tenha visita ou em que um evento tire as saídas.
  */
 export function dataParaVisita(e: Estado, chave: string, hoje = paraIso(new Date())): string {
   const usados = new Set(e.visitas.map((v) => v.data))
   let d = chave === hoje.slice(0, 7) ? hoje : `${chave}-01`
-  for (let i = 0; i < 60; i++, d = somarDias(d, 1)) if (deIso(d).getDay() === 6 && !usados.has(d)) return d
+  for (let i = 0; i < 60; i++, d = somarDias(d, 1)) if (deIso(d).getDay() === 6 && !usados.has(d) && !semSaidaPor(e, d)) return d
   return d
 }
 

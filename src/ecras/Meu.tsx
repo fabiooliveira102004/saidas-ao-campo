@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { pedir, type OMeu } from '../dados/api'
-import { deIso, DIAS, diasEntre, feriado, maiuscula, MESES, nomeMes, numeroDia, paraIso, tituloMes, quandoE } from '../dados/calendario'
+import { deIso, DIAS, diasEntre, feriado, maiuscula, MESES, nomeMes, numeroDia, paraIso, semRepetir, tituloMes, quandoE } from '../dados/calendario'
 import { corNumero } from '../dados/cores'
+import { costumeDe, eventosEm, proximosEventos } from '../dados/eventos'
 import type { MeuGrupo } from '../dados/grupos'
 import { estadoVazio } from '../dados/inicial'
-import { lerFolha, lerMes, lerTarefa, mapaCerto } from '../dados/leitores'
+import { lerEvento, lerFolha, lerMes, lerTarefa, mapaCerto } from '../dados/leitores'
 import { novaPessoa } from '../dados/pessoas'
 import { localDe, mapaDe } from '../dados/horario'
 import { mudancasDeAusencias } from '../dados/respostas'
@@ -19,6 +20,7 @@ import { Icone } from '../ui/Icone'
 import { Marca } from '../ui/Marca'
 import { QuemSou } from '../ui/QuemSou'
 import { ContaEu } from './ContaEu'
+import { LinhaEvento } from './Eventos'
 import { Ausencias } from './Pessoas'
 
 const CHAVE = 'saidas-meu'
@@ -116,7 +118,7 @@ function TambemEstas({ meu }: { meu: OMeu }) {
   ) : null
 }
 
-const estadoDoMeu = (meu: OMeu): Estado => ({ ...estadoVazio(), folha: lerFolha(meu.folha), pessoas: meu.pessoas.map((p) => novaPessoa(p.nome, { id: p.id, curto: p.curto ?? undefined })), meses: Object.fromEntries(meu.meses.map((m) => [m.chave, lerMes(m.chave, { dias: m.dias, publicado: m })])) })
+const estadoDoMeu = (meu: OMeu): Estado => ({ ...estadoVazio(), eventos: (meu.eventos ?? []).flatMap((v) => lerEvento(v) ?? []), folha: lerFolha(meu.folha), pessoas: meu.pessoas.map((p) => novaPessoa(p.nome, { id: p.id, curto: p.curto ?? undefined })), meses: Object.fromEntries(meu.meses.map((m) => [m.chave, lerMes(m.chave, { dias: m.dias, publicado: m })])) })
 
 /** As saídas, as ausências e o programa publicado, do ponto de vista de quem dirige. */
 export function ParaMim({ meu, falhou, ler }: { meu: OMeu; falhou: boolean; ler: () => Promise<void> }) {
@@ -126,7 +128,7 @@ export function ParaMim({ meu, falhou, ler }: { meu: OMeu; falhou: boolean; ler:
   const [verFotos, setVerFotos] = useState<{ nome: string; fotos: string[]; inicio: number }>()
   const este = paraIso(new Date()).slice(0, 7)
   const estado = useMemo(() => estadoDoMeu(meu), [meu])
-  const chaves = Object.keys(estado.meses).sort()
+  const chaves = Object.keys(estado.meses).sort(), eventos = proximosEventos(estado.eventos, paraIso(new Date()), 200).slice(0, 6)
   const ver = chave ?? chaves.find((k) => k >= este) ?? chaves.at(-1)
   const ausencias = fora ?? meu.ausencias
   const sitios = (k: string) => [...new Set(estado.meses[k].dias.filter((d) => !d.anulado).flatMap((d) => d.locais))].flatMap((nome) => { const l = localDe(locaisDoMeu(meu), nome), com = meu.locais?.find((x) => x.id === l?.id); return l ? [{ nome, mapa: l.mapa, fotos: Array.from({ length: com?.fotos ?? 0 }, (_, i) => `./api/meu/foto/${l.id}/${i}?v=${com!.versao}`) }] : [] })
@@ -137,6 +139,7 @@ export function ParaMim({ meu, falhou, ler }: { meu: OMeu; falhou: boolean; ler:
         <OsTeusLembretes meu={meu} ler={ler} />
         <TambemEstas meu={meu} />
         <OsTeusTerritorios meu={meu} />
+        {eventos.length > 0 && <section><h2>Eventos</h2><ul className="linhas-evento">{eventos.map((v) => <LinhaEvento key={v.id} v={v} hoje={paraIso(new Date())} />)}</ul></section>}
         <section>
           <h2>Quando vais estar fora</h2>
           <p className="nada">Nestes dias não te escolhem. Não é preciso dizer porquê.</p>
@@ -149,15 +152,15 @@ export function ParaMim({ meu, falhou, ler }: { meu: OMeu; falhou: boolean; ler:
             <>
               {chaves.length > 1 && <div className="opcoes" role="group" aria-label="Mês">{chaves.slice(-6).map((k) => <button type="button" key={k} aria-pressed={k === ver} onClick={() => setChave(k)}>{maiuscula(nomeMes(k))}</button>)}</div>}
               <ul className="proximas">
-                {estado.meses[ver].dias.filter((d) => ver > este || ver < este || d.data >= paraIso(new Date())).map((d) => (
-                  <li key={d.id} className={d.anulado ? 'anulado' : ''}><strong>{maiuscula(DIAS[deIso(d.data).getDay()])}, {numeroDia(d.data)}{feriado(d.data, meu.concelho ?? undefined) && <small className="marca-feriado"><Icone n="estrela" t={14} />Feriado</small>}</strong>
+                {semRepetir(estado.meses[ver].dias).filter((d) => ver > este || ver < este || d.data >= paraIso(new Date())).map((d) => (
+                  <li key={d.id} className={d.anulado ? 'anulado' : ''}><strong>{maiuscula(DIAS[deIso(d.data).getDay()])}, {numeroDia(d.data)}{feriado(d.data, meu.concelho ?? undefined) && <small className="marca-feriado"><Icone n="estrela" t={14} />Feriado</small>}{eventosEm(estado.eventos, d.data).filter((v) => v.nome !== d.anulado?.motivo).map((v) => <small key={v.id} className="marca-evento" data-cor={costumeDe(v.tipo).cor}>{v.nome}</small>)}</strong>
                     {d.anulado ? <p>Sem saída{d.anulado.motivo && `, ${d.anulado.motivo}`}</p> : d.saidas.map((s) => <p key={s.id}><time>{s.hora}</time> {s.nomes.map((x, i) => <span key={i} className={x.d === meu.pessoa ? 'sou-eu' : ''}>{estado.pessoas.find((p) => p.id === x.d)?.nome ?? x.t ?? 'Por atribuir'}{d.locais.length > 1 && d.locais[i] && <small> {d.locais[i]}</small>}</span>)}{d.locais.length === 1 && d.locais[0] && <small>{d.locais[0]}</small>}</p>)}
                     {d.nota && <p><small>{d.nota}</small></p>}</li>
                 ))}
               </ul>
               {sitios(ver).length > 0 && <div className="sitios"><h3>Onde fica</h3><ul>{sitios(ver).map((l) => <li key={l.nome}>{l.fotos.length > 0 && <div className="rolo">{l.fotos.map((f, i) => <button type="button" key={f} aria-label={`Ver em grande, ${l.nome}, fotografia ${i + 1}`} onClick={() => setVerFotos({ nome: l.nome, fotos: l.fotos, inicio: i })}><img src={f} loading="lazy" alt="" onError={(ev) => { ev.currentTarget.parentElement!.hidden = true }} /></button>)}</div>}<div>{eZoom(l.nome) && <LogoZoom />}<strong>{l.nome}</strong>{l.mapa && <a className="abrir-mapa" href={l.mapa} target="_blank" rel="noopener noreferrer"><Icone n={eZoom(l.nome) ? 'sair' : 'mapa'} t={18} />{eZoom(l.nome) ? 'Entrar' : 'Ver no mapa'}</a>}</div></li>)}</ul></div>}
               {verFotos && <VerFotos {...verFotos} fechar={() => setVerFotos(undefined)} />}
-              <div className="mesa" aria-label={tituloMes(ver)}><Folha concelho={meu.concelho ?? undefined} mes={estado.meses[ver]} pessoas={estado.pessoas} cfg={estado.folha} /></div>
+              <div className="mesa" aria-label={tituloMes(ver)}><Folha concelho={meu.concelho ?? undefined} eventos={estado.eventos} mes={estado.meses[ver]} pessoas={estado.pessoas} cfg={estado.folha} /></div>
               <Botao icone="guardar" onClick={() => pdfDoMes({ ...estado, opcoes: { feriado: meu.concelho ?? undefined } }, ver).then(guardar, () => dizer('Não deu para criar o PDF.'))}>Guardar em PDF</Botao>
             </>
           ) : <p className="nada">Ainda não há nenhum programa publicado.</p>}

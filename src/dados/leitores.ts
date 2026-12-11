@@ -2,7 +2,7 @@ import { novoId } from './calendario'
 import { TODOS_ACESSOS } from './cargos'
 import { CORES } from './cores'
 import { SAIDAS } from './participa'
-import type { Ausencia, Cargo, ConfigFolha, Dia, DiaSemana, Escala, Grupo, Local, Mes, Nome, Opcoes, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita } from './tipos'
+import type { Ausencia, Cargo, ConfigFolha, Dia, DiaSemana, Escala, Evento, Grupo, Local, Mes, Nome, Opcoes, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita } from './tipos'
 
 /*
  * Tudo o que vem de fora passa por aqui, seja de uma cópia, de um PDF ou do servidor. Cada função aceita qualquer coisa e
@@ -13,7 +13,7 @@ export const FOLHA_PADRAO: ConfigFolha = {
   modelo: 'classico', papel: 'a4', letra: 'serif',
   titulo: 'SAÍDAS AO CAMPO - {MÊS} {ANO}', cabDia: 'DIA', cabLocal: 'LOCAL/DIRIGENTE',
   cor: '#215C98', corDia: '#104861', maiusculas: true, tamanho: 12, alturaLinha: 18.24, linhas: 1.2,
-  faixas: true, linhaVazia: true, icone: 'conversa', rodape: '', mostrarAnulados: true, destacarFeriados: true, textoPorAtribuir: '',
+  faixas: true, linhaVazia: true, icone: 'conversa', rodape: '', mostrarAnulados: true, mostrarEventos: true, destacarFeriados: true, textoPorAtribuir: '',
   destacarDia: true, coresHora: true, corManha: '#FFE29A', corTarde: '#C3D5FA',
 }
 
@@ -130,6 +130,17 @@ export function lerPausa(x: unknown): Pausa | undefined {
   const p = objeto(x) ? x : {}, de = data(p.de), ate = data(p.ate)
   return de && ate && ate >= de && (p.parte === 'manhas' || p.parte === 'tardes') ? { id: id(p.id), dia: semana(p.dia), parte: p.parte, de, ate } : undefined
 }
+export const DOS_EVENTOS = ['assembleia', 'congresso', 'celebracao', 'campanha', 'visita', 'especial', 'outro'] as const
+export function lerEvento(x: unknown): Evento | undefined {
+  const v = objeto(x) ? x : {}, de = data(v.de), ate = data(v.ate), r = objeto(v.reunioes) ? v.reunioes : {}
+  if (!de) return undefined
+  const reunioes = Object.fromEntries((['meio', 'fim'] as const).flatMap((t) => (r[t] === 'nao' || data(r[t]) ? [[t, texto(r[t])]] : []))), avisar = Math.trunc(Number(v.avisar)) || 0
+  return {
+    id: id(v.id), tipo: DOS_EVENTOS.find((t) => t === v.tipo) ?? 'outro', nome: curto(v.nome, 80).trim() || 'Evento', de, ate: ate && ate >= de ? ate : de,
+    ...(HORA.test(texto(v.hora)) && { hora: texto(v.hora) }), ...(texto(v.local).trim() && { local: curto(v.local).trim() }),
+    semSaida: v.semSaida === true, ...(Object.keys(reunioes).length && { reunioes }), ...(avisar > 0 && { avisar: Math.min(avisar, 365) }), ...(v.pronto === true && { pronto: true }),
+  }
+}
 /** Só se aceitam endereços https, porque isto vira uma ligação em que se toca. */
 export const mapaCerto = (x: unknown) => { const t = texto(x).trim(); try { const u = new URL(t); return u.protocol === 'https:' && t.length <= 2000 ? t : undefined } catch { return undefined } }
 /** Três fotografias pequenas cabem num registo. Uma maior fazia o servidor recusar o local inteiro. */
@@ -171,7 +182,7 @@ function lerDias(chave: string, x: unknown): Dia[] {
     return {
       id: id(d.id), data: texto(d.data), locais,
       nota: curto(d.nota, 300) || undefined,
-      anulado: objeto(d.anulado) ? { motivo: curto(d.anulado.motivo, 200) } : undefined,
+      anulado: objeto(d.anulado) ? { motivo: curto(d.anulado.motivo, 200), ...(typeof d.anulado.antes === 'string' && { antes: curto(d.anulado.antes, 200) }) } : undefined,
       saidas: lista(d.saidas).filter(objeto).slice(0, 12).map((s) => { const nomes = lista(s.nomes); return { id: id(s.id), hora: curto(s.hora, 5), nomes: locais.map((_, i) => lerNome(nomes[i])) } }),
     }
   })

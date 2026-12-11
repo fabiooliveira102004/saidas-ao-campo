@@ -1,4 +1,4 @@
-import { novoId, paraIso, somarDias } from './calendario'
+import { inicioSemana, novoId, paraIso, somarDias } from './calendario'
 import { cargosPadrao } from './cargos'
 import { FOLHA_PADRAO, lerCargo, lerFolha, lerMes, lerOpcoes, lerPessoa, lerRegra } from './leitores'
 import { LISTAS, type Campo } from './listas'
@@ -40,6 +40,10 @@ export function estadoExemplo(hoje = new Date()): Estado {
     reunioes: [{ id: novoId(), tipo: 'meio', dia: 4, hora: '19:30', local: 'Salão Reino' }, { id: novoId(), tipo: 'fim', dia: 0, hora: '15:00', local: 'Salão Reino' }],
     feriados: [{ id: novoId(), horas: ['09:30'], local: 'Salão Reino', fora: ['ano-novo', 'pascoa', 'natal'], so: false }],
     visitas: [{ id: novoId(), grupo: 'g0', data: dia(-30), feita: true }],
+    eventos: [
+      { id: novoId(), tipo: 'visita', nome: 'Visita do superintendente de circuito', de: somarDias(inicioSemana(dia(40)), 1), ate: somarDias(inicioSemana(dia(40)), 6), semSaida: false, reunioes: { meio: somarDias(inicioSemana(dia(40)), 1) }, avisar: 30 },
+      { id: novoId(), tipo: 'assembleia', nome: 'Assembleia de circuito', de: somarDias(inicioSemana(dia(70)), 6), ate: somarDias(inicioSemana(dia(70)), 6), semSaida: true, reunioes: { meio: 'nao', fim: 'nao' }, avisar: 14 },
+    ],
     territorios: [
       { id: novoId(), numero: '1', nome: 'Zona da igreja', entregas: [entrega(outros[0], -150)] },
       { id: novoId(), numero: '2', nome: 'Rua da fábrica', entregas: [entrega(outros[1], -40)] },

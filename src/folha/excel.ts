@@ -1,7 +1,8 @@
-import { DIAS, diaSemana, feriado, maiuscula, numeroDia, ordenar, parteDoDia } from '../dados/calendario'
+import { DIAS, diaSemana, feriado, maiuscula, numeroDia, ordenar, parteDoDia, semRepetir } from '../dados/calendario'
 import { letraSobre } from '../dados/cores'
 import { textoNome } from '../dados/distribuir'
-import type { ConfigFolha, Mes, Pessoa } from '../dados/tipos'
+import { linhaDoEvento, paraAFolha } from '../dados/eventos'
+import type { ConfigFolha, Evento, Mes, Pessoa } from '../dados/tipos'
 import { COR_FERIADO, tomDaParte } from './compor'
 import type { Pedaco } from './lerAntigo'
 
@@ -96,7 +97,7 @@ const xml = (t: string) => t.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt
 const CABECA = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 
 /** A mesma tabela que se costuma fazer à mão, para quem quiser continuar no Excel. Lê-se de volta sem perder nada. */
-export function escreverExcel(mes: Mes, titulo: string, pessoas: Pessoa[], cfg: ConfigFolha, /** O feriado do concelho, MM-DD. */ concelho?: string): Uint8Array {
+export function escreverExcel(mes: Mes, titulo: string, pessoas: Pessoa[], cfg: ConfigFolha, /** O feriado do concelho, MM-DD. */ concelho?: string, eventos: Evento[] = []): Uint8Array {
   const n = Math.max(1, ...mes.dias.map((d) => d.locais.length))
   const letra = (i: number) => String.fromCharCode(65 + i), fim = letra(1 + n)
   const linhas: string[] = [], juntas: string[] = []
@@ -106,7 +107,7 @@ export function escreverExcel(mes: Mes, titulo: string, pessoas: Pessoa[], cfg: 
   const cheia = (de: number, s: number) => Array.from({ length: 2 + n - de }, (_, i) => cel(de + i, '', s))
   r++; linha(34, cel(0, titulo, 1)); juntas.push(`A1:${fim}1`)
   r++; linha(22, cel(0, cfg.cabDia, 2), cel(1, '', 2), cel(2, cfg.cabLocal, 2), ...cheia(3, 2)); juntas.push('A2:B2'); if (n > 1) juntas.push(`C2:${fim}2`)
-  for (const d of ordenar(mes.dias)) {
+  for (const d of semRepetir(ordenar(mes.dias))) {
     if (d.anulado && !cfg.mostrarAnulados) continue
     const um = d.locais.length === 1 || !!d.anulado
     const fer = cfg.destacarFeriados && !!feriado(d.data, concelho)
@@ -124,6 +125,10 @@ export function escreverExcel(mes: Mes, titulo: string, pessoas: Pessoa[], cfg: 
     })
     if (d.nota?.trim()) { r++; linha(20, cel(0, 'Nota', 5), cel(1, '', 5), cel(2, d.nota.trim(), 5), ...(n > 1 ? cheia(3, 5) : [])); if (n > 1) juntas.push(`C${r}:${fim}${r}`) }
   }
+  // Os eventos ficam afastados da tabela, para ninguém os confundir com a nota do último dia.
+  const doMes = paraAFolha(mes, eventos, cfg)
+  if (doMes.length) r += 2
+  for (const v of doMes) { r++; linha(20, cel(0, linhaDoEvento(v), 15)); juntas.push(`A${r}:${fim}${r}`) }
   const cor = (c: string) => `FF${c.replace('#', '').toUpperCase()}`
   const borda = '<border><left style="thin"><color rgb="FFBFC8D1"/></left><right style="thin"><color rgb="FFBFC8D1"/></right><top style="thin"><color rgb="FFBFC8D1"/></top><bottom style="thin"><color rgb="FFBFC8D1"/></bottom><diagonal/></border>'
   const estilo = (letraN: number, fundo: number, b: number, fmt = 0) => `<xf numFmtId="${fmt}" fontId="${letraN}" fillId="${fundo}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`
@@ -131,8 +136,8 @@ export function escreverExcel(mes: Mes, titulo: string, pessoas: Pessoa[], cfg: 
   const letraXml = (tam: number, b: boolean, c?: string) => `<font>${b ? '<b/>' : ''}<sz val="${tam}"/>${c ? `<color rgb="${cor(c)}"/>` : ''}<name val="Cambria"/></font>`
   const letras = [letraXml(12, false), letraXml(16, true), letraXml(12, true, letraSobre(cfg.cor)), letraXml(12, true, cfg.corDia), letraXml(12, true), letraXml(16, true, letraSobre(cfg.cor)), letraXml(12, true, manha.letra), letraXml(12, true, tarde.letra), letraXml(12, true, '#FFFFFF'), letraXml(16, true, '#FFFFFF')]
   const fundos = [cfg.cor, '#E9EEF4', manha.forte, manha.claro, tarde.forte, tarde.claro, COR_FERIADO].map((c) => `<fill><patternFill patternType="solid"><fgColor rgb="${cor(c)}"/></patternFill></fill>`)
-  /* Pela ordem em que as células os usam. 1 título, 2 cabeçalho, 3 dia, 4 local, 5 nome, 6 hora, 7 e 8 manhã, 9 e 10 tarde, 11 e 12 dia em destaque, 13 e 14 feriado. */
-  const estilos = [estilo(1, 0, 0), estilo(2, 2, 1), estilo(3, 3, 1), estilo(4, 3, 1), estilo(0, 0, 1), estilo(0, 0, 1, 164), estilo(6, 4, 1, 164), estilo(0, 5, 1), estilo(7, 6, 1, 164), estilo(0, 7, 1), estilo(2, 2, 1), estilo(5, 2, 1), estilo(8, 8, 1), estilo(9, 8, 1)]
+  /* Pela ordem em que as células os usam. 1 título, 2 cabeçalho, 3 dia, 4 local, 5 nome, 6 hora, 7 e 8 manhã, 9 e 10 tarde, 11 e 12 dia em destaque, 13 e 14 feriado, 15 eventos. */
+  const estilos = [estilo(1, 0, 0), estilo(2, 2, 1), estilo(3, 3, 1), estilo(4, 3, 1), estilo(0, 0, 1), estilo(0, 0, 1, 164), estilo(6, 4, 1, 164), estilo(0, 5, 1), estilo(7, 6, 1, 164), estilo(0, 7, 1), estilo(2, 2, 1), estilo(5, 2, 1), estilo(8, 8, 1), estilo(9, 8, 1), estilo(4, 0, 0)]
   return fazerZip([
     ['[Content_Types].xml', `${CABECA}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
     ['_rels/.rels', `${CABECA}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],

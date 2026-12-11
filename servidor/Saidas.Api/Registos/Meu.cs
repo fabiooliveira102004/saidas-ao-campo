@@ -33,7 +33,7 @@ internal static partial class Meu
     {
         var eu = c.Eu();
         var eMeu = eu.Conta.PessoaId;
-        var registos = await bd.Registos.AsNoTracking().Where(r => r.CongregacaoId == eu.Congregacao && r.Dados != null && (r.Tipo == "mes" || r.Tipo == "pessoa" || (r.Tipo == "geral" && (r.Id == "folha" || r.Id == "opcoes")) || r.Tipo == "ausencia" || r.Tipo == "resposta" || r.Tipo == "escala" || r.Tipo == "turno" || r.Tipo == "local" || r.Tipo == "tarefa" || r.Tipo == "territorio" || r.Tipo == "grupo")).ToListAsync();
+        var registos = await bd.Registos.AsNoTracking().Where(r => r.CongregacaoId == eu.Congregacao && r.Dados != null && (r.Tipo == "mes" || r.Tipo == "pessoa" || (r.Tipo == "geral" && (r.Id == "folha" || r.Id == "opcoes")) || r.Tipo == "ausencia" || r.Tipo == "resposta" || r.Tipo == "escala" || r.Tipo == "turno" || r.Tipo == "local" || r.Tipo == "tarefa" || r.Tipo == "territorio" || r.Tipo == "grupo" || r.Tipo == "evento")).ToListAsync();
         var lidos = registos.ToLookup(r => r.Tipo, r => (r.Id, r.Versao, Dados: JsonNode.Parse(r.Dados!)!));
         var recente = Recente(relogio);
         var meses = lidos["mes"].Where(m => string.CompareOrdinal(m.Id, recente) >= 0 && m.Dados["publicado"]?["dias"] is JsonArray).Select(m => new { chave = m.Id, quando = Texto(m.Dados["publicado"]!["quando"]), desde = Texto(m.Dados["publicado"]!["desde"]), dias = m.Dados["publicado"]!["dias"] }).OrderBy(m => m.chave, StringComparer.Ordinal).ToList();
@@ -49,6 +49,8 @@ internal static partial class Meu
         {
             pessoa = eMeu,
             folha = lidos["geral"].Where(x => x.Id == "folha").Select(x => x.Dados).FirstOrDefault(),
+            // O que a congregação tem marcado é de todos. O que falta preparar é só de quem organiza.
+            eventos = lidos["evento"].Where(v => string.CompareOrdinal(Texto(v.Dados["ate"]) ?? "", recente) >= 0).Select(v => new { id = v.Id, tipo = Texto(v.Dados["tipo"]), nome = Texto(v.Dados["nome"]), de = Texto(v.Dados["de"]), ate = Texto(v.Dados["ate"]), hora = Texto(v.Dados["hora"]), local = Texto(v.Dados["local"]), semSaida = v.Dados["semSaida"], reunioes = v.Dados["reunioes"] }).OrderBy(v => v.de, StringComparer.Ordinal),
             concelho = lidos["geral"].Where(x => x.Id == "opcoes").Select(x => Texto(x.Dados["feriado"])).FirstOrDefault(),
             meses,
             pessoas = lidos["pessoa"].Where(p => usados.Contains(p.Id)).Select(p => new { id = p.Id, nome = Texto(p.Dados["nome"]) ?? "", curto = Texto(p.Dados["curto"]) }),

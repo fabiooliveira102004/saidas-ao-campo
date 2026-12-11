@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { chaveMes, deIso, DIAS, DIAS_CURTOS, maiuscula, nomeMes, novoId, numeroDia, ORDEM_DIAS, paraIso, tituloMes } from '../dados/calendario'
+import { chaveMes, datasDoMes, deIso, DIAS, DIAS_CURTOS, maiuscula, nomeMes, novoId, numeroDia, ORDEM_DIAS, paraIso, tituloMes } from '../dados/calendario'
 import { ausenteEm, textoNome, vazio } from '../dados/distribuir'
 import { datasDaEscala, IDEIAS, lugarDe, paraEscala, porLugar, preencherEscala } from '../dados/escalas'
+import { eventoNaReuniao, haReuniao, REUNIOES, reunioesEm } from '../dados/horario'
 import { mudar, useEstado } from '../dados/loja'
 import { alternarEntra, entra } from '../dados/participa'
 import type { DiaSemana, Escala, Estado } from '../dados/tipos'
@@ -43,6 +44,8 @@ export function Escalas() {
   const novas = ideias.length > 0 && <div className="atalhos">{ideias.map((i) => <button type="button" key={i.nome} onClick={() => criar(i)}>{i.nome}</button>)}</div>
 
   const datas = s ? datasDaEscala(e, s, chave) : []
+  /** As reuniões que um evento tira ou muda de dia neste mês, para se perceber porque é que falta uma data. */
+  const mexidas = s?.reunioes ? datasDoMes(chave).filter((d) => d >= hoje).flatMap((d) => reunioesEm({ ...e, eventos: [] }, d).flatMap((r) => { const v = eventoNaReuniao(e, r.tipo, d), para = v?.reunioes?.[r.tipo]; return v && para !== d ? [`${REUNIOES.find((q) => q.v === r.tipo)!.t} do dia ${numeroDia(d)}, ${para === 'nao' ? 'não há' : `passa para ${DIAS[deIso(para!).getDay()]}, dia ${numeroDia(para!)}`}. ${v.nome}.`] : [] })) : []
   const faltam = s ? datas.filter((d) => d >= hoje).flatMap((d) => s.lugares.map((_, i) => lugarDe(s, d, i))).filter(vazio).length : 0
   const quantos = s ? e.pessoas.filter((p) => entra(p, s.id)).length : 0
   const repartir = () => {
@@ -67,7 +70,7 @@ export function Escalas() {
             <div className="acoes">
               {faltam > 0 && quantos > 0 && <Botao tipo="forte" icone="distribuir" onClick={repartir}>Distribuir</Botao>}
               {datas.length > 0 && !faltam && <Botao tipo="forte" icone="enviar" onClick={() => { const t = textoEscala(e, s, chave); if (podePartilharTexto()) void partilharTexto(t); else navigator.clipboard.writeText(t).then(() => dizer('Escala copiada. É só colar no grupo.'), () => dizer('Não deu para copiar.')) }}>Enviar</Botao>}
-              <BotaoIcone icone="editar" rotulo={`Mudar a escala ${s.nome}`} onClick={() => setEditar(s.id)} />
+              <Botao icone="editar" aria-label={`Mudar a escala ${s.nome}`} onClick={() => setEditar(s.id)}>Mudar a escala</Botao>
             </div>
           </div>
           {quantos === 0 ? (
@@ -75,13 +78,14 @@ export function Escalas() {
           ) : (
             <p className="estado-mes quantos">{faltam ? (faltam === 1 ? 'Falta 1 lugar' : `Faltam ${faltam} lugares`) : datas.length ? 'Está tudo preenchido' : 'Este mês não tem datas'}. {quantos === 1 ? '1 pessoa entra' : `${quantos} pessoas entram`} nesta escala.</p>
           )}
+          {mexidas.map((t) => <p className="faixa aviso-leve mexida" key={t}><Icone n="evento" t={20} /><span>{t}</span></p>)}
           <div className="semanas" key={s.id + chave}>
             <section>
               {datas.map((d) => (
                 <article className={`dia ${d < hoje ? 'passado' : ''}`} key={d}>
                   <div className="data" aria-hidden="true">{numeroDia(d)}</div>
                   <div className="dia-corpo">
-                    <div className="dia-topo"><h2><span className="so-leitor">Dia {numeroDia(d)}, </span>{maiuscula(DIAS[deIso(d).getDay()])}</h2></div>
+                    <div className="dia-topo"><h2><span className="so-leitor">Dia {numeroDia(d)}, </span>{maiuscula(DIAS[deIso(d).getDay()])}</h2>{s.reunioes && !haReuniao(e, d) && <p className="fora">Neste dia não há reunião</p>}</div>
                     <div className="nomes lugares">
                       {s.lugares.map((l, i) => {
                         const n = lugarDe(s, d, i), p = e.pessoas.find((x) => x.id === n.d), fora = p && ausenteEm(p, d)

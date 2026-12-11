@@ -9,6 +9,7 @@ Muita coisa nova não precisa de código.
 | Um cargo que não existe | Pessoas, botão Cargos, "Mudar a lista de cargos" |
 | Uma escala nova, por exemplo estacionamento | Escalas, "Criar escala". Passa logo a haver essa marca em "Entra em", na ficha de cada pessoa |
 | Algo que se repete todos os meses | Lembretes |
+| Um evento que não é de nenhum dos tipos | Eventos, "Outro evento". Para ser um tipo de sempre, com o que costuma mudar, junta-se uma linha a `TIPOS_EVENTO`, em `src/dados/eventos.ts` |
 | Dar uma parte da app a outra pessoa | A ficha dela, em Pessoas. Juntas o email e escolhes os acessos |
 
 ## As três ideias
@@ -74,6 +75,8 @@ Entra no menu do computador e no do telemóvel, e só para quem tem o acesso.
 ### 6. `src/ecras/Discursos.tsx`, o ecrã, e a linha dele em `ECRAS`, no `App.tsx`
 
 Lê-se com `useEstado()` e muda-se com `mudar((x) => { … })`. Os botões, os campos e as janelas estão em `src/ui/base.tsx` e o `EscolherPessoa` serve para qualquer lista. O ecrã mais simples para copiar é o `Lembretes.tsx`.
+
+O mesmo ecrã serve três tamanhos. Abaixo de 720 px é o telemóvel, com o menu em baixo e as janelas a subir. Dali até 1279 px é o iPad, com o menu estreito ao lado, e a partir de 1000 px a folha aparece junto à lista. Daí para cima é o computador. O que se escreve com `:hover` só vale para quem tem rato.
 
 ### Para saber se falta alguma coisa
 

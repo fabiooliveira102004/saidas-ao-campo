@@ -1,5 +1,6 @@
 import { versaoDe } from '../dados/publicar'
-import { deIso, DIAS, feriado, maiuscula, nomeMes, numeroDia, diaSemana, ordenar, tituloMes } from '../dados/calendario'
+import { deIso, DIAS, feriado, maiuscula, nomeMes, numeroDia, diaSemana, ordenar, semRepetir, tituloMes } from '../dados/calendario'
+import { linhaDoEvento, paraAFolha } from '../dados/eventos'
 import { mapaDe } from '../dados/horario'
 import { respostaDe } from '../dados/respostas'
 import { mesComNomes, textoNome, usos, vazio } from '../dados/distribuir'
@@ -13,18 +14,18 @@ export const nomeFicheiro = (chave: string, ext: string) => `Saídas ao campo - 
 export async function pdfDoMes(e: Estado, chave: string): Promise<File> {
   const { gerarPdf } = await import('./pdf')
   const mes = e.meses[chave]
-  const comp = compor(mes, e.pessoas, e.folha, medidor(e.folha.letra), e.opcoes.feriado)
+  const comp = compor(mes, e.pessoas, e.folha, medidor(e.folha.letra), e.opcoes.feriado, e.eventos)
   const bytes = await gerarPdf(comp, await bytesLetras(e.folha.letra), tituloFolha(e.folha.titulo, chave), { app: 'saidas-ao-campo', versao: 1, mes: mesComNomes(mes, e), folha: e.folha })
   return new File([bytes as BlobPart], nomeFicheiro(chave, 'pdf'), { type: 'application/pdf' })
 }
 
 export async function excelDoMes(e: Estado, chave: string): Promise<File> {
   const { escreverExcel } = await import('./excel')
-  return new File([escreverExcel(e.meses[chave], tituloFolha(e.folha.titulo, chave), e.pessoas, e.folha, e.opcoes.feriado) as BlobPart], nomeFicheiro(chave, 'xlsx'), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  return new File([escreverExcel(e.meses[chave], tituloFolha(e.folha.titulo, chave), e.pessoas, e.folha, e.opcoes.feriado, e.eventos) as BlobPart], nomeFicheiro(chave, 'xlsx'), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
 }
 
 export async function imagemDoMes(e: Estado, chave: string): Promise<File> {
-  const comp = compor(e.meses[chave], e.pessoas, e.folha, medidor(e.folha.letra), e.opcoes.feriado)
+  const comp = compor(e.meses[chave], e.pessoas, e.folha, medidor(e.folha.letra), e.opcoes.feriado, e.eventos)
   const k = 2.5
   const tela = document.createElement('canvas')
   tela.width = Math.round(comp.largura * k)
@@ -56,7 +57,7 @@ export const mapasDoMes = (e: Estado, chave: string) => [...new Set(e.meses[chav
 export function textoGrupo(e: Estado, chave: string, comMapas = false): string {
   const linhas = [`*Saídas ao campo, ${nomeMes(chave)} de ${chave.slice(0, 4)}*`], versao = versaoDe(e.meses[chave])
   if (versao) linhas.push(versao)
-  for (const d of ordenar(e.meses[chave].dias)) {
+  for (const d of semRepetir(ordenar(e.meses[chave].dias))) {
     const dia = `*${maiuscula(DIAS[diaSemana(d.data)])}, ${numeroDia(d.data)}${feriado(d.data, e.opcoes.feriado) ? ', feriado' : ''}*`
     if (d.anulado) { linhas.push('', dia, ['Sem saída', d.anulado.motivo].filter(Boolean).join(', '), ...(d.nota?.trim() ? [d.nota.trim()] : [])); continue }
     linhas.push('', d.locais.length === 1 && d.locais[0] ? `${dia}, ${d.locais[0]}` : dia)
@@ -64,6 +65,9 @@ export function textoGrupo(e: Estado, chave: string, comMapas = false): string {
       s.nomes.forEach((n, i) => linhas.push([s.hora, d.locais.length > 1 ? `${d.locais[i]},` : '', vazio(n) ? 'por atribuir' : textoNome(n, e.pessoas)].filter(Boolean).join(' ')))
     if (d.nota) linhas.push(d.nota)
   }
+  // No texto os dias sem saída aparecem sempre, diga a folha o que disser.
+  const eventos = paraAFolha(e.meses[chave], e.eventos, { mostrarEventos: true, mostrarAnulados: true })
+  if (eventos.length) linhas.push('', `*Em ${nomeMes(chave)} há também*`, ...eventos.map(linhaDoEvento))
   if (comMapas) for (const { nome, mapa } of mapasDoMes(e, chave)) linhas.push('', `*${nome}*`, mapa)
   return linhas.join('\n')
 }

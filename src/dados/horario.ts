@@ -1,6 +1,6 @@
-import { acertarDatas, diaSemana, emparelhar, feriadosDoAno, noFeriado, regraVale, somarDias, valeEm } from './calendario'
+import { acertarDatas, diaSemana, emparelhar, feriadosDoAno, inicioSemana, noFeriado, regraVale, somarDias, valeEm } from './calendario'
 import { igual } from './registos'
-import type { Datado, Dia, DiaSemana, Estado, Local, Parte, Regra, Reuniao, SaidaFeriados, TipoReuniao } from './tipos'
+import type { Datado, Dia, DiaSemana, Estado, Evento, Local, Parte, Regra, Reuniao, SaidaFeriados, TipoReuniao } from './tipos'
 
 /*
  * O horário da congregação. As reuniões, as saídas da semana, as dos feriados e as pausas. Tudo vale entre datas, por isso
@@ -137,14 +137,22 @@ export function mudarReuniao(e: Estado, qual: string | undefined, agora: Reuniao
   if (!velha || !agora || velha.dia === agora.dia || !escalas) return
   const salto = ((agora.dia - velha.dia + 10) % 7) - 3
   for (const s of e.escalas.filter((x) => x.reunioes)) for (const data of Object.keys(s.feita).sort()) {
-    if (data < prazo.desde || (prazo.ate && data > prazo.ate) || diaSemana(data) !== velha.dia || !valeEm(velha, data) || haReuniao(e, data, velha.dia)) continue
+    if (data < prazo.desde || (prazo.ate && data > prazo.ate) || diaSemana(data) !== velha.dia || !valeEm(velha, data) || haReuniao(e, data)) continue
     const nova = somarDias(data, salto), cheia = (d: string) => s.feita[d]?.some((n) => n.d || n.t)
-    if (!cheia(data) || cheia(nova) || !haReuniao(e, nova, diaSemana(nova))) continue
+    if (!cheia(data) || cheia(nova) || !haReuniao(e, nova)) continue
     s.feita[nova] = s.feita[data]
     delete s.feita[data]
   }
 }
-export const haReuniao = (e: Pick<Estado, 'reunioes'>, data: string, dia: number) => e.reunioes.some((r) => r.dia === dia && valeEm(r, data))
+export type ComReunioes = Pick<Estado, 'reunioes' | 'eventos'>
+/** O evento que tira ou muda de dia esta reunião na semana desta data. */
+export const eventoNaReuniao = (e: Pick<Estado, 'eventos'>, tipo: TipoReuniao, data: string): Evento | undefined => e.eventos.find((v) => v.reunioes?.[tipo] && inicioSemana(v.de) <= data && data <= somarDias(inicioSemana(v.ate), 6))
+/** As reuniões que há nesta data, já a contar com as semanas em que um evento as tira ou as passa para outro dia. */
+export const reunioesEm = (e: ComReunioes, data: string): Reuniao[] => [
+  ...e.reunioes.filter((r) => r.dia === diaSemana(data) && valeEm(r, data) && !eventoNaReuniao(e, r.tipo, data)),
+  ...REUNIOES.flatMap(({ v: tipo }) => (e.eventos.some((v) => v.reunioes?.[tipo] === data) ? e.reunioes.filter((r) => r.tipo === tipo && valeEm(r, data)).slice(0, 1) : [])),
+]
+export const haReuniao = (e: ComReunioes, data: string) => reunioesEm(e, data).length > 0
 
 const minutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3))
 /** Uma saída conta como duas horas. Serve para saber o que lhe calha em cima. */
@@ -152,7 +160,7 @@ const SAIDA = 120
 /** Se uma coisa que vai de uma hora a outra apanha uma saída a esta hora. */
 export const apanha = (hora: string, de: string, ate: string) => minutos(de) < minutos(hora) + SAIDA && minutos(ate) > minutos(hora)
 /** A reunião que calha em cima de uma saída, por exemplo um feriado ao domingo de manhã quando a reunião também é de manhã. */
-export const reuniaoEmCima = (e: Pick<Estado, 'reunioes'>, data: string, hora: string) => e.reunioes.find((r) => r.dia === diaSemana(data) && valeEm(r, data) && Math.abs(minutos(r.hora) - minutos(hora)) < SAIDA)
+export const reuniaoEmCima = (e: ComReunioes, data: string, hora: string) => reunioesEm(e, data).find((r) => Math.abs(minutos(r.hora) - minutos(hora)) < SAIDA)
 /** A reunião que calha em cima de uma saída da semana, nalgum dia entre estas datas em que as duas valem. */
 export const reuniaoNaSaida = (e: Pick<Estado, 'reunioes'>, r: Regra, de: string, ate: string) => e.reunioes.find((m) => m.dia === r.dia && r.horas.some((h) => Math.abs(minutos(m.hora) - minutos(h)) < SAIDA)
   && [de, r.de ?? '', m.de ?? ''].sort().at(-1)! <= [ate, r.ate ?? ate, m.ate ?? ate].sort()[0])

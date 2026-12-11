@@ -51,6 +51,8 @@ export interface OMeu {
   locais?: { id: string; nome: string; mapa?: string | null; /** Quantas. Pedem-se uma a uma e ficam guardadas no aparelho. */ fotos?: number; versao?: number }[]
   /** O grupo desta pessoa e quem o superintende. A ordem dá a cor. */
   grupo?: { nome: string; ordem: number; superintendente?: string | null; sou: boolean } | null
+  /** O que a congregação tem marcado. É de todos, por isso toda a gente vê. */
+  eventos?: unknown[]
   /** O feriado do concelho, MM-DD. */
   concelho?: string | null
 }

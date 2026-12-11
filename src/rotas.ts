@@ -18,6 +18,7 @@ const TODAS = [
   { v: 'publico', t: 'Testemunho público', i: 'turno', zona: 'servico', ajuda: 'Turnos com o expositor', precisa: ['servico'] },
   { v: 'lembretes', t: 'Lembretes', i: 'lembrete', zona: 'servico', ajuda: 'O que se repete todos os meses', precisa: ['servico'] },
   { v: 'escalas', t: 'Escalas', i: 'escala', zona: 'servico', ajuda: 'Som, indicadores, limpeza e outras', precisa: ['escalas'] },
+  { v: 'eventos', t: 'Eventos', i: 'evento', zona: 'programa', ajuda: 'Assembleias, congresso, Celebração e visitas', precisa: ['programa'] },
   { v: 'semana', t: 'Horário', i: 'semana', zona: 'programa', ajuda: 'Reuniões, saídas, feriados e locais', precisa: ['programa'] },
   { v: 'folha', t: 'Aspeto da folha', i: 'folha', zona: 'programa', ajuda: 'Título, cores e modelo do PDF', precisa: ['programa'] },
   { v: 'meses', t: 'Meses anteriores', i: 'historico', zona: 'programa', ajuda: 'Ver, comparar e trazer PDFs antigos', precisa: ['programa'] },

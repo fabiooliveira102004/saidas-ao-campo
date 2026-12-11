@@ -70,6 +70,9 @@ export const inicioSemana = (iso: string) => somarDias(iso, -((diaSemana(iso) + 
 export const ordenar = (dias: Dia[]) =>
   [...dias].sort((a, b) => a.data.localeCompare(b.data) || (a.saidas[0]?.hora ?? '').localeCompare(b.saidas[0]?.hora ?? ''))
 
+/** Um dia com saídas de dois sítios, e sem nenhuma delas, diz-se uma vez só. */
+export const semRepetir = (dias: Dia[]) => dias.filter((d, i) => !d.anulado || d.nota || !dias.some((x, k) => k < i && x.data === d.data && x.anulado?.motivo === d.anulado!.motivo))
+
 export function porSemanas(dias: Dia[]): Dia[][] {
   const semanas = new Map<string, Dia[]>()
   for (const d of ordenar(dias)) {
@@ -92,18 +95,21 @@ export function regraVale(r: Regra, iso: string): boolean {
 export const mesmosLocais = (a: string[], b: string[]) => a.length === b.length && a.every((l, i) => l === b[i])
 
 /** O que, além da semana, decide se há saída num dia. O Estado serve. */
-export type Excecoes = Pick<Estado, 'feriados' | 'pausas' | 'opcoes'>
+export type Excecoes = Pick<Estado, 'feriados' | 'pausas' | 'opcoes' | 'eventos'>
 
 /** O que está combinado para este dia, se for feriado e a congregação tiver dito como faz nos feriados. */
 export function noFeriado(h: Excecoes, iso: string) {
   const f = qualFeriado(iso, h.opcoes.feriado), como = f && h.feriados.find((x) => valeEm(x, iso))
   return como && { ...f, como, ha: !como.fora.includes(f.id) }
 }
+/** O evento que tira as saídas deste dia, por exemplo uma assembleia. */
+export const semSaidaPor = (h: Pick<Estado, 'eventos'>, iso: string) => h.eventos.find((v) => v.semSaida && v.de <= iso && iso <= v.ate)
 export const emPausa = (h: Pick<Estado, 'pausas'>, iso: string, hora: string) => h.pausas.some((p) => p.dia === diaSemana(iso) && p.parte === parteDoDia(hora) && valeEm(p, iso))
 
 /**
  * Os dias de um mês, pelo horário. Nos feriados a saída é de toda a congregação, por isso a essa hora não há outra noutro
- * sítio. Se num feriado sem saída calhasse uma do costume, o dia aparece na mesma, a dizer que não há.
+ * sítio. Se num feriado sem saída calhasse uma do costume, o dia aparece na mesma, a dizer que não há. Com um evento que
+ * tira as saídas é igual, e se for de um dia só aparece sempre, mesmo que nesse dia nunca se saísse.
  */
 export function gerarMes(chave: string, regras: Regra[], h?: Excecoes): Mes {
   const dias: Dia[] = []
@@ -125,6 +131,12 @@ export function gerarMes(chave: string, regras: Regra[], h?: Excecoes): Mes {
       por(r.locais.length ? [...r.locais] : [''], r.horas.filter((x) => !(h && emPausa(h, data, x)) && !(f?.ha && (f.como.so || f.como.horas.includes(x)))))
     if (f?.ha) por([f.como.local], f.como.horas)
     if (f && !f.ha) for (const d of dias) if (d.data === data) d.anulado = { motivo: maiuscula(f.nome) }
+    const v = h && semSaidaPor(h, data)
+    if (v) {
+      const doDia = dias.filter((d) => d.data === data)
+      for (const d of doDia) d.anulado = { motivo: v.nome }
+      if (!doDia.length && v.de === v.ate) dias.push({ id: idDe(`${data}|`), data, locais: [''], saidas: [], anulado: { motivo: v.nome } })
+    }
   }
   return { chave, dias: ordenar(dias) }
 }
@@ -156,7 +168,8 @@ export function regerarMes(antigo: Mes, regras: Regra[], h?: Excecoes, /** Os di
   const par = new Map<Dia, Dia>(), livres = new Set(antigo.dias)
   for (const serve of [(a: Dia, b: Dia) => mesmosLocais(a.locais, b.locais), (a: Dia, b: Dia) => a.locais.some((l) => l && b.locais.includes(l)), () => true])
     for (const d of novo.dias) {
-      const a = par.has(d) ? undefined : [...livres].find((x) => x.data === d.data && serve(x, d))
+      // Um dia que só diz que há um evento não fica com uma saída que se juntou à mão.
+      const a = par.has(d) ? undefined : [...livres].find((x) => x.data === d.data && (d.saidas.length || !x.saidas.length) && serve(x, d))
       if (a) { par.set(d, a); livres.delete(a) }
     }
   for (const [d, a] of par) {
@@ -177,6 +190,7 @@ export function regerarMes(antigo: Mes, regras: Regra[], h?: Excecoes, /** Os di
     else if (aMais.length) livres.add({ ...a, id: novoId(), saidas: aMais })
   }
   const ficam = [...livres]
+  novo.dias = novo.dias.filter((d) => d.saidas.length || !ficam.some((x) => x.data === d.data && x.saidas.length))
   novo.dias = ordenar([...novo.dias.filter((d) => par.has(d) || d.data >= hoje).map((d) => (par.has(d) ? d : idsLivres(d, [...par.keys(), ...ficam]))), ...ficam])
   return { ...novo, ...(antigo.evitar && { evitar: antigo.evitar }), ...(antigo.publicado && { publicado: antigo.publicado }) }
 }
@@ -201,7 +215,9 @@ export function acertarData(m: Mes, data: string, antes: Dia[], depois: Dia[], v
     if (!saidas.length) continue
     const par = [(a: Dia) => mesmosLocais(a.locais, d.locais), (a: Dia) => a.locais.some((l) => d.locais.includes(l)), (a: Dia) => a.saidas.some((s) => saidas.some((x) => x.id === s.id))].map((f) => ha.find((a) => !usados.has(a) && f(a))).find(Boolean)
     if (par) usados.add(par)
-    const anulado = d.anulado ?? (antes.some((x) => x.anulado) ? undefined : par?.anulado)
+    // O que alguém tirou à mão continua tirado, mesmo que entretanto passe por lá um evento. Se o motivo é o mesmo, é dele.
+    const aMao = antes.some((x) => x.anulado) ? par?.anulado?.antes : par?.anulado?.motivo
+    const anulado = d.anulado ? { motivo: d.anulado.motivo, ...(aMao !== undefined && aMao !== d.anulado.motivo && { antes: aMao }) } : aMao !== undefined ? { motivo: aMao } : undefined
     const id = par?.id ?? (m.dias.some((x) => x.id === d.id) ? novoId() : d.id)
     novos.push({ id, data, locais: d.locais, saidas, ...(par?.nota && { nota: par.nota }), ...(anulado && { anulado }) })
   }
@@ -212,6 +228,12 @@ export function acertarData(m: Mes, data: string, antes: Dia[], depois: Dia[], v
     const junto = novos.find((n) => mesmosLocais(n.locais, d.locais))
     if (junto) junto.saidas = [...junto.saidas, ...minhas].sort((a, b) => a.hora.localeCompare(b.hora))
     else novos.push({ ...d, id: usados.has(d) ? novoId() : d.id, saidas: minhas })
+  }
+  // Um dia sem nenhuma saída, só a dizer o que há. O do evento vai e vem com ele, e o que se escreveu à mão fica.
+  if (!novos.length) {
+    const so = depois.find((d) => !d.saidas.length), tinha = ha.find((d) => !d.saidas.length)
+    if (so) novos.push({ ...so, id: tinha?.id ?? (m.dias.some((x) => x.id === so.id) ? novoId() : so.id), ...(tinha?.nota && { nota: tinha.nota }) })
+    else if (tinha && !antes.some((d) => !d.saidas.length)) novos.push(tinha)
   }
   m.dias = ordenar([...m.dias.filter((d) => d.data !== data), ...novos])
 }
