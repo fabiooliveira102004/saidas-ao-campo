@@ -5,10 +5,12 @@ import { mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
 import { entra, SAIDAS } from '../dados/participa'
 import { novaPessoa } from '../dados/pessoas'
+import { razoesDe } from '../dados/porque'
 import type { Nome } from '../dados/tipos'
 import { usePode } from '../rotas'
 import { Botao, dizer, Janela, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
+import { Razoes } from './Proposta'
 
 export interface Lugar { diaId: string; saidaId: string; indice: number }
 
@@ -27,6 +29,7 @@ export function EscolherNome({ chave, lugar, fechar }: { chave: string; lugar: L
   const filtrada = lista.filter((c) => simples(c.pessoa.nome).includes(simples(procura)))
   // Quem não costuma dirigir também se pode escolher, mas só aparece se for procurado ou pedido.
   const outros = e.pessoas.filter((p) => !entra(p, SAIDAS) && simples(p.nome).includes(simples(procura))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
+  const daApp = atual?.a ? e.pessoas.find((p) => p.id === atual.d) : undefined
   const exato = e.pessoas.some((p) => simples(p.nome) === simples(procura))
 
   const por = (n: Nome) => {
@@ -50,6 +53,7 @@ export function EscolherNome({ chave, lugar, fechar }: { chave: string; lugar: L
       fechar={fechar}
       rodape={!vazio(atual) && <Botao tipo="leve" onClick={() => por({})}>Deixar por atribuir</Botao>}
     >
+      {daApp && !procura && <div className="porque-este"><h3>Porquê {daApp.nome}</h3><p className="razoes"><Razoes l={razoesDe(e, dia, saida, lugar.indice, lista)} /></p></div>}
       <input
         className="procura" type="search" autoFocus={comTeclado} value={procura} placeholder="Procurar ou escrever outro nome" aria-label="Procurar ou escrever outro nome"
         onChange={(ev) => setProcura(ev.target.value)}

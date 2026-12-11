@@ -3,7 +3,7 @@ import { entra, SAIDAS } from '../dados/participa'
 import { respostaDe } from '../dados/respostas'
 import { esquecerAusencias } from '../dados/servico'
 import { chaveMes, criarMes, deIso, DIAS, diasNoMes, dizerFeriado, feriado, inicioSemana, maiuscula, MESES, mesDe, nomeMes, novoId, numeroDia, ordenar, paraIso, parteDoDia, porSemanas, regerarMes, somarDias, somarMeses, tituloMes } from '../dados/calendario'
-import { distribuir, textoNome, vazio, verificar, type Aviso } from '../dados/distribuir'
+import { distribuir, largarDaApp, textoNome, vazio, verificar, type Aviso } from '../dados/distribuir'
 import { pausaEm, tirarPausa } from '../dados/horario'
 import { desfazer, mudar, useEstado, useLoja } from '../dados/loja'
 import type { Dia, Mes } from '../dados/tipos'
@@ -17,8 +17,9 @@ import { useNuvem } from '../dados/nuvem'
 import { ir, usePode } from '../rotas'
 import { Mudancas, RecuperarMes, VersoesAntigas } from './Mudancas'
 import { Partilhar } from './Partilhar'
+import { dizEvitados, PorqueProposta, QuemEvitar, Roda, useSorteio, type Sorteio } from './Proposta'
 
-type Aberto = { t: 'nome'; lugar: Lugar } | { t: 'dia'; id: string } | { t: 'partilhar' } | { t: 'mais' } | { t: 'mudancas' } | { t: 'antigos' } | null
+type Aberto = { t: 'nome'; lugar: Lugar } | { t: 'dia'; id: string } | { t: 'partilhar' } | { t: 'mais' } | { t: 'mudancas' } | { t: 'antigos' } | { t: 'evitar' } | { t: 'porque' } | null
 
 export function MudarMes({ chave, setChave }: { chave: string; setChave: (c: string) => void }) {
   return (
@@ -48,12 +49,25 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
   const avisos = useMemo(() => verificar(e, chave), [e, chave])
   const faltas = avisos.filter((a) => a.nivel === 'falta')
   const alertas = avisos.filter((a) => a.nivel !== 'falta')
-  useEffect(() => { setVerAvisos(false); setAberto(null) }, [chave])
+  const { sorteio, comecar, saltar } = useSorteio()
+  useEffect(() => { setVerAvisos(false); setAberto(null); saltar() }, [chave]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** Antes de o mês existir, quem não se quer na proposta. Depois fica guardado no próprio mês. */
+  const [evitar, setEvitar] = useState<{ chave: string; l: string[] }>()
+  const evitados = mes ? mes.evitar ?? [] : evitar?.chave === chave ? evitar.l : []
 
   const outraProposta = () => {
     const r = distribuir(e, chave, 1 + (Date.now() % 99991))
     mudar((x) => { x.meses[chave] = r.mes })
-    dizer('Outra proposta. O que escolheste à mão ficou.', true)
+    comecar(undefined, r.mes, () => dizer('Outra proposta. O que escolheste à mão ficou.', true))
+  }
+  /** Refaz tudo o que a app tinha escolhido, já sem essas pessoas, para o conjunto continuar equilibrado. */
+  const semEles = (l: string[]) => {
+    const m = structuredClone(mes)
+    largarDaApp(m)
+    if (l.length) m.evitar = l; else delete m.evitar
+    const r = distribuir({ ...e, meses: { ...e.meses, [chave]: m } }, chave)
+    mudar((x) => { x.meses[chave] = r.mes })
+    comecar(undefined, r.mes, () => dizer(`${l.length ? dizEvitados(e, l) : 'Já não se evita ninguém'}.${r.porResolver ? ` Faltam ${r.porResolver} sem ninguém livre.` : ''}`, true))
   }
   const porPublico = () => {
     const antes = mes?.publicado
@@ -63,7 +77,7 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
   }
 
   const preencher = (criar = false) => {
-    const base = criar ? { ...e, meses: { ...e.meses, [chave]: criarMes(e, chave, paraIso(new Date())) } } : e
+    const base = criar ? { ...e, meses: { ...e.meses, [chave]: { ...criarMes(e, chave, paraIso(new Date())), ...(evitados.length && { evitar: evitados }) } } } : e
     const r = distribuir(base, chave)
     if (!criar && !r.preenchidos) {
       dizer(e.pessoas.length ? 'Ninguém está livre para os lugares que faltam.' : 'Diz primeiro quem dirige, em Pessoas.')
@@ -72,7 +86,8 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
     // Ao criar um mês aproveita-se para esquecer ausências com mais de um ano.
     mudar((x) => { x.meses[chave] = r.mes; if (criar) esquecerAusencias(x) })
     const nomes = r.preenchidos === 1 ? '1 nome distribuído' : `${r.preenchidos} nomes distribuídos`
-    dizer(r.porResolver ? `${nomes}. Faltam ${r.porResolver} sem ninguém livre.` : `${nomes}.`, true)
+    if (criar) scrollTo({ top: 0 })
+    comecar(criar ? undefined : mes, r.mes, () => dizer(r.porResolver ? `${nomes}. Faltam ${r.porResolver} sem ninguém livre.` : `${nomes}.`, true))
   }
 
   const irPara = (a: Aviso) => {
@@ -84,7 +99,12 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
     })
   }
 
-  if (!mes) return <MesPorFazer chave={chave} setChave={setChave} criar={() => preencher(true)} soDias={() => mudar((x) => { x.meses[chave] = criarMes(x, chave, paraIso(new Date())); esquecerAusencias(x) })} />
+  if (!mes) return (
+    <>
+      <MesPorFazer chave={chave} setChave={setChave} criar={() => preencher(true)} soDias={() => mudar((x) => { x.meses[chave] = { ...criarMes(x, chave, paraIso(new Date())), ...(evitados.length && { evitar: evitados }) }; esquecerAusencias(x) })} evitados={evitados} evitar={() => setAberto({ t: 'evitar' })} />
+      {aberto?.t === 'evitar' && <QuemEvitar chave={chave} valor={evitados} botao="Guardar" aceitar={(l) => setEvitar({ chave, l })} fechar={() => setAberto(null)} />}
+    </>
+  )
 
   const como = situacao(mes), mudou = como === 'mudado' ? diferencas(mes, e.pessoas).length : 0
   const semanas = porSemanas(mes.dias)
@@ -92,9 +112,10 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
   const total = mes.dias.filter((d) => !d.anulado).reduce((n, d) => n + d.saidas.reduce((k, s) => k + s.nomes.length, 0), 0)
   /** As que já passaram e ficaram em branco. Não são para resolver, mas também não se diz que estão todas. */
   const semNome = mes.dias.some((d) => !d.anulado && d.saidas.some((s) => s.nomes.some(vazio)))
+  const daApp = mes.dias.some((d) => !d.anulado && d.saidas.some((s) => s.nomes.some((n) => n.a))), dirigem = e.pessoas.filter((p) => p.ativo && entra(p, SAIDAS)).map((p) => p.nome)
   const folha = (
-    <Folha concelho={e.opcoes.feriado} mes={mes} pessoas={e.pessoas} cfg={e.folha} destaque={destaque}
-      tocar={(z) => setAberto(z.saidaId ? { t: 'nome', lugar: { diaId: z.diaId, saidaId: z.saidaId, indice: z.indice! } } : { t: 'dia', id: z.diaId })} />
+    <Folha concelho={e.opcoes.feriado} mes={sorteio ? sorteio.mes(mes) : mes} pessoas={e.pessoas} cfg={e.folha} destaque={destaque}
+      tocar={(z) => { saltar(); setAberto(z.saidaId ? { t: 'nome', lugar: { diaId: z.diaId, saidaId: z.saidaId, indice: z.indice! } } : { t: 'dia', id: z.diaId }) }} />
   )
 
   return (
@@ -115,7 +136,9 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
             <button type="button" aria-pressed={vista === 'folha'} onClick={() => setVista('folha')}>Folha</button>
           </div>
         )}
-        <div className="ponto-situacao">
+        {sorteio ? (
+          <div className="ponto-situacao a-escolher"><p className="estado-mes" role="status"><span className="medida" style={{ '--p': sorteio.parte } as React.CSSProperties} />A escolher quem dirige</p></div>
+        ) : <div className="ponto-situacao">
           {faltas.length ? (
             <p className="estado-mes falta"><span className="medida" style={{ '--p': (total - faltas.length) / Math.max(total, 1) } as React.CSSProperties} />{faltas.length === 1 ? 'Falta 1 dirigente' : `Faltam ${faltas.length} dirigentes`} em {total}</p>
           ) : (
@@ -123,14 +146,20 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
           )}
           {como === 'publicado' && <span className="situacao">Publicado a {dataCurta(mes.publicado!.quando)}</span>}
           {como === 'mudado' && <button type="button" className="situacao" onClick={() => setAberto({ t: 'mudancas' })}>{!mudou ? 'Há mudanças por publicar' : mudou === 1 ? '1 mudança por publicar' : `${mudou} mudanças por publicar`}</button>}
-          {como === 'rascunho' && mes.dias.some((d) => d.saidas.some((s) => s.nomes.some((n) => n.a))) && <button type="button" className="ligacao" onClick={outraProposta}>Outra proposta</button>}
           {alertas.length > 0 && (
             <button type="button" className="ver-avisos" aria-expanded={verAvisos} onClick={() => setVerAvisos(!verAvisos)}>
               <Icone n="aviso" t={20} />{alertas.length === 1 ? '1 aviso' : `${alertas.length} avisos`}<Icone n="baixo" t={18} />
             </button>
           )}
-        </div>
-        {verAvisos && alertas.length > 0 && (
+          {como === 'rascunho' && dirigem.length > 0 && (
+            <div className="da-proposta">
+              {daApp && <button type="button" aria-label="Porquê estes nomes" onClick={() => setAberto({ t: 'porque' })}><Icone n="porque" t={18} />Porquê</button>}
+              {daApp && <button type="button" onClick={outraProposta}><Icone n="distribuir" t={18} />Outra proposta</button>}
+              <button type="button" aria-pressed={evitados.length > 0} aria-label={evitados.length ? `${dizEvitados(e, evitados)}. Mudar` : 'Evitar alguém na proposta'} title={dizEvitados(e, evitados) || undefined} onClick={() => setAberto({ t: 'evitar' })}><Icone n="evitar" t={18} />{evitados.length ? `${evitados.length} de fora` : 'Evitar'}</button>
+            </div>
+          )}
+        </div>}
+        {verAvisos && !sorteio && alertas.length > 0 && (
           <ul className="avisos">{alertas.map((a, i) => <li key={i}><button type="button" className={a.nivel} onClick={() => irPara(a)}>{a.texto}<Icone n="direita" t={18} /></button></li>)}</ul>
         )}
         {(largo || vista === 'dias') && (
@@ -141,8 +170,8 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
                 <section key={seg}>
                   <h2>{intervalo(seg, dom)}</h2>
                   {s.map((d) => (
-                    <LinhaDia key={d.id} dia={d} chave={chave} avisos={alertas} piscar={piscar === d.id} destacar={setDestaque}
-                      nome={(saidaId, indice) => setAberto({ t: 'nome', lugar: { diaId: d.id, saidaId, indice } })} editar={() => setAberto({ t: 'dia', id: d.id })} />
+                    <LinhaDia key={d.id} dia={d} chave={chave} avisos={sorteio ? [] : alertas} sorteio={sorteio} dirigem={dirigem} piscar={piscar === d.id} destacar={setDestaque}
+                      nome={(saidaId, indice) => { saltar(); setAberto({ t: 'nome', lugar: { diaId: d.id, saidaId, indice } }) }} editar={() => setAberto({ t: 'dia', id: d.id })} />
                   ))}
                 </section>
               )
@@ -158,6 +187,8 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
 
       {aberto?.t === 'nome' && <EscolherNome chave={chave} lugar={aberto.lugar} fechar={() => setAberto(null)} />}
       {aberto?.t === 'dia' && <EditarDia key={aberto.id} chave={chave} diaId={aberto.id} fechar={() => setAberto(null)} />}
+      {aberto?.t === 'evitar' && <QuemEvitar chave={chave} valor={evitados} botao={daApp ? 'Refazer a proposta' : 'Fazer a proposta'} aceitar={semEles} fechar={() => setAberto(null)} />}
+      {aberto?.t === 'porque' && <PorqueProposta chave={chave} abrir={(lugar) => setAberto({ t: 'nome', lugar })} fechar={() => setAberto(null)} />}
       {aberto?.t === 'partilhar' && <Partilhar chave={chave} fechar={() => setAberto(null)} />}
       {aberto?.t === 'mudancas' && <Mudancas chave={chave} fechar={() => setAberto(null)} publicar={porPublico} />}
       {aberto?.t === 'antigos' && <VersoesAntigas chave={chave} fechar={() => setAberto(null)} />}
@@ -165,6 +196,7 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
         <Janela titulo={tituloMes(chave)} fechar={() => setAberto(null)}>
           <div className="menu">
             <button type="button" disabled={!podeDesfazer} onClick={() => { desfazer(); dizer('Voltei atrás uma mudança.') }}><Icone n="desfazer" /><span>Desfazer a última mudança</span></button>
+            {como !== 'rascunho' && daApp && <button type="button" onClick={() => setAberto({ t: 'porque' })}><Icone n="porque" /><span>Porquê estes nomes<small>Como a app escolheu quem dirige</small></span></button>}
             <button type="button" onClick={() => {
               const id = novoId()
               const hoje = new Date()
@@ -193,7 +225,7 @@ function intervalo(a: string, b: string) {
   return x.getMonth() === y.getMonth() ? `${x.getDate()} a ${y.getDate()} de ${MESES[y.getMonth()]}` : `${x.getDate()} de ${MESES[x.getMonth()]} a ${y.getDate()} de ${MESES[y.getMonth()]}`
 }
 
-function LinhaDia({ dia, chave, avisos, nome, editar, piscar, destacar }: { dia: Dia; chave: string; avisos: Aviso[]; nome: (s: string, i: number) => void; editar: () => void; piscar: boolean; destacar: (id?: string) => void }) {
+function LinhaDia({ dia, chave, avisos, nome, editar, piscar, destacar, sorteio, dirigem }: { sorteio?: Sorteio; dirigem: string[]; dia: Dia; chave: string; avisos: Aviso[]; nome: (s: string, i: number) => void; editar: () => void; piscar: boolean; destacar: (id?: string) => void }) {
   const e = useEstado()
   const f = feriado(dia.data, e.opcoes.feriado)
   const varios = dia.locais.length > 1
@@ -212,10 +244,11 @@ function LinhaDia({ dia, chave, avisos, nome, editar, piscar, destacar }: { dia:
             <time>{s.hora}</time>
             <div className="nomes">
               {s.nomes.map((n, i) => {
+                if (sorteio?.porVir(s.id, i)) return <button type="button" key={i} className="nome-botao a-rodar" onClick={() => nome(s.id, i)}>{varios && <small>{dia.locais[i] || 'Sem local'}</small>}<Roda nomes={dirigem} /></button>
                 const alerta = avisos.find((a) => a.saidaId === s.id && a.indice === i)
                 const confirmou = !alerta && !!n.d && !!respostaDe(e.respostas, { data: dia.data, hora: s.hora, saida: s.id, indice: i }, n.d)?.pode
                 return (
-                  <button type="button" key={i} className={`nome-botao ${vazio(n) ? 'vazio' : ''} ${alerta ? alerta.nivel : ''}`} onClick={() => nome(s.id, i)}>
+                  <button type="button" key={i} className={`nome-botao ${sorteio && n.a ? 'assentou' : ''} ${vazio(n) ? 'vazio' : ''} ${alerta ? alerta.nivel : ''}`} onClick={() => nome(s.id, i)}>
                     {varios && <small>{dia.locais[i] || 'Sem local'}</small>}
                     <span key={textoNome(n, e.pessoas)} className="escrito-lista">{vazio(n) ? 'Escolher quem dirige' : textoNome(n, e.pessoas)}</span>
                     {alerta && <em><Icone n="aviso" t={16} />{alerta.curto}</em>}
@@ -232,7 +265,7 @@ function LinhaDia({ dia, chave, avisos, nome, editar, piscar, destacar }: { dia:
   )
 }
 
-function MesPorFazer({ chave, setChave, criar, soDias }: { chave: string; setChave: (c: string) => void; criar: () => void; soDias: () => void }) {
+function MesPorFazer({ chave, setChave, criar, soDias, evitados, evitar }: { chave: string; setChave: (c: string) => void; criar: () => void; soDias: () => void; evitados: string[]; evitar: () => void }) {
   const e = useEstado()
   const ligada = useNuvem().ligacao === 'dentro'
   const podePessoas = usePode('pessoas'), ha = e.pessoas.some((p) => entra(p, SAIDAS))
@@ -251,6 +284,7 @@ function MesPorFazer({ chave, setChave, criar, soDias }: { chave: string; setCha
             <h2>{maiuscula(nomeMes(chave))} ainda não está feito</h2>
             <p>{aMeio ? 'A partir de hoje' : 'Pelo horário'} {n === 1 ? 'é 1 dia' : `são ${n} dias`} de saída. {ha ? 'A app pode já escolher quem dirige, e depois mudas o que quiseres.' : 'Ainda não há ninguém marcado para dirigir.'}</p>
             {verao && <Interruptor rotulo="Há saída ao sábado à tarde" ajuda={`Se em ${nomeMes(chave)} não houver, por causa do calor, desliga.`} valor={!pausa} mudar={(v) => mudar((x) => { if (v) tirarPausa(x, 6, 'tardes', de, ate, novoId); else x.pausas.push({ id: novoId(), dia: 6, parte: 'tardes', de, ate }) })} />}
+            {ha && <button type="button" className="evitar-antes" aria-pressed={evitados.length > 0} onClick={evitar}><span><strong>{evitados.length ? dizEvitados(e, evitados) : 'Evitar alguém'}</strong><small>{evitados.length ? 'Toca para mudar' : `Quem não queres na proposta de ${nomeMes(chave)}`}</small></span><Icone n="direita" t={20} /></button>}
             <div className="botoes">
               {ha ? <Botao tipo="forte" icone="distribuir" onClick={criar}>Criar já com os nomes</Botao> : podePessoas && <Botao tipo="forte" icone="pessoas" onClick={() => ir('pessoas')}>Juntar pessoas</Botao>}
               <Botao onClick={soDias}>Criar só os dias</Botao>

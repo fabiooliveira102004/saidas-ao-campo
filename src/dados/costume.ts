@@ -16,8 +16,8 @@ const POUCAS_DA_PESSOA = 4, POUCAS_DO_SITIO = 6
 
 export interface Costumes { /** Quantas saídas houve em cada sítio e parte da semana. */ total: Map<string, number>; /** Por pessoa e sítio. */ feitas: Map<string, number>; /** Todas as de cada pessoa. */ pessoa: Map<string, number>; tudo: number; /** Quantas fez quem tem cada nomeação, em todas e nos feriados. */ nomeacao: Map<string, number>; nosFeriados: Map<string, number>; feriados: number }
 
-const vagaDe = (data: string, hora: string) => `${diaSemana(data)} ${parteDoDia(hora)}`
-const casaDe = (local: string | undefined) => `casa ${simples(local ?? '')}`
+export const vagaDe = (data: string, hora: string) => `${diaSemana(data)} ${parteDoDia(hora)}`
+export const casaDe = (local: string | undefined) => `casa ${simples(local ?? '')}`
 
 /** Ancião, servo ministerial ou nenhuma. */
 export const nomeacaoDe = (p: Pessoa, cargos: Cargo[]) => p.cargos.find((c) => cargos.find((x) => x.id === c)?.tipo === 'nomeacao') ?? ''

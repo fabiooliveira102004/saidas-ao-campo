@@ -179,5 +179,6 @@ function lerDias(chave: string, x: unknown): Dia[] {
 export function lerMes(chave: string, x: unknown): Mes {
   const m = objeto(x) ? x : {}
   const p = objeto(m.publicado) ? { quando: texto(m.publicado.quando), dias: lerDias(chave, m.publicado.dias), ...(texto(m.publicado.desde) && { desde: texto(m.publicado.desde) }) } : undefined
-  return { chave, dias: lerDias(chave, m.dias), ...(p ? { publicado: p } : {}) }
+  const evitar = [...new Set(lista(m.evitar).map((i) => texto(i)).filter(Boolean))]
+  return { chave, dias: lerDias(chave, m.dias), ...(evitar.length && { evitar }), ...(p ? { publicado: p } : {}) }
 }

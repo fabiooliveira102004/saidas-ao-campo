@@ -21,6 +21,14 @@ export function trocarNomes(e: Estado, f: (n: Nome) => Nome) {
 /** Um nome reconhece-se pela forma, por isso uma lista nova com nomes já fica incluída. */
 const eNome = (x: object): x is Nome => { const c = Object.keys(x); return c.length > 0 && c.every((k) => k === 'd' || k === 't' || k === 'a') && (!('d' in x) || typeof x.d === 'string') && (!('t' in x) || typeof x.t === 'string') }
 
+/** Nos meses em que se pediu para evitar esta pessoa. */
+function trocarEvitados(e: Estado, sai: string, fica?: string) {
+  for (const m of Object.values(e.meses)) if (m.evitar?.includes(sai)) {
+    const l = [...new Set(m.evitar.flatMap((x) => (x !== sai ? [x] : fica ? [fica] : [])))]
+    if (l.length) m.evitar = l; else delete m.evitar
+  }
+}
+
 /** As saídas, os turnos e as escalas que a pessoa ainda tem pela frente. */
 function lugaresPorVir(e: Estado, id: string, hoje: string) {
   const listas = [
@@ -46,6 +54,7 @@ export function tirarPessoa(e: Estado, id: string, hoje = paraIso(new Date())) {
   trocarNomes(e, (n) => (n.d === id ? { t: p.nome } : n))
   e.pessoas = e.pessoas.filter((x) => x.id !== id)
   e.respostas = e.respostas.filter((r) => r.pessoa !== id)
+  trocarEvitados(e, id)
   for (const g of e.grupos) { if (g.responsavel === id) delete g.responsavel; if (g.ajudante === id) delete g.ajudante }
 }
 
@@ -65,6 +74,7 @@ export function juntarPessoas(e: Estado, fica: string, sai: string) {
   for (const g of e.grupos) { if (g.responsavel === sai) g.responsavel = fica; if (g.ajudante === sai) g.ajudante = fica }
   e.pessoas = e.pessoas.filter((p) => p.id !== sai)
   e.respostas = e.respostas.filter((r) => r.pessoa !== sai)
+  trocarEvitados(e, sai, fica)
 }
 
 /**

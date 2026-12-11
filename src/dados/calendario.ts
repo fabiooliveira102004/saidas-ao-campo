@@ -178,7 +178,7 @@ export function regerarMes(antigo: Mes, regras: Regra[], h?: Excecoes, /** Os di
   }
   const ficam = [...livres]
   novo.dias = ordenar([...novo.dias.filter((d) => par.has(d) || d.data >= hoje).map((d) => (par.has(d) ? d : idsLivres(d, [...par.keys(), ...ficam]))), ...ficam])
-  return antigo.publicado ? { ...novo, publicado: antigo.publicado } : novo
+  return { ...novo, ...(antigo.evitar && { evitar: antigo.evitar }), ...(antigo.publicado && { publicado: antigo.publicado }) }
 }
 
 /**

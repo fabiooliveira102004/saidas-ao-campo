@@ -110,6 +110,8 @@ export interface Dia {
 export interface Mes {
   chave: string
   dias: Dia[]
+  /** Quem a proposta deste mês deixa de fora. À mão pode-se escolher na mesma. */
+  evitar?: string[]
   /** Como estava quando foi publicado. É isto que os outros veem, e não o rascunho. */
   publicado?: { quando: string; dias: Dia[]; /** A primeira vez, se depois disso houve mudanças publicadas. */ desde?: string }
 }

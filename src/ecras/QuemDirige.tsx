@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { DIAS, deIso, maiuscula, nomeMes, numeroDia, paraIso, partesMes } from '../dados/calendario'
-import type { Uso } from '../dados/distribuir'
+import { dizNovo, type Uso } from '../dados/distribuir'
 import { useEstado } from '../dados/loja'
 import { participacaoNasSaidas, type Comparado, type Linha } from '../dados/participacao'
 import { Botao, Janela, Opcoes, useLargo } from '../ui/base'
@@ -50,14 +50,14 @@ export function QuemDirige() {
 }
 
 function Barra({ l, max, abrir }: { l: Linha; max: number; abrir: () => void }) {
-  const f = l.feitas.length, m = l.marcadas.length, dito = `${l.pessoa.nome}. Dirigiu ${vezes(f)}${m ? ` e tem ${m} ${m === 1 ? 'marcada' : 'marcadas'}` : ''}. Cabiam-lhe cerca de ${inteiro(l.cabiam)}.`
+  const f = l.feitas.length, m = l.marcadas.length, dito = `${l.pessoa.nome}. Dirigiu ${vezes(f)}${m ? ` e tem ${m} ${m === 1 ? 'marcada' : 'marcadas'}` : ''}. ${l.novo ? `${dizNovo(l.novo)}.` : `Cabiam-lhe cerca de ${inteiro(l.cabiam)}.`}`
   return (
     <li>
       <button type="button" onClick={abrir} aria-label={dito} title={dito}>
-        <span className="nome">{l.pessoa.nome}</span>
+        <span className="nome">{l.pessoa.nome}{l.novo && <small>{dizNovo(l.novo)}</small>}</span>
         <span className="barra" aria-hidden="true" style={{ '--max': max } as React.CSSProperties}>
           {f > 0 && <i className="feita" style={{ '--n': f } as React.CSSProperties} />}{m > 0 && <i className="marcada" style={{ '--n': m } as React.CSSProperties} />}
-          <i className="cabia" style={{ '--n': l.cabiam } as React.CSSProperties} />
+          {!l.novo && <i className="cabia" style={{ '--n': l.cabiam } as React.CSSProperties} />}
         </span>
         <b aria-hidden="true">{f + m}</b>
       </button>
@@ -74,7 +74,7 @@ function Detalhe({ l, poucas, fechar, abrir }: { l: Linha; poucas: boolean; fech
   const n = l.feitas.length + l.marcadas.length
   return (
     <Janela titulo={l.pessoa.nome} sub={n ? [l.feitas.length && `Dirigiu ${vezes(l.feitas.length)}`, l.marcadas.length && `${l.feitas.length ? 'tem' : 'Tem'} ${l.marcadas.length} ${l.marcadas.length === 1 ? 'marcada' : 'marcadas'}`].filter(Boolean).join(' e ') : 'Não dirigiu nenhuma saída neste período'} fechar={fechar} rodape={<Botao tipo="leve" onClick={abrir}>Abrir a ficha</Botao>}>
-      {!poucas && <p>Pelos dias em que pode, cabiam-lhe cerca de {inteiro(l.cabiam)}.{l.comparado === 'menos' ? ' Tem dirigido menos do que os outros.' : l.comparado === 'mais' ? ' Tem dirigido mais do que os outros.' : ''}</p>}
+      {l.novo ? <p>{dizNovo(l.novo)}, por isso ainda não se compara com os outros.</p> : !poucas && <p>Pelos dias em que pode, cabiam-lhe cerca de {inteiro(l.cabiam)}.{l.comparado === 'menos' ? ' Tem dirigido menos do que os outros.' : l.comparado === 'mais' ? ' Tem dirigido mais do que os outros.' : ''}</p>}
       {l.marcadas.length > 0 && <div className="datas-dele"><h3>Marcadas</h3><ul>{l.marcadas.map(linha)}</ul></div>}
       {l.feitas.length > 0 && <div className="datas-dele"><h3>Já dirigiu</h3><ul>{[...l.feitas].reverse().map(linha)}</ul></div>}
     </Janela>

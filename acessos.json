@@ -1,5 +1,5 @@
 {
-  "formato": 3,
+  "formato": 4,
   "acessos": {
     "programa": { "nome": "Fazer o programa", "ajuda": "Meses, horário, aspeto da folha e ausências" },
     "pessoas": { "nome": "Tratar das pessoas", "ajuda": "Criar e mudar pessoas, cargos e grupos" },
