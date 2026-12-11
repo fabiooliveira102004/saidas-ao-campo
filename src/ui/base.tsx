@@ -26,12 +26,15 @@ const aoAbrir = new Set<() => void>()
 const porJanelas = (l: HTMLDialogElement[]) => { janelas = l; aoAbrir.forEach((f) => f()) }
 
 /** Janela. No telemóvel sobe de baixo, no computador aparece ao centro. */
+/** Abre por cima de tudo. O foco fica na janela e não no X, que no iPhone aparecia com uma moldura, como se estivesse escolhido. */
+export function abrirPorCima(d: HTMLDialogElement) { if (!d.open) d.showModal(); d.focus() }
+
 export function Janela({ titulo, sub, fechar, children, rodape, larga, fim, antes }: { titulo: string; sub?: string; fechar: () => void; children: ReactNode; rodape?: ReactNode; larga?: boolean; /** null tira o botão Concluído. */ fim?: null; /** Corre antes de fechar. Se devolver false a janela fica aberta. */ antes?: () => Promise<boolean> | boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   const premiuFora = useRef(false)
   useEffect(() => {
     const d = ref.current!
-    if (!d.open) d.showModal()
+    abrirPorCima(d)
     porJanelas([...janelas, d])
     return () => porJanelas(janelas.filter((x) => x !== d))
   }, [])
@@ -46,7 +49,7 @@ export function Janela({ titulo, sub, fechar, children, rodape, larga, fim, ante
   }
   return (
     <dialog
-      ref={ref} className={`janela ${larga ? 'larga' : ''}`} aria-label={titulo}
+      ref={ref} className={`janela ${larga ? 'larga' : ''}`} aria-label={titulo} tabIndex={-1}
       onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); void sair() }}
       onPointerDown={(e) => { premiuFora.current = e.target === e.currentTarget }}
       onClick={(e) => { if (e.target === e.currentTarget && premiuFora.current) void sair() }}

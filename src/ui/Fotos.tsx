@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BotaoIcone } from './base'
+import { abrirPorCima, BotaoIcone } from './base'
 import { Icone } from './Icone'
 
 /** Um sítio que não é na rua. Não tem mapa nem fotografias, tem um link para entrar. */
@@ -21,12 +21,12 @@ export function VerFotos({ nome, fotos, inicio = 0, fechar }: { nome: string; fo
   const ref = useRef<HTMLDialogElement>(null), rolo = useRef<HTMLDivElement>(null)
   const [i, setI] = useState(inicio)
   useEffect(() => {
-    if (!ref.current!.open) ref.current!.showModal()
+    abrirPorCima(ref.current!)
     rolo.current!.scrollLeft = inicio * rolo.current!.clientWidth
   }, [inicio])
   const ir = (n: number) => { if (n >= 0 && n < fotos.length) rolo.current!.scrollTo({ left: n * rolo.current!.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }
   return (
-    <dialog ref={ref} className="visor" aria-label={`Fotografias, ${nome}`}
+    <dialog ref={ref} className="visor" aria-label={`Fotografias, ${nome}`} tabIndex={-1}
       onCancel={(ev) => { ev.stopPropagation(); ev.preventDefault(); fechar() }}
       onKeyDown={(ev) => { if (ev.key === 'ArrowRight') { ev.preventDefault(); ir(i + 1) } else if (ev.key === 'ArrowLeft') { ev.preventDefault(); ir(i - 1) } }}>
       <div className="visor-topo"><strong>{nome}{fotos.length > 1 && <small aria-live="polite">{i + 1} de {fotos.length}</small>}</strong><BotaoIcone icone="fechar" rotulo="Fechar" onClick={fechar} /></div>

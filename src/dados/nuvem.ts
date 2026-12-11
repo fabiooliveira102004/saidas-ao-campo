@@ -288,6 +288,8 @@ export function ligarNuvem() {
 export async function entrou(nova?: { levar: boolean; eu?: Pessoa }) {
   const antes = nuvem.sessao?.eu, daCongregacao = nuvem.sessao?.congregacao
   const s = await pedir<Sessao>('GET', '/sessao')
+  // Um navegador que recusa cookies aceita a palavra-passe e esquece logo a entrada. Nada do que cá está se pode apagar por isso.
+  if (!s.ligado) throw new Error('Entraste, mas este navegador não guardou a entrada. Vê nas definições dele se os cookies estão bloqueados, ou abre a app noutro.')
   // A mesma pessoa a voltar a entrar, mesmo que lhe tenham mudado o email. O que mudou entretanto neste aparelho ainda segue para o servidor.
   if (antes && antes.pessoa === s.eu?.pessoa && daCongregacao === s.congregacao) {
     guardarSessao(s)

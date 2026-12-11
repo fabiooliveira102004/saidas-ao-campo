@@ -29,6 +29,14 @@ describe('ligação ao servidor', () => {
     expect(pedidos.filter((x) => x === '/sincronizar').length).toBeLessThanOrEqual(5)
     expect(nuvemAtual().aReceber).toBe(false)
   })
+  it('um navegador que não guarda a entrada diz isso, e não apaga o que está no aparelho', async () => {
+    responder = () => json({ ligado: false })
+    const { entrou, nuvemAtual } = await import('../src/dados/nuvem'), { novaPessoa } = await import('../src/dados/pessoas'), { estadoAtual, substituir } = await import('../src/dados/loja'), { estadoVazio } = await import('../src/dados/inicial')
+    substituir({ ...estadoVazio(), pessoas: [novaPessoa('Abel Moura')] })
+    await expect(entrou()).rejects.toThrow('cookies')
+    expect(nuvemAtual().ligacao).not.toBe('dentro')
+    expect(estadoAtual().pessoas.map((p) => p.nome)).toEqual(['Abel Moura'])
+  })
   it('numa congregação nova, a pessoa que a criou segue logo no primeiro pedido', async () => {
     const enviados: string[] = []
     responder = (c, corpo) => { if (c === '/sessao') return json(sessao); enviados.push(...corpo.mudancas.map((m: any) => `${m.tipo}/${m.id}`)); return json({ ate: 9, acessos: 'x', tudo: true, novos: corpo.mudancas.map((m: any) => ({ tipo: m.tipo, id: m.id, versao: 9, dados: m.dados })), conflitos: [] }) }
