@@ -147,6 +147,31 @@ public class RegistosTestes(Servidor s)
     }
 
     [Fact]
+    public async Task Cada_um_sabe_o_seu_grupo_e_quem_o_superintende_e_nada_dos_outros_grupos()
+    {
+        var pai = s.NovoAparelho();
+        await pai.Criar();
+        var ana = await pai.ComConta(s, "ana");
+        Assert.Null((await ana.Bem(Get, "/meu"))["grupo"]);
+        await pai.Trocar(("pessoa", "rui", 0, new { nome = "Rui Dias" }), ("pessoa", "eva", 0, new { nome = "Eva do outro grupo" }),
+            ("grupo", "a", 0, new { nome = "Grupo 10", responsavel = "eva" }), ("grupo", "b", 0, new { nome = "Grupo 9", responsavel = "rui" }), ("grupo", "c", 0, new { nome = "Grupo 2" }));
+        var ficha = (await Novo(pai))["novos"]!.AsArray().Single(x => (string)x!["id"]! == "ana")!;
+        await pai.Trocar(("pessoa", "ana", (long)ficha["versao"]!, new { nome = "Ana da Prova", grupo = "b" }));
+        var r = await ana.Bem(Get, "/meu");
+        var g = r["grupo"]!;
+        // Pela ordem dos números é o segundo, e é isso que lhe dá a cor.
+        Assert.Equal(("Grupo 9", 1, "Rui Dias", false), ((string)g["nome"]!, (int)g["ordem"]!, (string)g["superintendente"]!, (bool)g["sou"]!));
+        Assert.DoesNotContain("Grupo 10", r.ToJsonString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Eva", r.ToJsonString(), StringComparison.Ordinal);
+
+        // Passa a cuidar do Grupo 2. É esse o grupo dela, mesmo que a ficha ainda diga outro.
+        var c2 = (await Novo(pai))["novos"]!.AsArray().Single(x => (string)x!["tipo"]! == "grupo" && (string)x["id"]! == "c")!;
+        await pai.Trocar(("grupo", "c", (long)c2["versao"]!, new { nome = "Grupo 2", responsavel = "ana" }));
+        g = (await ana.Bem(Get, "/meu"))["grupo"]!;
+        Assert.Equal(("Grupo 2", 0, true), ((string)g["nome"]!, (int)g["ordem"]!, (bool)g["sou"]!));
+    }
+
+    [Fact]
     public async Task Quem_so_ve_recebe_o_publicado_e_nada_dos_outros()
     {
         var pai = s.NovoAparelho();

@@ -10,13 +10,14 @@ import { Horario } from './ecras/Horario'
 import { Inicio, Porta } from './ecras/Inicio'
 import { Lembretes } from './ecras/Lembretes'
 import { Meses } from './ecras/Meses'
-import { Meu } from './ecras/Meu'
+import { grupoDoMeu, Meu, useMeu } from './ecras/Meu'
 import { Pessoas } from './ecras/Pessoas'
 import { Programa } from './ecras/Programa'
 import { Publico } from './ecras/Publico'
 import { Territorios } from './ecras/Territorios'
 import { chaveMes, mesDe } from './dados/calendario'
 import { distribuir } from './dados/distribuir'
+import { oMeuGrupo } from './dados/grupos'
 import { eExemplo, estadoExemplo, estadoVazio, regrasPadrao, tarefasPadrao } from './dados/inicial'
 import { desfazer, mudar, refazer, useLoja } from './dados/loja'
 import { editor, podeTudo, sincronizar, soContas, useNuvem, verSessao } from './dados/nuvem'
@@ -24,6 +25,7 @@ import { ir, podeVer, ROTAS, useEcra, type Ecra } from './rotas'
 import { Botao, BotaoIcone, dizer, EscolherFicheiro, Recado } from './ui/base'
 import { Icone, type NomeIcone } from './ui/Icone'
 import { Marca } from './ui/Marca'
+import { QuemSou } from './ui/QuemSou'
 
 interface DoEcra { chave: string; setChave: (c: string) => void; abrirMes: (c?: string) => void }
 /** O que cada rota mostra. O TypeScript não deixa nenhuma de fora. */
@@ -86,6 +88,9 @@ function Trabalho() {
   const e = loja.atual
   const abrirMes = (c?: string) => { if (c) setChave(c); ir('programa') }
   const ligada = n.ligacao === 'dentro'
+  // Quem só administra as contas não recebe os grupos, e o dele vem do servidor. Nos outros sai daqui, para mudar logo que se mude.
+  const { meu } = useMeu(soContas(n)), eu = ligada ? e.pessoas.find((p) => p.id === n.sessao?.eu?.pessoa) : undefined
+  const quemSou = (classe: string) => eu && <QuemSou classe={classe} nome={eu.nome} grupo={soContas(n) ? grupoDoMeu(meu) : oMeuGrupo(e, eu.id)} abrir={() => ir('conta')} />
   const pode = (v: Ecra) => { const r = ROTAS.find((x) => x.v === v); return !r || podeVer(r, n) }
   const virgem = pode('programa') && !e.regras.length && !Object.keys(e.meses).length && e.pessoas.length <= (ligada ? 1 : 0)
 
@@ -115,6 +120,7 @@ function Trabalho() {
     <div className="app">
       <nav aria-label="Principal">
         <div className="marca"><Marca /><span>Saídas ao Campo</span></div>
+        {quemSou('so-barra')}
         {rotas.filter((r) => r.zona === 'topo').map((r) => item(r.v, r.t, r.i, ve === r.v))}
         {servico.length > 0 && item('servico', 'Serviço', 'servico', zona === 'servico', 'so-estreito')}
         {resto.length > 0 && item('mais', 'Mais', 'outros', ['programa', 'app', 'mais'].includes(zona), 'so-estreito')}
@@ -125,6 +131,8 @@ function Trabalho() {
           {!soContas(n) && <BotaoIcone icone="refazer" rotulo="Refazer" disabled={!loja.futuro.length} onClick={refazer} />}
         </div>
       </nav>
+      <div className="corpo">
+      {quemSou('so-estreito')}
       <main key={ve}>
         {!ligada && eExemplo(e) && <div className="faixa exemplo" role="status"><Icone n="aviso" t={20} /><span><strong>Isto é um exemplo.</strong> As pessoas são inventadas e nada disto é a sério.</span><Botao onClick={() => { mudar((x) => { Object.assign(x, estadoVazio()) }); dizer('Saíste do exemplo.', true) }}>Sair do exemplo</Botao></div>}
         {loja.falhaGuardar && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />O aparelho não deixou guardar a última mudança. Guarda uma cópia já, em Cópias.</p>}
@@ -133,6 +141,7 @@ function Trabalho() {
         {(zona === 'servico' || zona === 'programa' || zona === 'app') && ve !== 'programa' && ve !== 'servico' && <a className="voltar so-estreito" href={zona === 'servico' ? '#servico' : '#mais'}><Icone n="esquerda" t={18} />{zona === 'servico' ? 'Serviço' : 'Mais'}</a>}
         <Ecra chave={chave} setChave={setChave} abrirMes={abrirMes} />
       </main>
+      </div>
       <Recado />
     </div>
   )

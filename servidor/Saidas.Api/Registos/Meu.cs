@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Saidas.Api.Contas;
 using Saidas.Api.Dados;
@@ -15,7 +16,7 @@ public sealed record PedidoResposta(string? Mes, string? Saida, int Indice, bool
 /// O que qualquer pessoa com conta vê. Só os programas já publicados, com os nomes que lá estão, e as coisas dela.
 /// Ausências, emails e cargos dos outros nunca saem daqui.
 /// </summary>
-internal static class Meu
+internal static partial class Meu
 {
     public static void Mapear(RouteGroupBuilder api)
     {
@@ -32,7 +33,7 @@ internal static class Meu
     {
         var eu = c.Eu();
         var eMeu = eu.Conta.PessoaId;
-        var registos = await bd.Registos.AsNoTracking().Where(r => r.CongregacaoId == eu.Congregacao && r.Dados != null && (r.Tipo == "mes" || r.Tipo == "pessoa" || (r.Tipo == "geral" && (r.Id == "folha" || r.Id == "opcoes")) || r.Tipo == "ausencia" || r.Tipo == "resposta" || r.Tipo == "escala" || r.Tipo == "turno" || r.Tipo == "local" || r.Tipo == "tarefa" || r.Tipo == "territorio")).ToListAsync();
+        var registos = await bd.Registos.AsNoTracking().Where(r => r.CongregacaoId == eu.Congregacao && r.Dados != null && (r.Tipo == "mes" || r.Tipo == "pessoa" || (r.Tipo == "geral" && (r.Id == "folha" || r.Id == "opcoes")) || r.Tipo == "ausencia" || r.Tipo == "resposta" || r.Tipo == "escala" || r.Tipo == "turno" || r.Tipo == "local" || r.Tipo == "tarefa" || r.Tipo == "territorio" || r.Tipo == "grupo")).ToListAsync();
         var lidos = registos.ToLookup(r => r.Tipo, r => (r.Id, r.Versao, Dados: JsonNode.Parse(r.Dados!)!));
         var recente = Recente(relogio);
         var meses = lidos["mes"].Where(m => string.CompareOrdinal(m.Id, recente) >= 0 && m.Dados["publicado"]?["dias"] is JsonArray).Select(m => new { chave = m.Id, quando = Texto(m.Dados["publicado"]!["quando"]), desde = Texto(m.Dados["publicado"]!["desde"]), dias = m.Dados["publicado"]!["dias"] }).OrderBy(m => m.chave, StringComparer.Ordinal).ToList();
@@ -56,9 +57,25 @@ internal static class Meu
             tambem = lidos["escala"].SelectMany(x => DaEscala(x.Dados, eMeu)).Concat(lidos["turno"].SelectMany(x => DoTurno(x.Dados, eMeu))).Where(x => string.CompareOrdinal(x.Data, desde) >= 0).OrderBy(x => x.Data, StringComparer.Ordinal).Take(40),
             lembretes = lidos["tarefa"].Where(t => DeQuem(t.Dados, eMeu, osMeusCargos)).Select(t => { t.Dados["id"] = t.Id; return t.Dados; }),
             territorios = lidos["territorio"].Select(t => (t.Dados, Entrega: (t.Dados["entregas"] as JsonArray ?? []).OfType<JsonObject>().Where(x => Texto(x["voltou"]) is null).MaxBy(x => Texto(x["saiu"]), StringComparer.Ordinal))).Where(t => t.Entrega is not null && E(t.Entrega["quem"], eMeu)).Select(t => new { numero = Texto(t.Dados["numero"]) ?? "", nome = Texto(t.Dados["nome"]) ?? "", saiu = Texto(t.Entrega!["saiu"]) }),
+            grupo = OGrupo([.. lidos["grupo"].Select(g => (g.Id, g.Dados))], eMeu, lidos["pessoa"].ToLookup(p => p.Id, p => p.Dados)),
             locais = lidos["local"].Where(l => sitios.Contains(Nome(l.Dados["nome"]))).Select(l => new { id = l.Id, nome = Texto(l.Dados["nome"]), mapa = Texto(l.Dados["mapa"]), fotos = (l.Dados["fotos"] as JsonArray)?.Count ?? 0, versao = l.Versao }),
         };
     }
+
+    private sealed record OMeuGrupo(string Nome, int Ordem, string? Superintendente, bool Sou);
+    /// <summary>O grupo da pessoa e quem o superintende, e mais nada. Quem cuida de um grupo é desse grupo, diga a ficha o que disser.</summary>
+    private static OMeuGrupo? OGrupo((string Id, JsonNode Dados)[] grupos, string eu, ILookup<string, JsonNode> pessoas)
+    {
+        // A mesma ordem da app, em que o Grupo 10 vem depois do 9. É ela que dá a cor.
+        var l = grupos.OrderBy(g => Numeros().Replace(Texto(g.Dados["nome"]) ?? "", m => m.Value.PadLeft(9, '0')), StringComparer.OrdinalIgnoreCase).ThenBy(g => g.Id, StringComparer.Ordinal).ToArray();
+        var i = Array.FindIndex(l, g => Texto(g.Dados["responsavel"]) == eu || Texto(g.Dados["ajudante"]) == eu);
+        if (i < 0 && Texto(pessoas[eu].FirstOrDefault()?["grupo"]) is { } meu) i = Array.FindIndex(l, g => g.Id == meu);
+        if (i < 0) return null;
+        var quem = Texto(l[i].Dados["responsavel"]);
+        return new(Texto(l[i].Dados["nome"]) ?? "", i, quem is null ? null : Texto(pessoas[quem].FirstOrDefault()?["nome"]), quem == eu);
+    }
+    [GeneratedRegex(@"\d{1,9}")]
+    private static partial Regex Numeros();
 
     /// <summary>Quem não trata do programa vê do mês passado para a frente. Quem dirigiu há meses já não lhe diz respeito.</summary>
     private static string Recente(TimeProvider relogio) => relogio.GetUtcNow().AddDays(-1).AddMonths(-1).ToString("yyyy-MM", CultureInfo.InvariantCulture);

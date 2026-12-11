@@ -10,7 +10,7 @@ import { LISTAS } from '../src/dados/listas'
 import { abrirCopia, juntarPessoas, novaPessoa, parecida, tirarPessoa } from '../src/dados/pessoas'
 import { diferencas, publicar, situacao } from '../src/dados/publicar'
 import { corDoCargo } from '../src/dados/cargos'
-import { acabarGrupo, darPapel, mudarDeGrupo, pessoasDoGrupo, semGrupo, trocarCargo } from '../src/dados/grupos'
+import { acabarGrupo, darPapel, mudarDeGrupo, oMeuGrupo, pessoasDoGrupo, semGrupo, trocarCargo } from '../src/dados/grupos'
 import { lerCargo } from '../src/dados/leitores'
 import { aplicar, igual, juntar, lerRegisto, montar, registos } from '../src/dados/registos'
 import { dataParaVisita, grupoSeguinte, livres, marcarTarefa, mesATratar, mudarDia, situacaoTerritorio, tarefasDoMes } from '../src/dados/servico'
@@ -362,6 +362,16 @@ describe('grupos da congregação', () => {
     darPapel(e, 'g1', 'responsavel', 'B')
     expect(e.grupos[0]).toEqual({ id: 'g1', nome: 'Grupo 1', responsavel: 'B' })
     expect([p(e, 'A').cargos, p(e, 'A').grupo, p(e, 'B').cargos]).toEqual([[], 'g1', ['superintendente-grupo']])
+  })
+  it('a barra diz o grupo de quem está a usar a app e quem o superintende, e acompanha as mudanças', () => {
+    const e = com()
+    expect(oMeuGrupo(e, 'C')).toBeNull()
+    darPapel(e, 'g2', 'responsavel', 'A')
+    mudarDeGrupo(e, 'C', 'g2')
+    expect(oMeuGrupo(e, 'C')).toMatchObject({ nome: 'Grupo 2', superintendente: 'A', sou: false })
+    expect(oMeuGrupo(e, 'A')).toMatchObject({ nome: 'Grupo 2', superintendente: 'A', sou: true })
+    darPapel(e, 'g2', 'responsavel', undefined)
+    expect(oMeuGrupo(e, 'C')?.superintendente).toBeUndefined()
   })
   it('mudar de grupo larga o papel, e quem já tinha o cargo cuida do grupo onde entra', () => {
     const e = com()

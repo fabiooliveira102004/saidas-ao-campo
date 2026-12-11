@@ -7,7 +7,6 @@ import { useNuvem } from '../dados/nuvem'
 import { diferencas, situacao } from '../dados/publicar'
 import { DO_SERVICO, DOS_TERRITORIOS, donoDaTarefa, donoDoCargo, eMeu, type Dono } from '../dados/responsavel'
 import { dataParaVisita, grupoSeguinte, marcarTarefa, mesATratar, proximaVisita, proximos, situacaoTerritorio, tarefasDoMes } from '../dados/servico'
-import { primeiroNome } from '../dados/nomes'
 import { podeVer, ROTAS, ir, usePode, type Ecra } from '../rotas'
 import { Botao, BotaoIcone, dizer } from '../ui/base'
 import { Icone } from '../ui/Icone'
@@ -73,11 +72,10 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   for (const x of tarefas) if (!eMeu(x.dono, eu)) deles.push({ dono: x.dono!, texto: x.tarefa.titulo, ajuda: x.quando, abrir: () => setLembrete(x.tarefa.id) })
   if (parados.length && !territoriosMeus) deles.push({ dono: dosTerritorios!, texto: textoParados, ajuda: 'Há mais de quatro meses com a mesma pessoa', abrir: () => ir('territorios') })
   const ocartao = ve('programa') && servicoMeu, nadaMeu = !minhas.length && !(servicoMeu && (visita || semVisita)) && !(territoriosMeus && parados.length)
-  const aMinha = e.pessoas.find((p) => p.id === eu)
 
   return (
     <div className="pagina inicio">
-      {!ocartao && ve('programa') && <header className="ola"><h1>{aMinha ? `Olá, ${primeiroNome(aMinha.nome)}` : 'Olá'}</h1><p>{maiuscula(DIAS[deIso(hoje).getDay()])}, {numeroDia(hoje)} de {MESES[deIso(hoje).getMonth()]}</p></header>}
+      {!ocartao && ve('programa') && <header className="ola"><h1>{maiuscula(DIAS[deIso(hoje).getDay()])}, {numeroDia(hoje)} de {MESES[deIso(hoje).getMonth()]}</h1></header>}
       {servicoMeu && urgentes.length > 0 && (
         <section className="precisa" aria-label="Precisa de ti">
           <ul className="tratar">

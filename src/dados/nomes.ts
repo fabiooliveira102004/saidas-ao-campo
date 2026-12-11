@@ -3,9 +3,6 @@ import type { Pessoa } from './tipos'
 /** Sem acentos, sem maiúsculas e sem espaços a mais. Só para comparar. */
 export const simples = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
 
-/** Para cumprimentar. */
-export const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] ?? ''
-
 /**
  * A mesma palavra com uma gralha, como "Adalbeto" e "Adalberto". As palavras curtas têm de ser iguais, e a última letra
  * não conta como gralha, porque Fernando e Fernanda ou Manuel e Manuela são pessoas diferentes.

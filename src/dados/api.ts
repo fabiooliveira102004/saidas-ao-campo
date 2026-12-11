@@ -49,6 +49,8 @@ export interface OMeu {
   territorios?: { numero: string; nome: string; saiu?: string | null }[]
   /** Onde ficam os sítios dos programas publicados. */
   locais?: { id: string; nome: string; mapa?: string | null; /** Quantas. Pedem-se uma a uma e ficam guardadas no aparelho. */ fotos?: number; versao?: number }[]
+  /** O grupo desta pessoa e quem o superintende. A ordem dá a cor. */
+  grupo?: { nome: string; ordem: number; superintendente?: string | null; sou: boolean } | null
   /** O feriado do concelho, MM-DD. */
   concelho?: string | null
 }

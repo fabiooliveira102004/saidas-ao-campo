@@ -19,6 +19,12 @@ export function pessoasDoGrupo(e: Estado, g: Grupo): Pessoa[] {
   const peso = (p: Pessoa) => (p.id === g.responsavel ? 0 : p.id === g.ajudante ? 1 : 2)
   return e.pessoas.filter((p) => grupoDe(e, p)?.id === g.id).sort((a, b) => peso(a) - peso(b) || a.nome.localeCompare(b.nome, 'pt'))
 }
+/** O grupo de quem está a usar a app, com quem o superintende. É o que aparece na barra. */
+export interface MeuGrupo { nome: string; cor: Cor; superintendente?: string; /** É a própria pessoa. */ sou: boolean }
+export function oMeuGrupo(e: Estado, pessoa: string): MeuGrupo | null {
+  const p = e.pessoas.find((x) => x.id === pessoa), g = p && grupoDe(e, p)
+  return g ? { nome: g.nome, cor: corDoGrupo(e, g.id), superintendente: e.pessoas.find((x) => x.id === g.responsavel)?.nome, sou: g.responsavel === pessoa } : null
+}
 export const semGrupo = (e: Estado) => e.pessoas.filter((p) => !grupoDe(e, p))
 
 /** O cargo acompanha o papel, para não se ter de dizer a mesma coisa em dois sítios. */

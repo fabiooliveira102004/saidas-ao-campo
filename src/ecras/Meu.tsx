@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { pedir, type OMeu } from '../dados/api'
 import { deIso, DIAS, diasEntre, feriado, maiuscula, MESES, nomeMes, numeroDia, paraIso, tituloMes, quandoE } from '../dados/calendario'
+import { corNumero } from '../dados/cores'
+import type { MeuGrupo } from '../dados/grupos'
 import { estadoVazio } from '../dados/inicial'
 import { lerFolha, lerMes, lerTarefa, mapaCerto } from '../dados/leitores'
 import { novaPessoa } from '../dados/pessoas'
@@ -15,25 +17,28 @@ import { Botao, dizer, Recado } from '../ui/base'
 import { eZoom, LogoZoom, VerFotos } from '../ui/Fotos'
 import { Icone } from '../ui/Icone'
 import { Marca } from '../ui/Marca'
+import { QuemSou } from '../ui/QuemSou'
 import { ContaEu } from './ContaEu'
 import { Ausencias } from './Pessoas'
 
 const CHAVE = 'saidas-meu'
 const lido = (): OMeu | undefined => { try { return JSON.parse(localStorage.getItem(CHAVE) ?? 'null') ?? undefined } catch { return undefined } }
 
-/** Guarda-se a última resposta, para se ver o programa mesmo sem internet. */
-export function useMeu() {
+/** Guarda-se a última resposta, para se ver o programa mesmo sem internet. Com `sim` a falso não pede nada. */
+export function useMeu(sim = true) {
   const [meu, setMeu] = useState(lido)
   const [falhou, setFalhou] = useState(false)
   const ler = () => pedir<OMeu>('GET', '/meu').then((m) => { setMeu(m); setFalhou(false); try { localStorage.setItem(CHAVE, JSON.stringify(m)) } catch { /* só não fica para quando não houver rede */ } }, () => setFalhou(true))
   useEffect(() => {
+    if (!sim) return
     void ler()
     const f = () => { if (document.visibilityState === 'visible') void ler() }
     document.addEventListener('visibilitychange', f)
     return () => document.removeEventListener('visibilitychange', f)
-  }, [])
+  }, [sim])
   return { meu, falhou, ler }
 }
+export const grupoDoMeu = (meu: OMeu | undefined): MeuGrupo | null | undefined => (meu?.grupo ? { nome: meu.grupo.nome, cor: corNumero(meu.grupo.ordem), superintendente: meu.grupo.superintendente ?? undefined, sou: meu.grupo.sou } : meu && meu.grupo === null ? null : undefined)
 
 const locaisDoMeu = (meu: OMeu) => ({ locais: (meu.locais ?? []).map((l) => ({ id: l.id, nome: l.nome, mapa: mapaCerto(l.mapa) })) })
 
@@ -170,7 +175,7 @@ export function Meu() {
   if (conta) return <div className="so-ver"><header><button type="button" className="ligacao" onClick={() => setConta(false)}>Voltar ao programa</button></header><main><ContaEu nome={nome} /></main><Recado /></div>
   return (
     <div className="so-ver">
-      <header><Marca /><strong>Saídas ao Campo</strong><button type="button" className="ligacao" onClick={() => setConta(true)}>{nome?.split(' ')[0] || 'Conta'}</button></header>
+      <header><Marca /><QuemSou nome={nome || 'A minha conta'} grupo={grupoDoMeu(meu)} abrir={() => setConta(true)} /></header>
       <main><ParaMim meu={meu} falhou={falhou} ler={ler} /></main>
       <Recado />
     </div>
