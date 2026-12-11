@@ -10,6 +10,7 @@ import { igual } from '../dados/registos'
 import type { Estado, Pausa, Reuniao, SaidaFeriados, TipoReuniao } from '../dados/tipos'
 import { ir, usePode } from '../rotas'
 import { Botao, BotaoIcone, Campo, dizer, EscolherFicheiro, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
+import { eZoom, VerFotos } from '../ui/Fotos'
 import { lerFoto } from '../ui/foto'
 import { Icone } from '../ui/Icone'
 import { LocaisConhecidos } from './EditarDia'
@@ -63,7 +64,7 @@ export function EditarFeriados({ como, quando, fechar }: { como?: SaidaFeriados;
     return true
   }
   return (
-    <Janela titulo="Saída nos feriados" sub="É de toda a congregação, e não de um grupo." antes={guardar} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => (como ? setPergunta('tirar') : fechar())}>{como ? 'Deixar de haver' : 'Não juntar'}</Botao>}>
+    <Janela titulo="Saída nos feriados" sub="É de toda a congregação, e não de grupos." antes={guardar} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => (como ? setPergunta('tirar') : fechar())}>{como ? 'Deixar de haver' : 'Não juntar'}</Botao>}>
       <Grupo rotulo="Horas"><ListaHoras horas={f.horas} por={(i, v) => setF({ ...f, horas: f.horas.map((h, k) => (k === i ? v : h)) })} tirar={(i) => setF({ ...f, horas: f.horas.filter((_, k) => k !== i) })} juntar={() => setF({ ...f, horas: [...f.horas, '14:30'] })} /></Grupo>
       <Campo rotulo="Local"><input type="text" list="locais" value={f.local} placeholder="Nome do local" onChange={(ev) => setF({ ...f, local: ev.target.value })} /></Campo>
       <LocaisConhecidos />
@@ -111,6 +112,8 @@ export function EditarLocal({ nome, onde, usado, quando, fechar }: { nome: strin
   const l = localDe(e, nome)
   const [texto, setTexto] = useState(l?.mapa ?? '')
   const [mudou, setMudou] = useState(false)
+  const [ver, setVer] = useState<number>()
+  const zoom = eZoom(nome)
   const certo = endereco(texto), mau = !!texto.trim() && !certo
   const [chama, setChama] = useState(nome), novo = chama.trim()
   const repetido = novo !== nome && locaisEmUso(e, '').some((x) => x.nome !== nome && simples(x.nome) === simples(novo))
@@ -145,20 +148,21 @@ export function EditarLocal({ nome, onde, usado, quando, fechar }: { nome: strin
         <input type="text" value={chama} maxLength={60} aria-invalid={repetido || undefined} onChange={(ev) => setChama(ev.target.value)} />
         {repetido && <small className="fora">Já há um local com este nome. Se passaram para lá, toca em Mudou de sítio.</small>}
       </Campo>
-      <Campo rotulo="Link do mapa" ajuda={mau ? undefined : 'No Google Maps, toca em Partilhar e copia o link. Cola-o aqui.'}>
-        <input type="url" inputMode="url" value={texto} placeholder="https://maps.app.goo.gl/" aria-invalid={mau || undefined} onChange={(ev) => setTexto(ev.target.value)} onBlur={guardar} />
+      <Campo rotulo={zoom ? 'Link para entrar' : 'Link do mapa'} ajuda={mau ? undefined : zoom ? 'Quem tem conta na app pode abri-lo. Deixa vazio se preferires enviar o link à parte.' : 'No Google Maps, toca em Partilhar e copia o link. Cola-o aqui.'}>
+        <input type="url" inputMode="url" value={texto} placeholder={zoom ? 'https://zoom.us/j/' : 'https://maps.app.goo.gl/'} aria-invalid={mau || undefined} onChange={(ev) => setTexto(ev.target.value)} onBlur={guardar} />
         {mau && <small className="fora">Isto não parece um link. Tem de começar por https.</small>}
       </Campo>
-      {certo && <a className="botao leve abrir-mapa" href={certo} target="_blank" rel="noopener noreferrer"><Icone n="mapa" t={20} /><span>Abrir no mapa</span></a>}
-      <Grupo rotulo="Fotografias" ajuda="Para quem lá vai pela primeira vez reconhecer o sítio. Não aparecem na folha.">
-        {fotos.length > 0 && <ul className="fotos">{fotos.map((f, i) => <li key={f.slice(-40)}><img src={f} alt={`${nome}, fotografia ${i + 1}`} /><BotaoIcone icone="fechar" rotulo={`Tirar a fotografia ${i + 1}`} onClick={() => { mudarFotos((x) => x.filter((y) => y !== f)); dizer('Fotografia tirada.', true) }} /></li>)}</ul>}
+      {certo && <a className="botao leve abrir-mapa" href={certo} target="_blank" rel="noopener noreferrer"><Icone n={zoom ? 'sair' : 'mapa'} t={20} /><span>{zoom ? 'Entrar no Zoom' : 'Abrir no mapa'}</span></a>}
+      {(!zoom || fotos.length > 0) && <Grupo rotulo="Fotografias" ajuda="Para quem lá vai pela primeira vez reconhecer o sítio. Não aparecem na folha.">
+        {fotos.length > 0 && <ul className="fotos">{fotos.map((f, i) => <li key={f.slice(-40)}><button type="button" aria-label={`Ver a fotografia ${i + 1} em grande`} onClick={() => setVer(i)}><img src={f} alt="" /></button><BotaoIcone icone="fechar" rotulo={`Tirar a fotografia ${i + 1}`} onClick={() => { mudarFotos((x) => x.filter((y) => y !== f)); dizer('Fotografia tirada.', true) }} /></li>)}</ul>}
         {fotos.length < MAX_FOTOS && <EscolherFicheiro icone="imagem" aceita="image/*" escolher={(f) => lerFoto(f).then((x) => mudarFotos((y) => [...y.filter((z) => z !== x), x].slice(0, MAX_FOTOS)), () => dizer('Não deu para abrir essa fotografia.'))}>{fotos.length ? 'Juntar outra' : 'Juntar uma fotografia'}</EscolherFicheiro>}
-      </Grupo>
+      </Grupo>}
       {usado && (e.grupos.length > 0 ? (
         <Grupo rotulo="Grupos que saem daqui" ajuda={grupos.length ? 'A proposta escolhe entre as pessoas destes grupos, e só vai buscar outra se nenhuma puder.' : 'Sem nenhum escolhido, pode dirigir aqui qualquer pessoa.'}>
           <EscolherGrupos rotulo="Grupos que saem daqui" ativos={grupos} tocar={(g, sai) => mudar((x) => porGrupoEm(x, g, nome, sai, { de: quando.de, ate: quando.ate, futuro: !!quando.inicio }, novoId))} />
         </Grupo>
       ) : <Grupo rotulo="Grupos que saem daqui"><p className="nada">Cria primeiro os grupos da congregação.</p><Botao tipo="leve" icone="grupos" onClick={() => ir('grupos')}>Ir para os grupos</Botao></Grupo>)}
+      {ver !== undefined && <VerFotos nome={nome} fotos={fotos} inicio={ver} fechar={() => setVer(undefined)} />}
       {mudou && <MudarLocal nome={nome} onde={onde} quando={quando} voltar={() => setMudou(false)} feito={fechar} />}
     </Janela>
   )

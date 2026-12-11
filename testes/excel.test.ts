@@ -51,6 +51,26 @@ describe('programas antigos em PDF', () => {
     expect(l.mes.dias[0].saidas[0].nomes).toEqual([{ t: 'Bartolomeu Exemplo da Silva' }])
     expect(l.duvidas).toHaveLength(1)
   })
+  it('percebe os feriados, as assembleias, outro sítio no mesmo dia e as faixas entre dias', () => {
+    const l = lerPrograma([
+      t('SAÍDAS AO CAMPO - MARÇO 2026', 200, 50),
+      t('TERÇA-FEIRA FERIADO', 70, 100), t('SALÃO REINO/ZOOM', 310, 100, 90), t('3', 90, 118), t('09.30', 150, 118), t('Rui Dias', 330, 118),
+      t('QUINTA-FEIRA', 80, 136), t('JW CONF', 330, 136), t('5', 90, 154), t('15:00', 150, 154), t('Ivo Reis', 330, 154),
+      t('Visita do circuito 10 a 13', 200, 190),
+      t('SÁBADO', 80, 226), t('14', 90, 244), t('Assembleia de circuito', 187, 244),
+      t('DOMINGO', 80, 262), t('CASA NORTE', 240, 262), t('CASA SUL', 400, 262), t('SALÃO REINO', 900, 900), t('15', 90, 288), t('09:30', 150, 280), t('Rui Dias', 240, 280), t('Ivo Reis', 400, 280), t('JW CONF CAMPANHA', 240, 298), t('15:00', 150, 316), t('Rui Dias', 330, 316),
+    ])!
+    expect(l.mes.dias.map((d) => [d.data.slice(8), d.locais, d.anulado?.motivo ?? d.saidas.map((s) => [s.hora, s.nomes.map((n) => n.t)]), d.nota])).toEqual([
+      ['03', ['Salão Reino/Zoom'], [['09:30', ['Rui Dias']]], undefined],
+      ['05', ['JW Conf'], [['15:00', ['Ivo Reis']]], 'Visita do circuito 10 a 13'],
+      ['14', [''], 'Assembleia de circuito', undefined],
+      ['15', ['Casa Norte', 'Casa Sul'], [['09:30', ['Rui Dias', 'Ivo Reis']]], undefined],
+      ['15', ['JW Conf'], [['15:00', ['Rui Dias']]], 'Campanha'],
+    ])
+    expect(l.nomes).toEqual(['Ivo Reis', 'Rui Dias'])
+    // O que está longe, no fim da folha, não se sabe o que é. Diz-se.
+    expect(l.duvidas.join()).toContain('SALÃO REINO')
+  })
   it('um dia que não percebe nunca desaparece calado', () => {
     const l = lerPrograma([t('SETEMBRO 2026', 200, 50), ...dia('Quinta-feira', '3', '15:00', [], 100), ...dia('Sábado', '5', 'manhã', [], 140), t('Domingo', 80, 180), t('Sem saída, Congresso', 300, 180), t('6', 90, 195)])!
     expect(l.mes.dias.map((d) => d.data)).toEqual(['2026-09-03', '2026-09-06'])

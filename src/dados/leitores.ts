@@ -92,6 +92,7 @@ export function lerTarefa(x: unknown): Tarefa {
     id: id(t.id), titulo: curto(t.titulo, 200), ...(d ? { data: d } : { dia: Math.max(1, Math.min(31, Math.trunc(Number(t.dia)) || 1)) }),
     meses: lista(t.meses).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 12), feitas: lista(t.feitas).filter((f) => /^\d{4}-\d{2}$/.test(texto(f))) as string[],
     ...(!d && /^\d{4}-\d{2}$/.test(texto(t.desde)) && { desde: texto(t.desde) }),
+    ...(objeto(t.quem) && (t.quem.d || t.quem.t) ? { quem: lerNome(t.quem) } : texto(t.cargo) && { cargo: curto(t.cargo, 60) }),
   }
 }
 export function lerEscala(x: unknown): Escala {

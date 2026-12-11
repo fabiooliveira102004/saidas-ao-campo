@@ -1,3 +1,4 @@
+import { costumes, foraDoCostume, foraDoFeriado, nomeacaoDe, type Costumes } from './costume'
 import { entra, SAIDAS } from './participa'
 import { respostaDe } from './respostas'
 import { deIso, diaSemana, diasEntre, inicioSemana, juntarPalavras, paraIso, parteDoDia, partesMes } from './calendario'
@@ -61,12 +62,12 @@ export interface Candidato {
   noMes: number
   /** Saídas nos seis meses anteriores. */
   recentes: number
-  /** Quantas dessas foram neste mesmo dia da semana e hora. */
-  iguais: number
   /** Data da saída mais próxima antes desta. */
   ultima?: string
   mesmoDia: boolean
   mesmaSemana: boolean
+  /** Pelos programas já feitos, quase nunca sai nesta altura. Diz qual. */
+  estranho?: string
   /** Não é de nenhum dos grupos que saem deste lugar. Diz de qual é. */
   deFora?: string
 }
@@ -75,20 +76,29 @@ export interface Candidato {
 const MEMORIA = 6
 
 /** O que se sabe de um lugar antes de olhar para as pessoas. */
-interface DoLugar { /** Os grupos que saem dali. Sem nenhum, é de todos. */ grupos: string[]; feriado: boolean }
+interface DoLugar { /** Os grupos que saem dali. Sem nenhum, é de todos. */ grupos: string[]; feriado: boolean; /** É uma casa, com grupos dela, mesmo que nenhum desses grupos dirija. */ casa: boolean }
 function doLugar(e: Estado, dia: Dia, saida: Saida, indice: number): DoLugar {
   const g = gruposDoLugar(e, dia, indice, saida.hora)
   // Enquanto ninguém desses grupos dirigir saídas, a casa é de todos. Senão eram todos de fora e isso não ajudava a escolher.
   const grupos = e.pessoas.some((d) => entra(d, SAIDAS) && g.includes(grupoDe(e, d)?.id ?? '')) ? g : []
-  return { grupos, feriado: eDoFeriado(e, dia, saida.hora) }
+  return { grupos, feriado: eDoFeriado(e, dia, saida.hora), casa: g.length > 0 }
 }
 
 /** Quem é de outro grupo só vai quando não há ninguém livre dos grupos dali. Pesa mais do que tudo o resto junto. */
 const OUTRO_GRUPO = 5000
+/**
+ * Quanto pesa fugir ao costume. Foi acertado a refazer seis meses já feitos só com o que havia antes de cada um. Com isto a
+ * proposta põe as pessoas onde elas costumam ir, e sem isto só o fazia em metade dos lugares.
+ */
+const COSTUME = 160
+/** E quanto pesa repetir a mesma altura da semana, para cada um ir variando entre os sítios do costume. */
+const VARIAR = 10
+/** A partir daqui já se pode dizer que a pessoa não costuma ir. */
+const ESTRANHO = 1.5
 
 /** Quão indicada é esta pessoa para este lugar. Quanto menor o custo, melhor. */
-function avaliar(d: Pessoa, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, indice: number, e: Estado, { grupos, feriado }: DoLugar, meu?: { id: string; nome: string }): Candidato {
-  const mesAtual = indiceMes(dia.data.slice(0, 7)), semana = inicioSemana(dia.data), ds = diaSemana(dia.data)
+function avaliar(d: Pessoa, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, indice: number, e: Estado, { grupos, feriado, casa }: DoLugar, c: Costumes, meu?: { id: string; nome: string }): Candidato {
+  const mesAtual = indiceMes(dia.data.slice(0, 7)), semana = inicioSemana(dia.data)
   let noMes = 0, recentes = 0, peso = 0, iguais = 0, distancia = 84, mesmoDia = false, mesmaSemana = false
   let ultima: string | undefined
   for (const u of mapa.get(d.id) ?? []) {
@@ -98,7 +108,7 @@ function avaliar(d: Pessoa, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, in
     if (atras > 0 && atras <= MEMORIA) {
       recentes++
       peso += (MEMORIA + 1 - atras) / MEMORIA
-      if (u.hora === saida.hora && diaSemana(u.data) === ds) iguais++
+      if (parteDoDia(u.hora) === parteDoDia(saida.hora) && diaSemana(u.data) === diaSemana(dia.data)) iguais++
     }
     if (u.data < dia.data && (!ultima || u.data > ultima)) ultima = u.data
     distancia = Math.min(distancia, Math.abs(diasEntre(u.data, dia.data)))
@@ -110,16 +120,17 @@ function avaliar(d: Pessoa, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, in
   if (!impedido && respostaDe(e.respostas, { data: dia.data, hora: saida.hora, saida: saida.id, indice }, d.id)?.pode === false) impedido = 'Avisou que não pode'
   if (!impedido && d.maxMes > 0 && noMes >= d.maxMes) impedido = d.maxMes === 1 ? 'Já tem a saída do mês' : `Já tem as ${d.maxMes} saídas do mês`
   const deFora = grupos.length && !grupos.includes(meu?.id ?? '') ? (meu ? `É do ${meu.nome}` : 'Ainda não tem grupo') : undefined
-  const custo = noMes * 100 + peso * 26 + iguais * 12 - distancia + (mesmoDia ? 1000 : 0) + (mesmaSemana ? 160 : 0) + (deFora ? OUTRO_GRUPO : 0)
-  return { pessoa: d, custo, impedido, noMes, recentes, iguais, ultima, mesmoDia, mesmaSemana, deFora }
+  const estranho = feriado ? foraDoFeriado(c, nomeacaoDe(d, e.cargos)) : foraDoCostume(c, d.id, dia, saida.hora, indice, casa)
+  const custo = noMes * noMes * 100 + peso * 26 + iguais * VARIAR - distancia + estranho * COSTUME + (mesmoDia ? 1000 : 0) + (mesmaSemana || distancia < 7 ? 160 : 0) + (deFora ? OUTRO_GRUPO : 0)
+  return { pessoa: d, custo, impedido, noMes, recentes, ultima, mesmoDia, mesmaSemana, deFora, estranho: estranho >= ESTRANHO ? (feriado ? 'Nos feriados costuma ir outra pessoa' : `Não costuma ir ${noDia(diaSemana(dia.data)).toLowerCase()} ${parteDoDia(saida.hora) === 'manhas' ? 'de manhã' : 'de tarde'}`) : undefined }
 }
 
 /** Ordena quem dirige do mais indicado para o menos, para um lugar concreto. */
 export function candidatos(estado: Estado, mapa: Map<string, Uso[]>, dia: Dia, saida: Saida, indice: number): Candidato[] {
-  const l = doLugar(estado, dia, saida, indice)
+  const l = doLugar(estado, dia, saida, indice), c = costumes(estado, dia.data.slice(0, 7))
   return estado.pessoas
     .filter((d) => entra(d, SAIDAS))
-    .map((d) => avaliar(d, mapa, dia, saida, indice, estado, l, grupoDe(estado, d)))
+    .map((d) => avaliar(d, mapa, dia, saida, indice, estado, l, c, grupoDe(estado, d)))
     .sort((a, b) => Number(!!a.impedido) - Number(!!b.impedido) || a.custo - b.custo || a.pessoa.nome.localeCompare(b.pessoa.nome, 'pt'))
 }
 
@@ -129,6 +140,7 @@ export function razao(c: Candidato, data: string): string {
   if (c.mesmoDia) return 'Já dirige neste dia'
   if (c.deFora) return c.deFora
   if (c.mesmaSemana) return 'Já dirige nesta semana'
+  if (c.estranho) return c.estranho
   const partes: string[] = []
   if (c.noMes) partes.push(c.noMes === 1 ? '1 saída este mês' : `${c.noMes} saídas este mês`)
   if (c.ultima) {
@@ -152,6 +164,7 @@ function acaso(semente: number) {
  * Preenche os lugares vazios. Nunca escolhe quem está ausente nem quem já dirige nesse dia.
  *
  * Numa casa escolhe entre os grupos que saem de lá, e só vai buscar alguém de outro se não houver ninguém livre desses.
+ * Em todos os lugares prefere quem costuma ir a esse dia da semana, pelo que se vê nos programas do último ano.
  *
  * 1. Começa pelos lugares com menos gente disponível e dá cada um a quem tem dirigido menos,
  *    a contar com os seis meses anteriores e com há quanto tempo foi a última vez.
@@ -177,12 +190,12 @@ export function distribuir(estado: Estado, chave: string, semente = 0): Resultad
     .sort((a, b) => a.livres - b.livres || a.dia.data.localeCompare(b.dia.data) || a.saida.hora.localeCompare(b.saida.hora) || a.indice - b.indice)
   type Lugar = (typeof lugares)[number]
 
-  const mapa = usos({ ...estado.meses, [chave]: mes })
+  const mapa = usos({ ...estado.meses, [chave]: mes }), jeito = costumes(estado, chave)
   const pessoa = new Map(gente.map((d) => [d.id, d]))
   const por = (l: Lugar, id: string) => { l.saida.nomes[l.indice] = { d: id, a: 1 }; mapa.set(id, [...(mapa.get(id) ?? []), uso(l)]) }
   const tirar = (l: Lugar, id: string) => { l.saida.nomes[l.indice] = {}; mapa.set(id, (mapa.get(id) ?? []).filter((u) => u.saidaId !== l.saida.id || u.indice !== l.indice)) }
   const custo = (l: Lugar, id: string) => {
-    const c = avaliar(pessoa.get(id)!, mapa, l.dia, l.saida, l.indice, estado, l.onde, grupo.get(id))
+    const c = avaliar(pessoa.get(id)!, mapa, l.dia, l.saida, l.indice, estado, l.onde, jeito, grupo.get(id))
     return c.impedido || c.mesmoDia ? Infinity : c.custo + gosto.get(id)!
   }
 

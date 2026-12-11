@@ -70,4 +70,5 @@ export function alternarCargo(p: Pessoa, cargo: Cargo, cargos: Cargo[]) {
 export const tirarCargo = (e: Estado, id: string) => {
   e.cargos = e.cargos.filter((c) => c.id !== id)
   for (const p of e.pessoas) p.cargos = p.cargos.filter((c) => c !== id)
+  for (const t of e.tarefas) if (t.cargo === id) delete t.cargo
 }

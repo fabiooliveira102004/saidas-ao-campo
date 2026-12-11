@@ -1,4 +1,4 @@
-import { acertarDatas, DIAS, diaSemana, emparelhar, feriadosDoAno, juntarPalavras, noFeriado, regraVale, somarDias, valeEm } from './calendario'
+import { acertarDatas, diaSemana, emparelhar, feriadosDoAno, noFeriado, regraVale, somarDias, valeEm } from './calendario'
 import { igual } from './registos'
 import type { Datado, Dia, DiaSemana, Estado, Local, Parte, Regra, Reuniao, SaidaFeriados, TipoReuniao } from './tipos'
 
@@ -181,37 +181,6 @@ export function salao(e: Estado): string {
 /** O que se sabe de um sítio. O nome é que o liga às saídas. */
 export const localDe = (e: Pick<Estado, 'locais'>, nome: string | undefined): Local | undefined => (nome?.trim() ? e.locais.find((l) => l.nome.trim().toLocaleLowerCase('pt') === nome.trim().toLocaleLowerCase('pt')) : undefined)
 export const mapaDe = (e: Pick<Estado, 'locais'>, nome: string | undefined) => localDe(e, nome)?.mapa
-
-/* ---------- O que muda de um ano para o outro ---------- */
-
-const art = (d: number) => (d === 0 || d === 6 ? 'ao' : 'à')
-const noDia = (d: number) => `${art(d)} ${DIAS[d]}`
-const quandoE = (r: Pick<Regra, 'horas' | 'locais'>) => `${juntarPalavras(r.horas)}${r.locais.some((l) => l.trim()) ? `, ${juntarPalavras(r.locais.filter((l) => l.trim()))}` : ''}`
-
-/** Em frases, o que a 1 de janeiro fica diferente de como estava a 31 de dezembro. */
-export function novidadesDoAno(e: Estado, ano: number): string[] {
-  const antes = `${ano - 1}-12-31`, agora = `${ano}-01-01`, r: string[] = []
-  for (const { v, t } of REUNIOES) {
-    const a = e.reunioes.find((x) => x.tipo === v && valeEm(x, antes)), b = e.reunioes.find((x) => x.tipo === v && valeEm(x, agora))
-    if (a && b && (a.dia !== b.dia || a.hora !== b.hora)) r.push(`A ${t.toLowerCase()} passa para ${DIAS[b.dia]} às ${b.hora}`)
-    else if (a && !b) r.push(`Deixa de haver ${t.toLowerCase()}`)
-    if (a && b && a.local !== b.local) r.push(`A ${t.toLowerCase()} passa a ser em ${b.local || 'sítio por dizer'}`)
-  }
-  for (const d of [1, 2, 3, 4, 5, 6, 0]) {
-    const de = (iso: string) => e.regras.filter((x) => x.ativa && x.dia === d && valeEm(x, iso)).map(quandoE).sort()
-    const a = de(antes), b = de(agora)
-    if (a.join('|') === b.join('|')) continue
-    const sai = a.filter((x) => !b.includes(x)), entra = b.filter((x) => !a.includes(x))
-    if (!b.length) r.push(`Deixa de haver saída ${noDia(d)}`)
-    else if (!a.length) r.push(`Passa a haver saída ${noDia(d)}, às ${juntarPalavras(entra)}`)
-    else r.push(entra.length ? `A saída de ${DIAS[d]} passa a ser às ${juntarPalavras(entra)}` : `${noDia(d).replace(/^./, (x) => x.toUpperCase())} deixa de haver a das ${juntarPalavras(sai)}`)
-  }
-  const fa = e.feriados.find((x) => valeEm(x, antes)), fb = e.feriados.find((x) => valeEm(x, agora))
-  if (fa && !fb) r.push('Deixa de haver saída nos feriados')
-  else if (fb && !fa) r.push(`Passa a haver saída nos feriados, às ${juntarPalavras(fb.horas)}`)
-  else if (fa && fb && (fa.horas.join() !== fb.horas.join() || fa.local !== fb.local || [...fa.fora].sort().join() !== [...fb.fora].sort().join())) r.push('Muda a saída dos feriados')
-  return r
-}
 
 /** Os feriados de um ano, com a resposta de cada um. */
 export const feriadosCom = (e: Estado, ano: number, f: Pick<SaidaFeriados, 'fora'> | undefined) => feriadosDoAno(ano, e.opcoes.feriado).map((x) => ({ ...x, ha: !!f && !f.fora.includes(x.id) }))

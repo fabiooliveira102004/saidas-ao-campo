@@ -91,7 +91,7 @@ export function Grupos() {
           {!achados && podeServico && <Visitas />}
         </>
       )}
-      {aberto && <EditarGrupo id={aberto} fechar={() => setAberto(undefined)} por={() => setPor(aberto)} />}
+      {aberto && <EditarGrupo key={aberto} id={aberto} fechar={() => setAberto(undefined)} por={() => setPor(aberto)} />}
       {escolher && <EscolherPapel {...escolher} fechar={() => setEscolher(undefined)} />}
       {ficha && <EditarPessoa id={ficha} fechar={() => setFicha(undefined)} trocar={setFicha} />}
       {por && grupos.length > 0 && <PorNosGrupos primeiro={por === true ? grupos[0].id : por} fechar={() => setPor(undefined)} />}

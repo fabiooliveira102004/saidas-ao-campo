@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { pedir, type OMeu } from '../dados/api'
-import { deIso, DIAS, feriado, maiuscula, MESES, nomeMes, numeroDia, paraIso, tituloMes, quandoE } from '../dados/calendario'
+import { deIso, DIAS, diasEntre, feriado, maiuscula, MESES, nomeMes, numeroDia, paraIso, tituloMes, quandoE } from '../dados/calendario'
 import { estadoVazio } from '../dados/inicial'
-import { lerFolha, lerMes, mapaCerto } from '../dados/leitores'
+import { lerFolha, lerMes, lerTarefa, mapaCerto } from '../dados/leitores'
 import { novaPessoa } from '../dados/pessoas'
 import { localDe, mapaDe } from '../dados/horario'
 import { mudancasDeAusencias } from '../dados/respostas'
+import { DIAS_PARADO, tarefasDoMes } from '../dados/servico'
 import type { Ausencia, Estado } from '../dados/tipos'
 import { ficheiroCalendario, minhasSaidas } from '../folha/calendarioIcs'
 import { guardar, pdfDoMes } from '../folha/exportar'
 import { Folha } from '../folha/Folha'
 import { Botao, dizer, Recado } from '../ui/base'
+import { eZoom, LogoZoom, VerFotos } from '../ui/Fotos'
 import { Icone } from '../ui/Icone'
 import { Marca } from '../ui/Marca'
 import { ContaEu } from './ContaEu'
@@ -68,6 +70,34 @@ export function MinhasSaidas({ meu, ler }: { meu: OMeu; ler: () => Promise<void>
   )
 }
 
+/** O que há para tratar que é desta pessoa, mesmo que ela não organize o serviço. */
+function OsTeusLembretes({ meu, ler }: { meu: OMeu; ler: () => Promise<void> }) {
+  const [aEnviar, setAEnviar] = useState('')
+  const hoje = paraIso(new Date()), este = hoje.slice(0, 7), tarefas = (meu.lembretes ?? []).map(lerTarefa)
+  const l = tarefasDoMes({ ...estadoVazio(), tarefas }, este, hoje).filter((t) => !t.feita && (t.atrasada || diasEntre(hoje, t.data) <= 7))
+  const feito = async (id: string, data: string) => {
+    setAEnviar(id)
+    try { await pedir('PUT', '/meu/lembrete', { id, mes: data.slice(0, 7) }); await ler(); dizer('Feito.') } catch (x) { dizer((x as Error).message) } finally { setAEnviar('') }
+  }
+  return l.length ? (
+    <section>
+      <h2>A tratar</h2>
+      <ul className="tratar">{l.map((t) => <li key={t.tarefa.id}><label><input type="checkbox" checked={aEnviar === t.tarefa.id} disabled={!!aEnviar} onChange={() => void feito(t.tarefa.id, t.data)} /><span>{t.tarefa.titulo}<small>{t.atrasada ? `Era para dia ${numeroDia(t.data)}` : quandoE(t.data)}</small></span></label></li>)}</ul>
+    </section>
+  ) : null
+}
+
+/** Os territórios que a pessoa tem com ela. Os dos outros não se veem aqui. */
+function OsTeusTerritorios({ meu }: { meu: OMeu }) {
+  const hoje = paraIso(new Date()), l = meu.territorios ?? []
+  return l.length ? (
+    <section>
+      <h2>{l.length === 1 ? 'O teu território' : 'Os teus territórios'}</h2>
+      <ul className="lista meus-territorios">{l.map((t, i) => <li key={i}><span className="numero">{t.numero}</span><span><strong>{t.nome || 'Sem nome'}</strong>{t.saiu && <small className={diasEntre(t.saiu, hoje) > DIAS_PARADO ? 'fora' : ''}>{t.saiu === hoje ? 'Contigo desde hoje' : `Contigo desde ${numeroDia(t.saiu)} de ${MESES[deIso(t.saiu).getMonth()]}${t.saiu.startsWith(hoje.slice(0, 4)) ? '' : ` de ${t.saiu.slice(0, 4)}`}`}</small>}</span></li>)}</ul>
+    </section>
+  ) : null
+}
+
 /** As escalas e os turnos em que a pessoa está, sem dizer quem mais lá está. */
 function TambemEstas({ meu }: { meu: OMeu }) {
   const hoje = paraIso(new Date()), lista = (meu.tambem ?? []).filter((x) => x.data >= hoje).slice(0, 8)
@@ -88,6 +118,7 @@ export function ParaMim({ meu, falhou, ler }: { meu: OMeu; falhou: boolean; ler:
   const [fora, setFora] = useState<Ausencia[]>()
   const [eram, setEram] = useState<Ausencia[]>([])
   const [chave, setChave] = useState<string>()
+  const [verFotos, setVerFotos] = useState<{ nome: string; fotos: string[]; inicio: number }>()
   const este = paraIso(new Date()).slice(0, 7)
   const estado = useMemo(() => estadoDoMeu(meu), [meu])
   const chaves = Object.keys(estado.meses).sort()
@@ -98,7 +129,9 @@ export function ParaMim({ meu, falhou, ler }: { meu: OMeu; falhou: boolean; ler:
     <>
         {falhou && <p className="faixa falta"><Icone n="semrede" t={20} />Sem ligação. Estás a ver o que ficou guardado da última vez.</p>}
         <section><h1>As tuas saídas</h1><MinhasSaidas meu={meu} ler={ler} /></section>
+        <OsTeusLembretes meu={meu} ler={ler} />
         <TambemEstas meu={meu} />
+        <OsTeusTerritorios meu={meu} />
         <section>
           <h2>Quando vais estar fora</h2>
           <p className="nada">Nestes dias não te escolhem. Não é preciso dizer porquê.</p>
@@ -117,7 +150,8 @@ export function ParaMim({ meu, falhou, ler }: { meu: OMeu; falhou: boolean; ler:
                     {d.nota && <p><small>{d.nota}</small></p>}</li>
                 ))}
               </ul>
-              {sitios(ver).length > 0 && <div className="sitios"><h3>Onde fica</h3><ul>{sitios(ver).map((l) => <li key={l.nome}>{l.fotos.length > 0 && <div className="rolo">{l.fotos.map((f, i) => <img key={f} src={f} loading="lazy" alt={`${l.nome}, fotografia ${i + 1}`} onError={(ev) => { ev.currentTarget.hidden = true }} />)}</div>}<div><strong>{l.nome}</strong>{l.mapa && <a className="abrir-mapa" href={l.mapa} target="_blank" rel="noopener noreferrer"><Icone n="mapa" t={18} />Ver no mapa</a>}</div></li>)}</ul></div>}
+              {sitios(ver).length > 0 && <div className="sitios"><h3>Onde fica</h3><ul>{sitios(ver).map((l) => <li key={l.nome}>{l.fotos.length > 0 && <div className="rolo">{l.fotos.map((f, i) => <button type="button" key={f} aria-label={`Ver em grande, ${l.nome}, fotografia ${i + 1}`} onClick={() => setVerFotos({ nome: l.nome, fotos: l.fotos, inicio: i })}><img src={f} loading="lazy" alt="" onError={(ev) => { ev.currentTarget.parentElement!.hidden = true }} /></button>)}</div>}<div>{eZoom(l.nome) && <LogoZoom />}<strong>{l.nome}</strong>{l.mapa && <a className="abrir-mapa" href={l.mapa} target="_blank" rel="noopener noreferrer"><Icone n={eZoom(l.nome) ? 'sair' : 'mapa'} t={18} />{eZoom(l.nome) ? 'Entrar' : 'Ver no mapa'}</a>}</div></li>)}</ul></div>}
+              {verFotos && <VerFotos {...verFotos} fechar={() => setVerFotos(undefined)} />}
               <div className="mesa" aria-label={tituloMes(ver)}><Folha concelho={meu.concelho ?? undefined} mes={estado.meses[ver]} pessoas={estado.pessoas} cfg={estado.folha} /></div>
               <Botao icone="guardar" onClick={() => pdfDoMes({ ...estado, opcoes: { feriado: meu.concelho ?? undefined } }, ver).then(guardar, () => dizer('Não deu para criar o PDF.'))}>Guardar em PDF</Botao>
             </>
@@ -144,11 +178,11 @@ export function Meu() {
 }
 
 /** No Início de quem trata de alguma coisa. Quem não mexe no programa vê-o aqui, os outros veem só as saídas que dirigem. */
-export function NoInicio({ veOPrograma }: { veOPrograma: boolean }) {
+export function NoInicio({ veOPrograma, veOsLembretes }: { veOPrograma: boolean; veOsLembretes: boolean }) {
   const { meu, falhou, ler } = useMeu()
   if (!meu) return null
   if (!veOPrograma) return <div className="para-mim"><ParaMim meu={meu} falhou={falhou} ler={ler} /></div>
   const hoje = paraIso(new Date())
   const dirige = minhasSaidas(meu.meses, meu.pessoa).some((s) => s.dia.data >= hoje)
-  return <div className="para-mim">{dirige && <section><h2>As tuas saídas</h2><MinhasSaidas meu={meu} ler={ler} /></section>}<TambemEstas meu={meu} /></div>
+  return <div className="para-mim">{dirige && <section><h2>As tuas saídas</h2><MinhasSaidas meu={meu} ler={ler} /></section>}{!veOsLembretes && <OsTeusLembretes meu={meu} ler={ler} />}<TambemEstas meu={meu} /><OsTeusTerritorios meu={meu} /></div>
 }

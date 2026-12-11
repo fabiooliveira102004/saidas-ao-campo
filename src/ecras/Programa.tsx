@@ -157,7 +157,7 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
       {largo && <aside className="lado-folha">{folha}<p>Clica num nome ou num dia da folha para o mudar.</p></aside>}
 
       {aberto?.t === 'nome' && <EscolherNome chave={chave} lugar={aberto.lugar} fechar={() => setAberto(null)} />}
-      {aberto?.t === 'dia' && <EditarDia chave={chave} diaId={aberto.id} fechar={() => setAberto(null)} />}
+      {aberto?.t === 'dia' && <EditarDia key={aberto.id} chave={chave} diaId={aberto.id} fechar={() => setAberto(null)} />}
       {aberto?.t === 'partilhar' && <Partilhar chave={chave} fechar={() => setAberto(null)} />}
       {aberto?.t === 'mudancas' && <Mudancas chave={chave} fechar={() => setAberto(null)} publicar={porPublico} />}
       {aberto?.t === 'antigos' && <VersoesAntigas chave={chave} fechar={() => setAberto(null)} />}

@@ -137,6 +137,9 @@ export interface Tarefa {
   feitas: string[]
   /** Primeiro mês em que conta, AAAA-MM. Um lembrete criado a meio do mês não aparece logo atrasado. */
   desde?: string
+  /** Quem trata disto. Uma responsabilidade, que passa para quem a tiver, ou uma pessoa certa. */
+  cargo?: string
+  quem?: Nome
 }
 /** Os avisos que a app faz sozinha e que se podem desligar. */
 export type Aviso = 'visitas' | 'territorios'

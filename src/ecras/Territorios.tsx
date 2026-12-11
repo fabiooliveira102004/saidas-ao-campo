@@ -69,7 +69,7 @@ export function Territorios() {
       {entregar && <EscolherPessoa titulo="Entregar a quem" sub={`Território ${e.territorios.find((t) => t.id === entregar)?.numero}`} ativas={[]} podeCriar={podeCriar} fechar={() => setEntregar(undefined)}
         info={(id) => { const n = e.territorios.filter((t) => situacaoTerritorio(t).entrega?.quem.d === id).length; return n ? `Já tem ${n === 1 ? '1 território' : `${n} territórios`}` : '' }}
         escolher={(id) => { mudar((x) => { x.territorios.find((t) => t.id === entregar)!.entregas.push({ id: novoId(), quem: { d: id }, saiu: hoje }) }); dizer('Território entregue.', true) }} />}
-      {aberto && <EditarTerritorio id={aberto} fechar={() => setAberto(undefined)} />}
+      {aberto && <EditarTerritorio key={aberto} id={aberto} fechar={() => setAberto(undefined)} />}
     </div>
   )
 }

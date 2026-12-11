@@ -4,6 +4,7 @@ import { FOLHA_PADRAO, lerCargo, lerFolha, lerMes, lerOpcoes, lerPessoa, lerRegr
 import { LISTAS, type Campo } from './listas'
 import { PUBLICO, SAIDAS } from './participa'
 import { novaPessoa } from './pessoas'
+import { DO_SERVICO, DOS_TERRITORIOS } from './responsavel'
 import type { Estado, Pessoa, Regra, Tarefa } from './tipos'
 
 const regra = (r: Partial<Regra>): Regra => ({ id: novoId(), dia: 6, horas: ['09:30'], locais: ['Salão Reino'], ocorrencias: [], meses: [], ativa: true, ...r })
@@ -48,9 +49,9 @@ export function estadoExemplo(hoje = new Date()): Estado {
 }
 
 export const tarefasPadrao = (): Tarefa[] => [
-  { id: 'visitar-grupo', titulo: 'Combinar a visita do mês a um grupo', dia: 1, meses: [], feitas: [] },
-  { id: 'ver-territorios', titulo: 'Ver os territórios parados', dia: 10, meses: [], feitas: [] },
-  { id: 'pedir-ausencias', titulo: 'Perguntar quem vai estar fora no mês seguinte', dia: 15, meses: [], feitas: [] },
+  { id: 'visitar-grupo', titulo: 'Combinar a visita do mês a um grupo', dia: 1, meses: [], feitas: [], cargo: DO_SERVICO },
+  { id: 'ver-territorios', titulo: 'Ver os territórios parados', dia: 10, meses: [], feitas: [], cargo: DOS_TERRITORIOS },
+  { id: 'pedir-ausencias', titulo: 'Perguntar quem vai estar fora no mês seguinte', dia: 15, meses: [], feitas: [], cargo: DO_SERVICO },
 ]
 
 const objeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)

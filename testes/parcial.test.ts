@@ -234,7 +234,7 @@ describe('o que a revisão encontrou', () => {
           "textoPorAtribuir",
           "titulo",
         ],
-        "formato": 2,
+        "formato": 3,
         "listas": [
           "cargo",
           "escala",

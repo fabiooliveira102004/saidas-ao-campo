@@ -19,7 +19,7 @@ import { ContaDaPessoa, lerContas } from './Contas'
 import { emDia, nuvemAtual, podeTudo, sincronizar, useNuvem } from '../dados/nuvem'
 import { ir, podeVer, ROTAS, usePode } from '../rotas'
 import { DarCargos, EtiquetasCargos } from './DarCargos'
-import { GrelhaDias, QuandoPodem } from './Disponivel'
+import { GrelhaDias, PelosProgramas, QuandoPodem } from './Disponivel'
 import { EscolherPessoa } from './EscolherPessoa'
 
 const partir = (t: string) => t.split(/[\n,;\t]+/).map((x) => x.trim()).filter(Boolean)
@@ -334,7 +334,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
         <div className="recuo">
           <h3>Nas saídas ao campo</h3>
           <Interruptor rotulo="Está disponível" ajuda="Desliga para uma pausa. Continua na lista." valor={d.ativo} mudar={(v) => alterar((x) => { x.ativo = v })} />
-          <Grupo rotulo="Quando pode"><GrelhaDias pessoa={d} alterar={alterar} /></Grupo>
+          <Grupo rotulo="Quando pode"><GrelhaDias pessoa={d} alterar={alterar} /><PelosProgramas pessoa={d} alterar={alterar} /></Grupo>
           {e.feriados.length > 0 && <Interruptor rotulo="Pode nos feriados" ajuda="Mesmo que calhem num dia em que costuma não poder." valor={d.feriados} mudar={(v) => alterar((x) => { x.feriados = v })} />}
           <Grupo rotulo="Máximo por mês">
             <Opcoes rotulo="Máximo por mês" opcoes={[{ v: 0, t: 'Sem limite' }, { v: 1, t: '1' }, { v: 2, t: '2' }, { v: 3, t: '3' }, { v: 4, t: '4' }]} ativas={[d.maxMes]} escolher={(v) => alterar((x) => { x.maxMes = v })} />

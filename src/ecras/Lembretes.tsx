@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { juntarPalavras, maiuscula, MESES, nomeMes, numeroDia, paraIso, somarMeses } from '../dados/calendario'
 import { mudar, useEstado } from '../dados/loja'
+import { donoDaTarefa } from '../dados/responsavel'
 import { marcarTarefa, tarefasDoMes } from '../dados/servico'
 import type { Aviso, Tarefa } from '../dados/tipos'
 import { usePode } from '../rotas'
@@ -25,15 +26,16 @@ export function Lembretes() {
       <BotaoIcone icone="lixo" className="eliminar" rotulo={`Eliminar ${t.titulo}`} onClick={() => eliminarLembrete(t.id)} />
     </>
   )
+  const deQuem = (t: Tarefa) => { const d = donoDaTarefa(e, t); return d && <small className="de-quem">{d.nome}</small> }
   const lista = (titulo: string, l: Tarefa[]) => l.length > 0 && (
     <section className="bloco">
       <h2>{titulo}</h2>
-      <ul className="tratar">{l.map((t) => <li key={t.id}><span>{t.titulo || 'Sem nome'}<small>{quando(t)}</small></span>{botoes(t)}</li>)}</ul>
+      <ul className="tratar">{l.map((t) => <li key={t.id}><span>{t.titulo || 'Sem nome'}<small>{quando(t)}</small>{deQuem(t)}</span>{botoes(t)}</li>)}</ul>
     </section>
   )
   return (
     <div className="pagina estreita">
-      <header className="cabeca-pagina com-acao"><div><h1>Lembretes</h1><p>O que não pode ficar só na cabeça. Aparecem no Início quando chega a altura.</p></div><Botao tipo="forte" icone="mais" onClick={() => setACriar(true)}>Criar</Botao></header>
+      <header className="cabeca-pagina com-acao"><div><h1>Lembretes</h1><p>O que não pode ficar só na cabeça. Aparecem no Início de quem trata deles quando chega a altura.</p></div><Botao tipo="forte" icone="mais" onClick={() => setACriar(true)}>Criar</Botao></header>
       {!e.tarefas.length && <p className="nada grande">Ainda não há nenhum lembrete. Toca em Criar para fazer o primeiro.</p>}
       {meses.map((k) => {
         const l = tarefasDoMes(e, k)
@@ -43,7 +45,7 @@ export function Lembretes() {
             <ul className="tratar">
               {l.map((t) => (
                 <li key={t.tarefa.id} className={t.feita ? 'feita' : ''}>
-                  <label><input type="checkbox" checked={t.feita} onChange={(ev) => { const v = ev.target.checked; mudar((x) => marcarTarefa(x.tarefas.find((y) => y.id === t.tarefa.id)!, k, v)) }} /><span>{t.tarefa.titulo || 'Sem nome'}<small className={t.atrasada ? 'fora' : ''}>{t.atrasada ? `Era para dia ${numeroDia(t.data)}${t.data.startsWith(k) ? '' : ` de ${nomeMes(t.data.slice(0, 7))}`}` : `Dia ${numeroDia(t.data)}`}</small></span></label>
+                  <label><input type="checkbox" checked={t.feita} onChange={(ev) => { const v = ev.target.checked; mudar((x) => marcarTarefa(x.tarefas.find((y) => y.id === t.tarefa.id)!, k, v)) }} /><span>{t.tarefa.titulo || 'Sem nome'}<small className={t.atrasada ? 'fora' : ''}>{t.atrasada ? `Era para dia ${numeroDia(t.data)}${t.data.startsWith(k) ? '' : ` de ${nomeMes(t.data.slice(0, 7))}`}` : `Dia ${numeroDia(t.data)}`}</small>{deQuem(t.tarefa)}</span></label>
                   {botoes(t.tarefa)}
                 </li>
               ))}
@@ -62,7 +64,7 @@ export function Lembretes() {
         </section>
       )}
       {aCriar && <EditarLembrete fechar={() => setACriar(false)} />}
-      {aberto && <EditarLembrete id={aberto} fechar={() => setAberto(undefined)} />}
+      {aberto && <EditarLembrete key={aberto} id={aberto} fechar={() => setAberto(undefined)} />}
     </div>
   )
 }

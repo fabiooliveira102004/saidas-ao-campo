@@ -1,10 +1,11 @@
 import { useRef } from 'react'
-import { DIAS, DIAS_CURTOS, maiuscula, ORDEM_DIAS, paraIso } from '../dados/calendario'
-import { PARTES, pode, porVaga, quandoPode, vagasComSaida, type Vaga } from '../dados/disponivel'
+import { DIAS, DIAS_CURTOS, juntarPalavras, maiuscula, ORDEM_DIAS, paraIso } from '../dados/calendario'
+import { habitosDe } from '../dados/costume'
+import { noDia, PARTES, pode, porVaga, quandoPode, vagasComSaida, type Vaga } from '../dados/disponivel'
 import { mudar, useEstado } from '../dados/loja'
 import { entra, SAIDAS } from '../dados/participa'
 import type { DiaSemana, Parte, Pessoa } from '../dados/tipos'
-import { Janela } from '../ui/base'
+import { Botao, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
 const UTEIS: DiaSemana[] = [1, 2, 3, 4, 5], FIM: DiaSemana[] = [0, 6], TODOS: DiaSemana[] = [0, 1, 2, 3, 4, 5, 6]
@@ -65,6 +66,19 @@ export function GrelhaDias({ pessoa, alterar }: { pessoa: Pessoa; alterar: (f: (
         ])}
       </div>
       <small>Toca ou arrasta para escolher. No nome do dia escolhes o dia todo.{ha.size > 0 && <> O ponto <i className="ponto" /> marca quando costuma haver saída.</>}</small>
+    </div>
+  )
+}
+
+/** O que os programas já feitos dizem desta pessoa. Se a ficha disser o contrário, avisa e deixa acertar com um toque. */
+export function PelosProgramas({ pessoa, alterar }: { pessoa: Pessoa; alterar: (f: (p: Pessoa) => void) => void }) {
+  const e = useEstado(), l = habitosDe(e, pessoa, paraIso(new Date())), contra = l.filter((h) => h.contra && h.vezes > 1)
+  if (!l.length) return null
+  const altura = (h: Vaga) => `${noDia(h.dia).toLowerCase()} ${PARTES.find((p) => p.v === h.parte)!.de}`
+  return (
+    <div className="pelos-programas">
+      <p>No último ano dirigiu {juntarPalavras(l.slice(0, 3).map((h, i) => `${h.vezes} ${i ? '' : h.vezes === 1 ? 'vez ' : 'vezes '}${altura(h)}`.replace('  ', ' ')))}. A proposta conta com isso.</p>
+      {contra.length > 0 && <div className="faixa falta"><Icone n="aviso" t={20} /><span>Aqui está que não pode {juntarPalavras(contra.map(altura))}, e é nessa altura que tem dirigido.</span><Botao onClick={() => alterar((p) => { for (const h of contra) porVaga(p, h, true) })}>Passar a poder</Botao></div>}
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { acertarDatas, feriadosDoAno, gerarMes, mesDe, novoId, regerarMes } from '../src/dados/calendario'
 import { candidatos, dirigeEntre, distribuir, impedimento, razao, usos, verificar } from '../src/dados/distribuir'
 import { datasDaEscala } from '../src/dados/escalas'
-import { casaDoGrupo, casas, gruposDoLocal, gruposDoLugar, mudarFeriados, novidadesDoAno, porGrupoNoLocal, reuniaoNaSaida, trocarNoTempo } from '../src/dados/horario'
+import { casaDoGrupo, casas, gruposDoLocal, gruposDoLugar, mudarFeriados, porGrupoNoLocal, reuniaoNaSaida, trocarNoTempo } from '../src/dados/horario'
 import { estadoVazio, lerEstado } from '../src/dados/inicial'
 import { lerLocal, lerPausa, lerRegra } from '../src/dados/leitores'
 import { efeito, mudancasDoDia, mudarLocal, mudarNomeDoLocal, mudarSaida, tudoIgual } from '../src/dados/mudancas'
@@ -171,8 +171,14 @@ describe('o horário de outro ano', () => {
     const e = criar(ano(), '2026-12', '2027-01'), dez = structuredClone(e.meses['2026-12'])
     mudarSaida(e, { regra: 'dom', de: { locais: [], horas: [] } }, { desde: '2027-01-01' })
     expect(e.meses['2026-12']).toEqual(dez); expect(e.meses['2027-01'].dias.some((d) => new Date(`${d.data}T12:00`).getDay() === 0)).toBe(false)
-    expect(novidadesDoAno(e, 2027)).toEqual(['A reunião do fim de semana passa para domingo às 10:00', 'Deixa de haver saída ao domingo'])
-    expect(novidadesDoAno(e, 2028)).toEqual([])
+    expect(e.reunioes.filter((r) => r.tipo === 'fim').map((r) => [r.dia, r.hora, r.de, r.ate])).toEqual([[6, '19:30', undefined, '2026-12-31'], [0, '10:00', '2027-01-01', undefined]])
+  })
+  it('as casas passam de domingo para sábado de manhã, e a tarde fica no salão', () => {
+    const e = com({ regras: [R({ id: 'sab', dia: 6, horas: ['09:30', '14:30'], locais: ['Salão'] }), R({ id: 'dom', dia: 0, horas: ['09:30'], locais: ['Casa A', 'Casa B'] })] }), p = { desde: '2027-01-01' }
+    mudarSaida(e, { regra: 'dom', de: { locais: [], horas: [] } }, p)
+    mudarSaida(e, { regra: 'sab', agora: R({ id: 'sab', dia: 6, horas: ['14:30'], locais: ['Salão'] }), de: { locais: [0], horas: [1] } }, p)
+    mudarSaida(e, { agora: R({ id: 'novo', dia: 6, horas: ['09:30'], locais: ['Casa A', 'Casa B'] }), de: { locais: [], horas: [] } }, p)
+    criar(e, '2027-02'); expect(dia(e, '2027-02-06')).toEqual(['Casa A+Casa B 09:30', 'Salão 14:30'])
   })
   it('a escala segue as reuniões', () => {
     const e = ano(), s = { id: 'x', nome: 'Som', lugares: [''], dias: [4 as const], reunioes: true, feita: {} }

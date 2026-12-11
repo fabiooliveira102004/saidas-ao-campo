@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { deIso, MESES, tituloMes } from '../dados/calendario'
+import { deIso, juntarPalavras, MESES, paraIso, somarMeses, tituloMes } from '../dados/calendario'
 import { mudar, useEstado } from '../dados/loja'
 import { reconhecer, repetidos, simples } from '../dados/nomes'
+import { entra, SAIDAS } from '../dados/participa'
 import { novaPessoa } from '../dados/pessoas'
 import { situacao } from '../dados/publicar'
 import { lerPaginas, ligarNomes, lerPrograma, textoDoPdf, type Lido } from '../folha/lerAntigo'
@@ -48,7 +49,7 @@ export function Meses({ abrir }: { abrir: (chave: string) => void }) {
 
   return (
     <div className="pagina">
-      <header className="cabeca-pagina"><h1>Meses anteriores</h1><p>Quanto mais meses aqui estiverem, mais justa fica a distribuição. A app conta as saídas de cada um nos últimos seis meses.</p></header>
+      <header className="cabeca-pagina"><h1>Meses anteriores</h1><p>Quanto mais meses aqui estiverem, mais justa fica a distribuição. A app conta as saídas dos últimos seis meses e aprende com o último ano em que dias cada um costuma ir.</p></header>
       <div className={`largar ${largar ? 'por-cima' : ''}`} onDragOver={(ev) => { ev.preventDefault(); setLargar(true) }} onDragLeave={() => setLargar(false)} onDrop={(ev) => { ev.preventDefault(); setLargar(false); void trazer([...ev.dataTransfer.files]) }}>
         <div><h2>Trazer programas antigos</h2><p>Escolhe os PDFs ou os ficheiros do Excel que já tens. Podem ser vários de uma vez.</p></div>
         <Botao tipo="forte" icone="copias" disabled={aLer} onClick={() => entrada.current?.click()}>{aLer ? 'A ler' : 'Escolher ficheiros'}</Botao>
@@ -79,13 +80,16 @@ function Confirmar({ lidos, fechar, feito }: { lidos: Lido[]; fechar: () => void
   const podeCriar = usePode('pessoas')
   const nomes = [...new Set(lidos.flatMap((l) => l.nomes))].sort((a, b) => a.localeCompare(b, 'pt'))
   const [mapa, setMapa] = useState<Record<string, string>>(() => {
-    const ja = Object.fromEntries(nomes.map((n) => [n, reconhecer(n, e.pessoas)])), iguais = podeCriar ? repetidos(nomes.filter((n) => !ja[n])) : {}
+    const ja = Object.fromEntries(nomes.map((n) => [n, reconhecer(n, e.pessoas) ?? reconhecer(n, e.pessoas.filter((p) => entra(p, SAIDAS)))])), iguais = podeCriar ? repetidos(nomes.filter((n) => !ja[n])) : {}
     return Object.fromEntries(nomes.map((n) => [n, ja[n] ?? (iguais[n] ? IGUAL + iguais[n] : podeCriar ? CRIAR : DEIXAR)]))
   })
   // O que a app adivinhou fica em cima, para se confirmar de uma vez. Não muda de sítio enquanto se escolhe.
   const [adivinhados] = useState(() => nomes.filter((n) => mapa[n].startsWith(IGUAL) || (mapa[n] !== CRIAR && mapa[n] !== DEIXAR && simples(e.pessoas.find((p) => p.id === mapa[n])!.nome) !== simples(n))))
   const novos = nomes.filter((n) => mapa[n] === CRIAR), jaHa = lidos.filter((l) => e.meses[l.mes.chave]?.dias.length)
   const duvidas = lidos.flatMap((l) => l.duvidas.map((d) => `${tituloMes(l.mes.chave)}. ${d}`))
+  // Quem dirigiu há pouco tempo tem de entrar na escolha, senão a app nunca mais o propunha.
+  const ha3 = somarMeses(paraIso(new Date()).slice(0, 7), -3), agora = new Set(lidos.filter((l) => l.mes.chave >= ha3).flatMap((l) => l.mes.dias.flatMap((d) => d.saidas.flatMap((s) => s.nomes.map((n) => n.t && mapa[n.t])))))
+  const entram = e.pessoas.filter((p) => agora.has(p.id) && !entra(p, SAIDAS))
   const guardar = () => {
     mudar((x) => {
       const ids: Record<string, string> = {}
@@ -93,6 +97,7 @@ function Confirmar({ lidos, fechar, feito }: { lidos: Lido[]; fechar: () => void
         if (mapa[n] === CRIAR) { const p = novaPessoa(n); x.pessoas.push(p); ids[n] = p.id } else if (mapa[n] && !mapa[n].startsWith(IGUAL)) ids[n] = mapa[n]
       }
       for (const n of nomes) if (mapa[n].startsWith(IGUAL)) { const outro = ids[mapa[n].slice(1)]; if (outro) ids[n] = outro }
+      for (const p of x.pessoas) if (entram.some((y) => y.id === p.id)) p.entra.push(SAIDAS)
       for (const l of lidos) {
         const m = ligarNomes(l.mes, ids)
         // Um programa que já foi entregue entra como publicado.
@@ -119,6 +124,7 @@ function Confirmar({ lidos, fechar, feito }: { lidos: Lido[]; fechar: () => void
     <Janela titulo={lidos.length === 1 ? tituloMes(lidos[0].mes.chave) : `${lidos.length} meses lidos`} sub={`${lidos.reduce((n, l) => n + l.mes.dias.length, 0)} dias e ${nomes.length} nomes`} fechar={fechar} fim={null}
       rodape={<><Botao tipo="leve" onClick={fechar}>Cancelar</Botao><Botao tipo="forte" onClick={guardar}>Guardar</Botao></>}>
       {jaHa.length > 0 && <p className="faixa falta"><Icone n="aviso" t={20} />{jaHa.map((l) => tituloMes(l.mes.chave)).join(' e ')} já cá {jaHa.length === 1 ? 'está e vai ser trocado' : 'estão e vão ser trocados'} por este.</p>}
+      {entram.length > 0 && <p className="nada">{juntarPalavras(entram.map((p) => p.nome))} {entram.length === 1 ? 'passa' : 'passam'} a entrar nas saídas ao campo, porque {entram.length === 1 ? 'dirigiu' : 'dirigiram'} há pouco tempo.</p>}
       {duvidas.map((d) => <p className="faixa falta" key={d}><Icone n="aviso" t={20} />{d}</p>)}
       {adivinhados.length > 0 && <>
         <h3>Parecem a mesma pessoa</h3>

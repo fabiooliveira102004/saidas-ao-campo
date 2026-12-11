@@ -136,7 +136,7 @@ public class ContasTestes(Servidor s)
     public async Task Pedidos_de_outros_sites_e_sem_sessao_ficam_a_porta()
     {
         var a = s.NovoAparelho();
-        foreach (var (m, c) in new[] { (Post, "/sincronizar"), (Get, "/meu"), (Get, "/contas"), (Put, "/meu/ausencias"), (Get, "/antigos/mes/2026-12"), (Post, "/apagar-tudo"), (Post, "/senha"), (Post, "/sair") })
+        foreach (var (m, c) in new[] { (Post, "/sincronizar"), (Get, "/meu"), (Get, "/contas"), (Put, "/meu/ausencias"), (Put, "/meu/lembrete"), (Get, "/antigos/mes/2026-12"), (Post, "/apagar-tudo"), (Post, "/senha"), (Post, "/sair") })
             await a.Recusa(HttpStatusCode.Unauthorized, m, c, m == Get ? null : new { });
         await a.Criar();
         a.Http.DefaultRequestHeaders.Remove("X-Saidas");
