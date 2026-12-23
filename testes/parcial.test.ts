@@ -209,9 +209,9 @@ describe('o que a revisão encontrou', () => {
     expect(a.estadoAtual().pessoas[0].nome).toBe('Rui')
   })
   it('se os registos ganharem campos ou tipos, o formato tem de subir', async () => {
-    const { novaPessoa } = await import('../src/dados/pessoas'), { LISTAS } = await import('../src/dados/listas'), { estadoVazio } = await import('../src/dados/inicial'), { lerMes } = await import('../src/dados/leitores'), e = estadoVazio()
+    const { novaPessoa } = await import('../src/dados/pessoas'), { LISTAS } = await import('../src/dados/listas'), { estadoVazio } = await import('../src/dados/inicial'), { lerMes, lerOpcoes } = await import('../src/dados/leitores'), e = estadoVazio()
     // Se isto falhar, sobe o "formato" no acessos.json e no pedido dos testes do servidor, e só depois muda o que está aqui.
-    expect({ formato: regras.formato, pessoa: Object.keys(novaPessoa('A')).sort(), folha: Object.keys(e.folha).sort(), opcoes: Object.keys(e.opcoes).sort(), listas: Object.keys(LISTAS).sort(), mes: Object.keys(lerMes('2026-01', { evitar: ['a'], publicado: { quando: 'x', desde: 'y' } })).sort() }).toMatchInlineSnapshot(`
+    expect({ formato: regras.formato, pessoa: Object.keys(novaPessoa('A')).sort(), folha: Object.keys(e.folha).sort(), opcoes: Object.keys(lerOpcoes({ feriado: '07-11', calados: ['visitas'], descanso: 3 })).sort(), listas: Object.keys(LISTAS).sort(), mes: Object.keys(lerMes('2026-01', { evitar: ['a'], publicado: { quando: 'x', desde: 'y' } })).sort() }).toMatchInlineSnapshot(`
       {
         "folha": [
           "alturaLinha",
@@ -239,7 +239,7 @@ describe('o que a revisão encontrou', () => {
           "textoPorAtribuir",
           "titulo",
         ],
-        "formato": 6,
+        "formato": 7,
         "listas": [
           "cargo",
           "escala",
@@ -261,7 +261,11 @@ describe('o que a revisão encontrou', () => {
           "evitar",
           "publicado",
         ],
-        "opcoes": [],
+        "opcoes": [
+          "calados",
+          "descanso",
+          "feriado",
+        ],
         "pessoa": [
           "ativo",
           "ausencias",

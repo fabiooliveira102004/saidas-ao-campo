@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { deIso, DIAS, juntarPalavras, MESES, nomeMes, numeroDia, paraIso, somarMeses, tituloMes } from '../dados/calendario'
-import { dizNovo, MEMORIA, ritmo, usos } from '../dados/distribuir'
+import { dizNovo, dizSemanas, MEMORIA, ritmo, semanasDescanso, usos } from '../dados/distribuir'
 import { useEstado } from '../dados/loja'
 import { entra, SAIDAS } from '../dados/participa'
 import { explicar } from '../dados/porque'
 import type { Estado, Mes, Pessoa } from '../dados/tipos'
-import { Botao, Janela } from '../ui/base'
+import { Botao, Grupo, Janela, Opcoes } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import type { Lugar } from './EscolherNome'
 
@@ -15,9 +15,9 @@ const nomesDe = (e: Estado, ids: string[]) => juntarPalavras(ids.flatMap((id) =>
 export const dizEvitados = (e: Estado, ids: string[]) => { const n = nomesDe(e, ids); return n && `${ids.length === 1 ? 'Fica' : 'Ficam'} de fora ${n}` }
 
 /** Escolhe-se antes da proposta. Primeiro quem está a começar, porque é em quem mais se pensa, e depois os outros por ordem. */
-export function QuemEvitar({ chave, valor, botao, aceitar, fechar }: { chave: string; valor: string[]; botao: string; aceitar: (l: string[]) => void; fechar: () => void }) {
+export function QuemEvitar({ chave, valor, botao, aceitar, fechar }: { chave: string; valor: string[]; botao: string; aceitar: (l: string[], descanso: number) => void; fechar: () => void }) {
   const e = useEstado()
-  const [fora, setFora] = useState(valor)
+  const [fora, setFora] = useState(valor), [descanso, setDescanso] = useState(semanasDescanso(e))
   const gente = useMemo(() => {
     const mapa = usos(e.meses), { novos } = ritmo(e, mapa, chave), hoje = paraIso(new Date()), de = somarMeses(chave, -MEMORIA)
     const dizer = (p: Pessoa) => {
@@ -28,8 +28,12 @@ export function QuemEvitar({ chave, valor, botao, aceitar, fechar }: { chave: st
     return e.pessoas.filter((p) => p.ativo && entra(p, SAIDAS)).sort((a, b) => Number(novos.has(b.id)) - Number(novos.has(a.id)) || a.nome.localeCompare(b.nome, 'pt')).map((p) => ({ p, razao: dizer(p) }))
   }, [e, chave])
   return (
-    <Janela titulo={`Evitar em ${nomeMes(chave)}`} sub="A proposta não escolhe estas pessoas. À mão podes pôr quem quiseres." fechar={fechar} fim={null}
-      rodape={<><Botao tipo="leve" onClick={fechar}>Cancelar</Botao><Botao tipo="forte" icone={botao === 'Guardar' ? undefined : 'distribuir'} onClick={() => { aceitar(fora); fechar() }}>{botao}</Botao></>}>
+    <Janela titulo={`Evitar em ${nomeMes(chave)}`} sub="Só conta para a proposta. À mão podes pôr quem quiseres." fechar={fechar} fim={null}
+      rodape={<><Botao tipo="leve" onClick={fechar}>Cancelar</Botao><Botao tipo="forte" icone={botao === 'Guardar' ? undefined : 'distribuir'} onClick={() => { aceitar(fora, descanso); fechar() }}>{botao}</Botao></>}>
+      <Grupo rotulo="Semanas de descanso entre saídas" ajuda="Cada um só volta depois deste tempo, sempre que houver outra pessoa. Vale para todos os meses.">
+        <Opcoes rotulo="Descanso entre saídas" opcoes={[0, 1, 2, 3, 4].map((n) => ({ v: n, t: n ? String(n) : 'Nenhuma', nome: n ? dizSemanas(n) : 'Nenhuma' }))} ativas={[descanso]} escolher={setDescanso} />
+      </Grupo>
+      <h3 className="os-outros">Quem fica de fora</h3>
       <ul className="candidatos evitar">
         {gente.map(({ p, razao }) => {
           const sim = fora.includes(p.id)

@@ -191,6 +191,8 @@ export interface Opcoes {
   feriado?: string
   /** Avisos que não se querem no Início. */
   calados?: Aviso[]
+  /** Semanas que cada um descansa entre duas saídas. Sem nada são duas, e com zero não se conta. */
+  descanso?: number
 }
 
 export type Modelo = 'classico' | 'semanas' | 'lista'

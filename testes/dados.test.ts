@@ -214,7 +214,7 @@ describe('distribuição com história', () => {
     expect(plano(outra).every(Boolean)).toBe(true)
     const contas = e.pessoas.filter((p) => p.entra.includes('saidas')).map((p) => plano(outra).filter((x) => x === p.id).length)
     expect(Math.max(...contas) - Math.min(...contas)).toBeLessThanOrEqual(2)
-    expect(verificar({ ...e, meses: { '2026-12': outra } }, '2026-12', '2026-12-01')).toEqual([])
+    expect(verificar({ ...e, opcoes: { descanso: 0 }, meses: { '2026-12': outra } }, '2026-12', '2026-12-01')).toEqual([])
   })
   it('quem não dirige nunca é escolhido', () => {
     const e = cheio(), nao = new Set(e.pessoas.filter((p) => !p.entra.includes('saidas')).map((p) => p.id))

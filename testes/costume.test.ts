@@ -41,7 +41,7 @@ describe('aprender com os programas já feitos', () => {
     expect(Math.max(...vezes)).toBe(2)
   })
   it('diz porquê, e quem nunca lá vai continua a poder ser escolhido', () => {
-    const e = comHistorico()
+    const e = comHistorico(); e.opcoes.descanso = 0
     e.meses['2026-07'] = gerarMes('2026-07', e.regras)
     const dia = e.meses['2026-07'].dias.find((d) => d.saidas[0].hora === '15:00')!, l = candidatos(e, usos(e.meses), dia, dia.saidas[0], 0)
     expect(l.slice(0, 2).map((c) => c.pessoa.id).sort()).toEqual(['p0', 'p1'])

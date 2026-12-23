@@ -3,7 +3,7 @@ import { entra, SAIDAS } from '../dados/participa'
 import { respostaDe } from '../dados/respostas'
 import { esquecerAusencias } from '../dados/servico'
 import { chaveMes, criarMes, deIso, DIAS, diasNoMes, dizerFeriado, feriado, inicioSemana, maiuscula, MESES, mesDe, nomeMes, novoId, numeroDia, ordenar, paraIso, parteDoDia, porSemanas, regerarMes, semRepetir, somarDias, somarMeses, tituloMes } from '../dados/calendario'
-import { distribuir, largarDaApp, textoNome, vazio, verificar, type Aviso } from '../dados/distribuir'
+import { distribuir, dizSemanas, largarDaApp, semanasDescanso, textoNome, vazio, verificar, type Aviso } from '../dados/distribuir'
 import { costumeDe, eventosDoMes, eventosEm, linhaDoEvento } from '../dados/eventos'
 import { pausaEm, tirarPausa } from '../dados/horario'
 import { desfazer, mudar, useEstado, useLoja } from '../dados/loja'
@@ -64,13 +64,15 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
     comecar(undefined, r.mes, () => dizer('Outra proposta. O que escolheste à mão ficou.', true))
   }
   /** Refaz tudo o que a app tinha escolhido, já sem essas pessoas, para o conjunto continuar equilibrado. */
-  const semEles = (l: string[]) => {
+  const semEles = (l: string[], descanso: number) => {
+    const opcoes = { ...e.opcoes, descanso }, mudouDescanso = descanso !== semanasDescanso(e)
     const m = structuredClone(mes)
     largarDaApp(m)
     if (l.length) m.evitar = l; else delete m.evitar
-    const r = distribuir({ ...e, meses: { ...e.meses, [chave]: m } }, chave)
-    mudar((x) => { x.meses[chave] = r.mes })
-    comecar(undefined, r.mes, () => dizer(`${l.length ? dizEvitados(e, l) : 'Já não se evita ninguém'}.${r.porResolver ? ` Faltam ${r.porResolver} sem ninguém livre.` : ''}`, true))
+    const r = distribuir({ ...e, opcoes, meses: { ...e.meses, [chave]: m } }, chave)
+    mudar((x) => { x.meses[chave] = r.mes; if (mudouDescanso) x.opcoes.descanso = descanso })
+    const feito = [l.length ? dizEvitados(e, l) : evitados.length ? 'Já não se evita ninguém' : '', mudouDescanso && (descanso ? `Cada um descansa pelo menos ${dizSemanas(descanso)}` : 'O descanso deixou de contar')].filter(Boolean).join('. ')
+    comecar(undefined, r.mes, () => dizer(`${feito || 'Proposta refeita'}.${r.porResolver ? ` Faltam ${r.porResolver} sem ninguém livre.` : ''}`, true))
   }
   const porPublico = () => {
     const antes = mes?.publicado
@@ -105,7 +107,7 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
   if (!mes) return (
     <>
       <MesPorFazer chave={chave} setChave={setChave} criar={() => preencher(true)} soDias={() => mudar((x) => { x.meses[chave] = { ...criarMes(x, chave, paraIso(new Date())), ...(evitados.length && { evitar: evitados }) }; esquecerAusencias(x) })} evitados={evitados} evitar={() => setAberto({ t: 'evitar' })} />
-      {aberto?.t === 'evitar' && <QuemEvitar chave={chave} valor={evitados} botao="Guardar" aceitar={(l) => setEvitar({ chave, l })} fechar={() => setAberto(null)} />}
+      {aberto?.t === 'evitar' && <QuemEvitar chave={chave} valor={evitados} botao="Guardar" aceitar={(l, n) => { setEvitar({ chave, l }); if (n !== semanasDescanso(e)) mudar((x) => { x.opcoes.descanso = n }) }} fechar={() => setAberto(null)} />}
     </>
   )
 
@@ -185,9 +187,9 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
             )}
           </div>
         )}
-        {!largo && vista === 'folha' && <div className="mesa">{folha}<p>Toca num nome ou num dia para o mudar.</p></div>}
+        {!largo && vista === 'folha' && <div className="mesa">{folha}<p>Toca num nome para ver sugestões e trocar, ou num dia para o mudar.</p></div>}
       </div>
-      {largo && <aside className="lado-folha">{folha}<p>Escolhe um nome ou um dia da folha para o mudar.</p></aside>}
+      {largo && <aside className="lado-folha">{folha}<p>Carrega num nome para ver sugestões e trocar, ou num dia para o mudar.</p></aside>}
 
       {aberto?.t === 'nome' && <EscolherNome chave={chave} lugar={aberto.lugar} fechar={() => setAberto(null)} />}
       {aberto?.t === 'dia' && <EditarDia key={aberto.id} chave={chave} diaId={aberto.id} fechar={() => setAberto(null)} />}

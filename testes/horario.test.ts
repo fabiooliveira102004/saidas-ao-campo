@@ -217,7 +217,7 @@ describe('uma coisa influencia as outras', () => {
     expect([gruposDoLocal(e, 'Casa dos Abel', '2026-12-10'), e.reunioes[0].local, e.meses['2026-12'].dias.map((d) => d.saidas.map((s) => s.nomes))]).toEqual([['g1', 'g2'], 'Salão do Reino', quem])
   })
   it('a pessoa muda de grupo, fica fora ou deixa de dirigir, e o programa já feito dá por isso', () => {
-    const e = criar(com(), '2026-12'), d = e.meses['2026-12'].dias.find((x) => x.data === '2026-12-13')!, p = e.pessoas.find((x) => x.id === d.saidas[0].nomes[0].d)!
+    const e = criar(com({ opcoes: { descanso: 0 } }), '2026-12'), d = e.meses['2026-12'].dias.find((x) => x.data === '2026-12-13')!, p = e.pessoas.find((x) => x.id === d.saidas[0].nomes[0].d)!
     const aviso = () => verificar(e, '2026-12', '2026-12-01').filter((a) => a.diaId === d.id && a.indice === 0).map((a) => a.nivel)
     expect(aviso()).toEqual([])
     p.grupo = 'g3'; expect(aviso()).toEqual(['atencao'])

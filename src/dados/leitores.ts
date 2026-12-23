@@ -112,7 +112,8 @@ export function lerResposta(x: unknown): Resposta | undefined {
 }
 export function lerOpcoes(x: unknown): Opcoes {
   const f = objeto(x) ? texto(x.feriado) : '', calados = (['visitas', 'territorios'] as const).filter((a) => objeto(x) && lista(x.calados).includes(a))
-  return { ...(/^\d{2}-\d{2}$/.test(f) && { feriado: f }), ...(calados.length && { calados }) }
+  const descanso = objeto(x) && typeof x.descanso === 'number' && [0, 1, 2, 3, 4].includes(x.descanso) ? x.descanso : undefined
+  return { ...(/^\d{2}-\d{2}$/.test(f) && { feriado: f }), ...(calados.length && { calados }), ...(descanso !== undefined && { descanso }) }
 }
 
 const horas = (x: unknown) => lista(x).map((h) => texto(h)).filter((h) => HORA.test(h))
