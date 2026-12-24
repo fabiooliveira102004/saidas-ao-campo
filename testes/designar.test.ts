@@ -5,7 +5,7 @@ import { lerManual, porManual } from '../src/dados/manual'
 import { acompanhar, contexto, deixarDeFazer, largarPropostos, possiveis, propor, porSuplentes, razoes, verificarReuniao } from '../src/dados/designar'
 import { costumaFazer, junta, podeFazer, porFaz } from '../src/dados/papeis'
 import { juntarPessoas, novaPessoa, tirarPessoa } from '../src/dados/pessoas'
-import { contasDe, encontroNovo, juntarParte, postosDe, quandoReune, recusasDe, respostaEm } from '../src/dados/reunioes'
+import { apagarReuniao, contasDe, encontroDe, encontroNovo, estadoDaSemana, juntarParte, postosDe, quandoReune, recusasDe, respostaEm } from '../src/dados/reunioes'
 import type { Encontro, Estado, Pessoa } from '../src/dados/tipos'
 
 const SEGUNDA = '2027-01-04'
@@ -287,5 +287,25 @@ Palavras finais (3 min) | Cântico 33 e oração`
   it('dá à resposta o mesmo código que o servidor procura', () => {
     // Tem de bater certo com o `id` de `Designado` em Meu.Designacoes.cs. Senão a pessoa volta a ver por responder o que já disse.
     expect(lerAceite({ id: 'ao-acaso', encontro: '2027-01-04-meio', parte: 'p1', lado: 1, pessoa: 'ana', pode: true })?.id).toBe('2027-01-04-meio-p1-1-ana')
+  })
+})
+
+describe('apagar uma reunião', () => {
+  it('sai só essa, com as respostas dela, e a semana fica por fazer', () => {
+    const e = congregacao(), meio = feito(e), fim = feito(e, SEGUNDA, 'fim')
+    for (const x of [meio, fim]) { publicar(e, x); const p = postosDe(x).find((y) => y.nome.d)!; e.aceites.push(lerAceite({ id: `${x.id}-r`, encontro: x.id, parte: p.parte.id, lado: p.lado, pessoa: p.nome.d, pode: true })!) }
+    expect(estadoDaSemana(e, SEGUNDA)).toBe('publicada')
+    apagarReuniao(e, meio.id)
+    expect([encontroDe(e, SEGUNDA, 'meio'), encontroDe(e, SEGUNDA, 'fim')?.id]).toEqual([undefined, fim.id])
+    expect(e.aceites.map((a) => a.encontro)).toEqual([fim.id])
+    expect(estadoDaSemana(e, SEGUNDA)).toBe('por fazer')
+  })
+  it('o discurso que já está combinado continua marcado', () => {
+    const e = congregacao(), x = feito(e, SEGUNDA, 'fim')
+    e.discursos.push({ id: SEGUNDA, quem: { t: 'Um irmão de fora' }, confirmado: true })
+    apagarReuniao(e, x.id)
+    expect(e.discursos).toHaveLength(1)
+    expect(quem(encontroNovo(e, SEGUNDA, 'fim'), 'discurso')).toBeUndefined()
+    expect(encontroNovo(e, SEGUNDA, 'fim').partes.find((p) => p.quem.t)?.quem.t).toBe('Um irmão de fora')
   })
 })

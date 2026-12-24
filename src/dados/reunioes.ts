@@ -185,6 +185,11 @@ export const recusasDe = (aceites: Aceite[], x: Encontro): Recusa[] => aceites.f
   const p = x.partes.find((y) => y.id === aceite.parte), lado = aceite.lado as 0 | 1
   return p ? [{ aceite, parte: p, lado, entrou: nomeEm(p, lado) }] : []
 })
+/** Apaga a reunião e as respostas que lhe deram. A semana fica por fazer, e o discurso já combinado continua marcado nos oradores. */
+export function apagarReuniao(e: Pick<Estado, 'encontros' | 'aceites'>, id: string) {
+  e.encontros = e.encontros.filter((x) => x.id !== id)
+  e.aceites = e.aceites.filter((a) => a.encontro !== id)
+}
 export interface Contas { lugares: number; vazios: number; aceites: number; recusados: number; espera: number }
 export function contasDe(e: Pick<Estado, 'aceites'>, x: Encontro): Contas {
   const c: Contas = { lugares: 0, vazios: 0, aceites: 0, recusados: 0, espera: 0 }

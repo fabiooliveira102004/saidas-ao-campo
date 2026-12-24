@@ -10,7 +10,7 @@ import { veIndicacoes, useNuvem } from '../dados/nuvem'
 import { DA_EQUIPA, PAPEIS, papelDe, podeFazer, SECCOES, sexoDe } from '../dados/papeis'
 import { diaDaReuniao, recadosDaReuniao } from '../dados/recados'
 import { DAS_DESIGNACOES, donoDoCargo } from '../dados/responsavel'
-import { acertarVisita, contasDe, DISCURSO, dizerLado, dizerSemana, encontroDe, encontroNovo, estadoDaSemana, idEncontro, juntarParte, porAcertarVisita, porqueNaoReune, postosDe, quandoReune, recusasDe, respostaEm, semanaDe, sitiosDosIndicadores, type Quando } from '../dados/reunioes'
+import { acertarVisita, apagarReuniao, contasDe, DISCURSO, dizerLado, dizerSemana, encontroDe, encontroNovo, estadoDaSemana, idEncontro, juntarParte, porAcertarVisita, porqueNaoReune, postosDe, quandoReune, recusasDe, respostaEm, semanaDe, sitiosDosIndicadores, type Quando } from '../dados/reunioes'
 import type { Encontro, Estado, TipoReuniao } from '../dados/tipos'
 import { ir, usePode } from '../rotas'
 import { Abre, AoLado, Botao, BotaoIcone, dizer, Janela, largarPaineis, useLargo } from '../ui/base'
@@ -41,6 +41,8 @@ import { SaidasDaSemana, VerReunioes } from './VerReunioes'
 
 export type Aba = TipoReuniao | 'saidas'
 export const ABAS: { v: Aba; t: string }[] = [{ v: 'meio', t: 'Meio da semana' }, { v: 'fim', t: 'Fim de semana' }, { v: 'saidas', t: 'Saídas' }]
+
+const NOME_DA_REUNIAO: Record<TipoReuniao, string> = { meio: 'Reunião do meio da semana', fim: 'Reunião do fim de semana' }
 
 let pedida: { semana: string; aba: Aba; varias?: true } | undefined
 /** Abre o ecrã das reuniões já na semana certa. */
@@ -87,7 +89,7 @@ export function SemanaEAbas({ semana, aba, mudar: ir, quando, saidas = true, por
   )
 }
 
-type Aberta = 'evitar' | 'enviar' | 'colar' | 'juntar' | 'sexo' | 'equipa' | 'limites' | 'responsavel' | 'publicar' | 'varias' | 'quadro' | 'indicadores'
+type Aberta = 'evitar' | 'enviar' | 'colar' | 'juntar' | 'sexo' | 'equipa' | 'limites' | 'responsavel' | 'publicar' | 'varias' | 'quadro' | 'indicadores' | 'apagar'
 
 const PARA_TRAS = 8, PARA_A_FRENTE = 27
 
@@ -138,6 +140,14 @@ function Fazer() {
     alterar((y) => { y.publicado = { quando: new Date().toISOString(), data: q.data, hora: q.hora, local: q.local } })
     setAberta(n.ligacao === 'dentro' ? undefined : 'enviar')
     dizer(n.ligacao === 'dentro' ? 'Publicada. Cada um já pode aceitar ou recusar a sua.' : 'Está pronta a enviar.', true)
+  }
+
+  /** A semana volta a ficar por fazer. Dá para desfazer, e por isso só pergunta quando há mais alguém a contar com ela. */
+  const apagar = () => {
+    if (!x) return
+    setAberta(undefined); setLugar(undefined); setCantico(undefined); saltar()
+    // O aviso vem depois da mudança. Se viesse antes, a própria mudança tirava-o, e ficava-se sem o Desfazer.
+    transicao(() => { mudar((est) => apagarReuniao(est, x.id)); dizer(`${NOME_DA_REUNIAO[tipo]} apagada.`, true) })
   }
 
   /** O que se colou pode ser de outra semana. Vai para a semana dele, e o ecrã vai atrás. */
@@ -215,6 +225,7 @@ function Fazer() {
             {comIndic && <li><button type="button" onClick={() => setAberta('limites')}><Icone n="cadeado" /><span>Indicações dos anciãos<small>Só anciãos e administrador</small></span></button></li>}
           </ul>
           {!comIndic && <p className="nada">Pode haver indicações que não vês. Antes de publicar, pede a um ancião para dar uma vista de olhos.</p>}
+          <ul className="acoes-lista"><li><button type="button" className="perigo" onClick={() => (x.publicado || x.assistencia ? setAberta('apagar') : apagar())}><Icone n="lixo" /><span>Apagar esta reunião<small>{tipo === 'meio' ? 'Só a do meio da semana' : 'Só a do fim de semana'}, que fica por fazer</small></span></button></li></ul>
         </section>
       </>}
       <section className="quem-trata"><h3>Quem trata das designações</h3><p>{dono?.pessoas.length ? dono.pessoas.map((p) => p.nome).join(' e ') : 'Ainda não há responsável.'}</p>{podePessoas && <Botao tipo="leve" icone="pessoas" onClick={() => setAberta('responsavel')}>{dono?.pessoas.length ? 'Mudar' : 'Escolher'}</Botao>}</section>
@@ -264,6 +275,9 @@ function Fazer() {
       {x && aberta === 'publicar' && <Janela titulo="Publicar assim" sub={q ? maiuscula(diaDaReuniao(q.data)) : ''} fim={null} fechar={() => setAberta(undefined)} rodape={<><Botao tipo="leve" onClick={() => setAberta(undefined)}>Voltar</Botao><Botao tipo="forte" icone="publicar" onClick={publicar}>Publicar assim</Botao></>}>
         <p>Podes publicar e tratar disto depois. O que mudares vê-se logo.</p>
         <ul className="lista-avisos">{pesam.map((a, i) => <li key={i}><Icone n="aviso" t={20} />{a.texto}</li>)}{contas!.vazios > 0 && <li><Icone n="aviso" t={20} />{contas!.vazios === 1 ? 'Falta escolher 1 nome' : `Falta escolher ${contas!.vazios} nomes`}</li>}</ul>
+      </Janela>}
+      {x && aberta === 'apagar' && <Janela titulo="Apagar esta reunião?" sub={quando ? maiuscula(diaDaReuniao(quando.data)) : dizerSemana(semana)} fim={null} fechar={() => setAberta(undefined)} rodape={<><Botao onClick={() => setAberta(undefined)}>Deixar ficar</Botao><Botao tipo="perigo" icone="lixo" onClick={apagar}>Apagar</Botao></>}>
+        <p>{[x.publicado && 'Já está publicada. Deixa de aparecer a toda a gente, e as respostas que já deram saem também.', x.assistencia && `Perde-se a assistência que lá está, de ${x.assistencia}.`].filter(Boolean).join(' ')}</p>
       </Janela>}
       {aberta === 'sexo' && <IrmaosIrmas fechar={() => setAberta(undefined)} />}
       {aberta === 'equipa' && <Equipa fechar={() => setAberta(undefined)} />}
