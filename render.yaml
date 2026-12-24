@@ -17,3 +17,25 @@ services:
       - key: ChaveCriacao
         generateValue: true
       # Para entrar com o Google, junta-se mais tarde no painel a variável Google__IdCliente. É um identificador público.
+
+  # A mesma app no endereço novo, ligada à mesma base de dados. O Render não deixa mudar o endereço de um serviço que já existe.
+  # Os segredos vêm do serviço de cima, dentro do Render, e por isso ninguém os tem de copiar.
+  - type: web
+    name: jw-aves
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /saude
+    autoDeployTrigger: commit
+    envVars:
+      - key: ConnectionStrings__Saidas
+        fromService:
+          name: saidas-ao-campo
+          type: web
+          envVarKey: ConnectionStrings__Saidas
+      - key: ChaveCriacao
+        fromService:
+          name: saidas-ao-campo
+          type: web
+          envVarKey: ChaveCriacao
