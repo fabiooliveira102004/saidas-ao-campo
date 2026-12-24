@@ -1,4 +1,4 @@
-# Aves
+# JW Aves
 
 App de uma congregação, com as saídas ao campo, as reuniões, as escalas, a limpeza e as designações de cada um. Começou por ser só o programa mensal das saídas ao campo, e é por isso que o repositório e o endereço ainda têm esse nome. Serve no telemóvel, no tablet e no computador, e instala-se a partir do navegador.
 
