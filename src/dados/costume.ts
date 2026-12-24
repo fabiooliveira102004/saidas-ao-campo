@@ -1,7 +1,7 @@
 import { diaSemana, feriado, parteDoDia, somarMeses } from './calendario'
 import { quemFoi } from './idas'
 import { simples } from './nomes'
-import { entra, SAIDAS } from './participa'
+import { dirige } from './participa'
 import type { Cargo, Dia, DiaSemana, Estado, Parte, Pessoa } from './tipos'
 
 /*
@@ -26,7 +26,7 @@ export const nomeacaoDe = (p: Pessoa, cargos: Cargo[]) => p.cargos.find((c) => c
 /** Os meses antes deste. Os feriados contam-se à parte, porque nesses dias vai quem normalmente não pode. */
 export function costumes(e: Estado, chave: string): Costumes {
   const c: Costumes = { total: new Map(), feitas: new Map(), pessoa: new Map(), tudo: 0, nomeacao: new Map(), nosFeriados: new Map(), feriados: 0 }, de = somarMeses(chave, -MESES)
-  const gente = new Map(e.pessoas.filter((p) => entra(p, SAIDAS)).map((p) => [p.id, nomeacaoDe(p, e.cargos)])), mais = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1)
+  const gente = new Map(e.pessoas.filter(dirige).map((p) => [p.id, nomeacaoDe(p, e.cargos)])), mais = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1)
   for (const m of Object.values(e.meses)) {
     if (m.chave < de || m.chave >= chave) continue
     for (const d of m.dias) {

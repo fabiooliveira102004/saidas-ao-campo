@@ -1,11 +1,11 @@
 import { deIso, diaSemana, DIAS, diasEntre, inicioSemana, juntarPalavras, MESES, nomeMes, parteDoDia } from './calendario'
 import { costumes, nomeacaoDe, vagaDe, casaDe, type Costumes } from './costume'
 import { noDia } from './disponivel'
-import { ausenteEm, candidatos, dizNovo, dizPerto, dizSemanas, impedimento, ritmo, semanasDescanso, semDescanso, trocaDe, trocas, usos, type Candidato, type Novo, type Troca, type Uso } from './distribuir'
+import { ausenteEm, candidatos, dizNovo, dizPerto, dizSemanas, impedimentoNoLugar, ritmo, semanasDescanso, semDescanso, trocaDe, trocas, usos, type Candidato, type Novo, type Troca, type Uso } from './distribuir'
 import { grupoDe } from './grupos'
 import { dizDia, faltas, porCompensar, type Falta } from './idas'
 import { eDoFeriado, gruposDoLugar } from './horario'
-import { entra, SAIDAS } from './participa'
+import { dirige, entra, soDeAlguns, ZOOM } from './participa'
 import type { Dia, Estado, Nome, Pessoa, Saida } from './tipos'
 
 /*
@@ -27,6 +27,13 @@ function doCostume(c: Costumes, p: Pessoa, d: Dia, s: Saida, indice: number, cas
 const doGrupo = (e: Estado, p: Pessoa, d: Dia, s: Saida, indice: number) => {
   const meu = grupoDe(e, p)
   return meu && gruposDoLugar(e, d, indice, s.hora).includes(meu.id) ? `É do ${meu.nome}, que sai ${d.locais[indice] ? `na ${d.locais[indice]}` : 'dali'}` : undefined
+}
+
+/** A saída por Zoom é só de quem a tem na ficha. */
+const doZoom = (e: Estado, p: Pessoa, d: Dia, indice: number) => {
+  if (!soDeAlguns(e, d.locais[indice]) || !entra(p, ZOOM)) return undefined
+  const n = e.pessoas.filter((x) => entra(x, ZOOM)).length
+  return n === 1 ? 'É a única pessoa que faz a saída por Zoom' : `É uma das ${n} pessoas que fazem a saída por Zoom`
 }
 
 /** Uma saída que lhe calhava e a que não foi, se depois dela ainda não dirigiu outra. */
@@ -53,7 +60,7 @@ export function sugestoes(e: Estado, d: Dia, s: Saida, indice: number, lista: Ca
   const outros = livres.filter((x) => x.pessoa.id !== atual), certos = outros.filter((x) => !x.perto && !x.mesmaSemana && !x.cedo && !x.deFora)
   return (certos.length ? certos : outros).slice(0, quantas).map((x) => {
     const p = x.pessoa, outras = (mapa.get(p.id) ?? []).filter((u) => u.saidaId !== s.id || u.indice !== indice), seguinte = outras.find((u) => u.data > d.data)?.data
-    const semanas = x.ultima ? Math.round(diasEntre(x.ultima, d.data) / 7) : 0, r: (string | undefined)[] = [doGrupo(e, p, d, s, indice), feriado ? undefined : doCostume(c, p, d, s, indice, casa)]
+    const semanas = x.ultima ? Math.round(diasEntre(x.ultima, d.data) / 7) : 0, r: (string | undefined)[] = [doGrupo(e, p, d, s, indice), doZoom(e, p, d, indice), feriado ? undefined : doCostume(c, p, d, s, indice, casa)]
     if (!x.perto && !x.mesmaSemana) {
       if (!x.ultima) r.push('Ainda não dirigiu nenhuma saída')
       else r.push(`${x.novo ? `${dizNovo(x.novo)}, e` : semanas >= 3 ? 'Já não dirige há' : 'Passaram'}${x.novo ? ' passaram' : ''} ${dizSemanas(semanas)}${semanas >= 3 && !x.novo ? '' : ' desde a última'}${seguinte ? `, e depois só vai a ${dia(seguinte)}` : ''}`)
@@ -94,7 +101,9 @@ export function razoesDe(e: Estado, d: Dia, s: Saida, indice: number, lista: Can
   const p = eu.pessoa, casa = gruposDoLugar(e, d, indice, s.hora), feriado = eDoFeriado(e, d, s.hora), dali = doGrupo(e, p, d, s, indice)
   if (dali) r.push(dali)
   else if (eu.deFora && casa.length) r.push(`${eu.deFora}, e não havia ninguém livre dos grupos dali`)
-  if (!livres.length) r.push('Mais ninguém podia')
+  const zoom = doZoom(e, p, d, indice)
+  if (zoom) r.push(zoom)
+  if (!livres.length && !zoom?.startsWith('É a única')) r.push(zoom ? 'Das outras, nenhuma podia' : 'Mais ninguém podia')
 
   if (feriado) { if ((c.nosFeriados.get(nomeacaoDe(p, e.cargos)) ?? 0) > c.feriados / 2) r.push('Nos feriados tem ido quem tem a mesma responsabilidade') }
   else { const h = doCostume(c, p, d, s, indice, casa.length > 0); if (h) r.push(h) }
@@ -125,7 +134,7 @@ function porqueFora(e: Estado, chave: string, p: Pessoa, media: number, novo: No
   const m = e.meses[chave], lugares = m.dias.filter((d) => !d.anulado).flatMap((d) => d.saidas.flatMap((s) => s.nomes.map((_, i) => ({ d, s, i })))), meu = grupoDe(e, p)?.id ?? ''
   if (!p.ativo) return 'Está em pausa'
   if (m.evitar?.includes(p.id)) return 'Pediste para evitar'
-  const pode = lugares.filter(({ d, s, i }) => { const g = gruposDoLugar(e, d, i, s.hora); return (!g.length || g.includes(meu)) && !impedimento(p, d.data, s.hora, eDoFeriado(e, d, s.hora)) })
+  const pode = lugares.filter(({ d, s, i }) => { const g = gruposDoLugar(e, d, i, s.hora); return (!g.length || g.includes(meu)) && !impedimentoNoLugar(e, p, d, s.hora, i) })
   if (!pode.length) return lugares.every(({ d }) => ausenteEm(p, d.data)) ? 'Está fora o mês todo' : 'Não pode em nenhum destes dias'
   if (novo && ultima) return `${dizNovo(novo)}, e a última foi a ${dia(ultima)}`
   const partes: string[] = []
@@ -146,7 +155,7 @@ export function explicar(e: Estado, chave: string): Explicacao {
     porPessoa.set(pessoa.id, [...(porPessoa.get(pessoa.id) ?? []), d.data])
     nomes.push({ data: d.data, hora: s.hora, local: d.locais[indice] ?? '', diaId: d.id, saidaId: s.id, indice, pessoa, daApp: !!n.a, razoes: razoesDe(e, d, s, indice, candidatos(e, mapa, d, s, indice), c) })
   })
-  const gente = e.pessoas.filter((p) => entra(p, SAIDAS)), antes = (p: Pessoa) => (mapa.get(p.id) ?? []).filter((u) => u.data < `${chave}-01`)
+  const gente = e.pessoas.filter(dirige), antes = (p: Pessoa) => (mapa.get(p.id) ?? []).filter((u) => u.data < `${chave}-01`)
   const seis = (p: Pessoa) => antes(p).filter((u) => mesesEntre(u.data.slice(0, 7), chave) <= 6).length
   const media = gente.length ? gente.reduce((n, p) => n + seis(p), 0) / gente.length : 0
 

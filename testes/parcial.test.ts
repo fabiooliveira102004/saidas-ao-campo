@@ -221,6 +221,7 @@ describe('o que a revisão encontrou', () => {
           "corDia",
           "corManha",
           "corTarde",
+          "corZoom",
           "coresHora",
           "destacarDia",
           "destacarFeriados",
@@ -239,7 +240,7 @@ describe('o que a revisão encontrou', () => {
           "textoPorAtribuir",
           "titulo",
         ],
-        "formato": 10,
+        "formato": 11,
         "listas": [
           "aceite",
           "cargo",

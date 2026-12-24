@@ -3,7 +3,6 @@ import { deIso, DIAS, maiuscula, MESES, numeroDia } from '../dados/calendario'
 import { candidatos, razao, textoNome, usos, vazio, verificar } from '../dados/distribuir'
 import { mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
-import { entra, SAIDAS } from '../dados/participa'
 import { novaPessoa } from '../dados/pessoas'
 import { emTrocaDe, razoesDe, sugestoes, trocasExplicadas, type TrocaExplicada } from '../dados/porque'
 import type { Lugar, Previa } from '../dados/previa'
@@ -42,7 +41,7 @@ export function EscolherNome({ chave, lugar, previa, ver, mudou, fechar }: { cha
   const emCima = new Set([atual?.d, ...sugeridas.map((s) => s.c.pessoa.id)])
   const filtrada = lista.filter((c) => (procura ? simples(c.pessoa.nome).includes(simples(procura)) : !emCima.has(c.pessoa.id)))
   // Quem não costuma dirigir também se pode escolher, mas só aparece se for procurado ou pedido.
-  const outros = e.pessoas.filter((p) => !entra(p, SAIDAS) && simples(p.nome).includes(simples(procura))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
+  const outros = e.pessoas.filter((p) => !lista.some((c) => c.pessoa.id === p.id) && simples(p.nome).includes(simples(procura))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
   const esta = vazio(atual) ? undefined : textoNome(atual, e.pessoas), daApp = !!atual?.a && !!atual.d
   const avisos = verificar(e, chave).filter((a) => a.saidaId === saida.id && a.indice === lugar.indice && a.nivel !== 'falta')
   const troca = emTrocaDe(e, atual, dia.data)

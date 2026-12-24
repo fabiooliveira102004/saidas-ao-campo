@@ -3,7 +3,7 @@ import { deIso, DIAS, inicioSemana, maiuscula, numeroDia } from '../dados/calend
 import { textoNome, vazio } from '../dados/distribuir'
 import { comPrevia, mesmoLugar, outrasVezes, type Lugar, type Previa } from '../dados/previa'
 import type { ConfigFolha, Dia, Mes, Pessoa } from '../dados/tipos'
-import { tomDaHora } from '../folha/compor'
+import { tomDaSaida } from '../folha/compor'
 import { deOndeVem, parado, SUAVE, type Sitio } from '../ui/movimento'
 
 interface Linha { k: string; d: Dia; l?: Lugar; hora: string; txt: string; vazia?: boolean; quem?: string; local: string; /** Primeira linha desse dia. */ abre: boolean; semana: boolean }
@@ -55,7 +55,7 @@ export function ProgramaCurto({ mes, pessoas, cfg, aqui, previa }: { mes: Mes; p
   return (
     <ul ref={ref} className="programa-curto" aria-label="O programa deste mês" tabIndex={0} onScroll={(ev) => { rolo.current = ev.currentTarget.scrollTop }}>
       {linhas.map((x, i) => {
-        const tom = x.hora ? tomDaHora(cfg, x.hora) : undefined, e = mesmoLugar(x.l, aqui) ? 'aqui' : mesmoLugar(x.l, la) ? 'la' : marcadas.some((v) => mesmoLugar(v, x.l)) ? 'outra' : ''
+        const tom = x.hora ? tomDaSaida(cfg, x.hora, x.d.locais) : undefined, e = mesmoLugar(x.l, aqui) ? 'aqui' : mesmoLugar(x.l, la) ? 'la' : marcadas.some((v) => mesmoLugar(v, x.l)) ? 'outra' : ''
         const salto = longe && i > 0 && todas.indexOf(x) - todas.indexOf(linhas[i - 1]) > 1
         return (
           <li key={x.k} data-k={x.k} className={`${e} ${x.semana && !salto ? 'semana-nova' : ''} ${salto ? 'salto' : ''} ${previa && e && e !== 'outra' ? 'previsto' : ''} ${x.vazia ? 'vazia' : ''}`}>

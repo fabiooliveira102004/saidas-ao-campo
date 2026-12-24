@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { eZoom } from '../dados/zoom'
 import { abrirPorCima, BotaoIcone } from './base'
 import { Icone } from './Icone'
-
-/** Um sítio que não é na rua. Não tem mapa nem fotografias, tem um link para entrar. */
-export const eZoom = (nome: string) => /^\s*zoom\b/i.test(nome)
 
 /** O logótipo do Zoom, do Simple Icons. */
 export function LogoZoom() {

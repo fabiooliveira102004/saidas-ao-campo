@@ -330,6 +330,8 @@ export interface ConfigFolha {
   coresHora: boolean
   corManha: string
   corTarde: string
+  /** A das saídas por Zoom, a qualquer hora. */
+  corZoom: string
   textoPorAtribuir: string
 }
 

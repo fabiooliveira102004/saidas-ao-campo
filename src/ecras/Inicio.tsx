@@ -3,7 +3,7 @@ import { agrupar, deIso, DIAS, diasEntre, feriado, maiuscula, MESES, nomeMes, nu
 import { ausenteEm, textoNome, vazio, verificar } from '../dados/distribuir'
 import { aPreparar, daqui, dizerQuando, proximosEventos } from '../dados/eventos'
 import { mudar, useEstado } from '../dados/loja'
-import { entra, SAIDAS } from '../dados/participa'
+import { dirige } from '../dados/participa'
 import { useNuvem } from '../dados/nuvem'
 import { diferencas, situacao } from '../dados/publicar'
 import { DAS_DESIGNACOES, DO_SERVICO, DOS_TERRITORIOS, donoDaTarefa, donoDoCargo, eMeu, type Dono } from '../dados/responsavel'
@@ -36,7 +36,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   const mes = e.meses[chave]
   const avisos = useMemo(() => verificar(e, chave), [e, chave])
   const faltas = avisos.filter((a) => a.nivel === 'falta').length, erros = avisos.filter((a) => a.nivel === 'erro')
-  const fora = e.pessoas.filter((p) => entra(p, SAIDAS) && p.ativo && Array.from({ length: 31 }, (_, i) => `${chave}-${String(i + 1).padStart(2, '0')}`).some((d) => ausenteEm(p, d)))
+  const fora = e.pessoas.filter((p) => dirige(p) && p.ativo && Array.from({ length: 31 }, (_, i) => `${chave}-${String(i + 1).padStart(2, '0')}`).some((d) => ausenteEm(p, d)))
   const como = mes && situacao(mes)
   const mudancas = mes && como === 'mudado' ? diferencas(mes, e.pessoas).length : 0
   // O que correu mal num mês já entregue é mais urgente do que preparar o seguinte.

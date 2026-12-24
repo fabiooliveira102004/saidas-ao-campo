@@ -4,6 +4,7 @@ import { clarear, letraSobre } from '../dados/cores'
 import { textoNome, vazio } from '../dados/distribuir'
 import { linhaDoEvento, paraAFolha } from '../dados/eventos'
 import type { ConfigFolha, Dia, Evento, Parte, Pessoa, Mes } from '../dados/tipos'
+import { soPorZoom } from '../dados/zoom'
 
 /** Tudo em pontos (1/72 de polegada), com a origem no canto de cima à esquerda. */
 export type Elemento =
@@ -26,12 +27,16 @@ const LARGURA_TABELA = 488.28
 const FUNDO_FERIADO = '#FCE1DE'
 export const COR_FERIADO = '#B3261E'
 
-/** As cores de uma saída, conforme seja de manhã ou de tarde. A hora leva o tom cheio e os nomes um mais claro. */
-export function tomDaHora(cfg: Pick<ConfigFolha, 'coresHora' | 'corManha' | 'corTarde'>, hora: string) {
-  return cfg.coresHora ? tomDaParte(cfg, parteDoDia(hora)) : undefined
+/** O que dá a cor a uma saída. É de manhã, é de tarde ou é por Zoom, que tem a dela a qualquer hora. */
+export type Tom = Parte | 'zoom'
+export const tomDe = (hora: string, locais: string[]): Tom => (soPorZoom(locais) ? 'zoom' : parteDoDia(hora))
+type Cores = Pick<ConfigFolha, 'corManha' | 'corTarde' | 'corZoom'>
+/** As cores de uma saída. A hora leva o tom cheio e os nomes um mais claro. */
+export function tomDaSaida(cfg: Cores & Pick<ConfigFolha, 'coresHora'>, hora: string, locais: string[]) {
+  return cfg.coresHora ? coresDoTom(cfg, tomDe(hora, locais)) : undefined
 }
-export function tomDaParte(cfg: Pick<ConfigFolha, 'corManha' | 'corTarde'>, parte: Parte) {
-  const forte = parte === 'manhas' ? cfg.corManha : cfg.corTarde
+export function coresDoTom(cfg: Cores, tom: Tom) {
+  const forte = tom === 'zoom' ? cfg.corZoom : tom === 'manhas' ? cfg.corManha : cfg.corTarde
   return { forte, claro: clarear(forte, 0.68), letra: letraSobre(forte) }
 }
 
@@ -97,21 +102,22 @@ function rodape(c: Contexto) {
 }
 
 const ALTURA_LEGENDA = 17
-const partesDe = (c: Contexto): Parte[] => {
-  const ha = new Set(c.semanas.flat().flatMap((d) => (d.anulado ? [] : d.saidas.map((s) => parteDoDia(s.hora)))))
-  return c.cfg.coresHora ? (['manhas', 'tardes'] as const).filter((p) => ha.has(p)) : []
+const LEGENDA: { v: Tom; t: string }[] = [{ v: 'manhas', t: 'Manhã' }, { v: 'tardes', t: 'Tarde' }, { v: 'zoom', t: 'Zoom' }]
+const tonsDe = (c: Contexto) => {
+  const ha = new Set(c.semanas.flat().flatMap((d) => (d.anulado ? [] : d.saidas.map((s) => tomDe(s.hora, d.locais)))))
+  return c.cfg.coresHora ? LEGENDA.filter((x) => ha.has(x.v)) : []
 }
 const ALTURA_EVENTO = 14
-const folgaLegenda = (c: Contexto) => (partesDe(c).length ? ALTURA_LEGENDA : 0) + (c.eventos.length ? 8 + c.eventos.length * ALTURA_EVENTO : 0)
-/** Diz qual é a cor da manhã e qual é a da tarde, logo por baixo da tabela, e depois os eventos do mês. */
+const folgaLegenda = (c: Contexto) => (tonsDe(c).length ? ALTURA_LEGENDA : 0) + (c.eventos.length ? 8 + c.eventos.length * ALTURA_EVENTO : 0)
+/** Diz qual é a cor da manhã, qual é a da tarde e qual é a do Zoom, logo por baixo da tabela, e depois os eventos do mês. */
 function legenda(c: Contexto, y: number) {
   let x = c.x0
-  for (const parte of partesDe(c)) {
-    c.p.ret(x, y + 6, 18, 10, tomDaParte(c.cfg, parte).forte)
-    c.p.caixa(parte === 'manhas' ? 'Manhã' : 'Tarde', x + 23, y + 6, 50, 10, { tam: 9.5, cor: '#333F4A', alinhar: 'esq' })
+  for (const { v, t } of tonsDe(c)) {
+    c.p.ret(x, y + 6, 18, 10, coresDoTom(c.cfg, v).forte)
+    c.p.caixa(t, x + 23, y + 6, 50, 10, { tam: 9.5, cor: '#333F4A', alinhar: 'esq' })
     x += 72
   }
-  let ye = y + (partesDe(c).length ? ALTURA_LEGENDA : 0) + 8
+  let ye = y + (tonsDe(c).length ? ALTURA_LEGENDA : 0) + 8
   for (const t of c.eventos) {
     c.p.ret(c.x0, ye + 4.5, 5, 5, c.cfg.cor)
     c.p.caixa(t, c.x0 + 11, ye, LARGURA_TABELA - 11, ALTURA_EVENTO, { tam: 10.5, negrito: true, cor: '#26323C', alinhar: 'esq' })
@@ -175,7 +181,7 @@ function classico(c: Contexto) {
         y += h
       } else {
         d.saidas.forEach((s, j) => {
-          const tom = tomDaHora(cfg, s.hora)
+          const tom = tomDaSaida(cfg, s.hora, d.locais)
           if (tom) { p.ret(x1 + e / 2, y + e / 2, x2 - x1 - e, h - e, tom.forte); p.ret(x2 + e / 2, y + e / 2, xf - x2 - e, h - e, tom.claro) }
           if (j > 0) hor(x1, xf, y)
           p.caixa(s.hora, x1, y, x2 - x1, h, { tam, cor: tom?.letra })
@@ -241,7 +247,7 @@ function semanasLimpas(c: Contexto) {
         d.locais.forEach((l, i) => p.caixa(c.cx(l), xn + col * i, yy, col - 8, 12 * k, { tam: 8.5 * fator, negrito: true, cor: cfg.cor, alinhar: 'esq' }))
         yy += 12 * k
         d.saidas.forEach((s, j) => {
-          const tom = tomDaHora(cfg, s.hora)
+          const tom = tomDaSaida(cfg, s.hora, d.locais)
           if (tom) { p.ret(xh - 6, yy + 0.7 * k, 48, 15.6 * k, tom.forte); p.ret(xh + 42, yy + 0.7 * k, xf - xh - 42, 15.6 * k, tom.claro) }
           p.caixa(s.hora, tom ? xh - 6 : xh, yy, tom ? 48 : 50, 17 * k, { tam: 13 * fator, cor: tom?.letra ?? '#333F4A', alinhar: tom ? 'centro' : 'esq' })
           s.nomes.forEach((nm, i) => {
@@ -281,7 +287,7 @@ function lista(c: Contexto) {
     if (iS % 2 === 0 && !cfg.coresHora) p.ret(x0, inicio, LARGURA_TABELA, semana.length * alt, '#F1F5FA')
     semana.forEach(({ d, j, i }, iL) => {
       const primeiro = iL === 0 || semana[iL - 1].d !== d
-      const s = j >= 0 ? d.saidas[j] : undefined, tom = s && tomDaHora(cfg, s.hora)
+      const s = j >= 0 ? d.saidas[j] : undefined, tom = s && tomDaSaida(cfg, s.hora, d.locais)
       if (tom) { p.ret(cols[1], y, cols[2] - cols[1], alt, tom.forte); p.ret(cols[2], y, cols[4] - cols[2], alt, tom.claro) }
       if (primeiro) {
         const ds = DIAS[diaSemana(d.data)].replace('-feira', ''), fer = c.feriado(d), cheio = fer ? COR_FERIADO : cfg.cor

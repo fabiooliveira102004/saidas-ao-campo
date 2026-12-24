@@ -49,7 +49,7 @@ export function Meses({ abrir }: { abrir: (chave: string) => void }) {
 
   return (
     <div className="pagina">
-      <header className="cabeca-pagina"><h1>Meses anteriores</h1><p>Quanto mais meses aqui estiverem, mais justa fica a distribuição. A app conta as saídas dos últimos seis meses e aprende com o último ano em que dias cada um costuma ir.</p></header>
+      <header className="cabeca-pagina"><h1>Meses anteriores</h1><p>Quanto mais meses aqui estiverem, mais justa fica a distribuição. A app conta as saídas do último ano, para todos irem mais ou menos as mesmas vezes, e aprende com elas em que dias cada um costuma ir.</p></header>
       <div className={`largar ${largar ? 'por-cima' : ''}`} onDragOver={(ev) => { ev.preventDefault(); setLargar(true) }} onDragLeave={() => setLargar(false)} onDrop={(ev) => { ev.preventDefault(); setLargar(false); void trazer([...ev.dataTransfer.files]) }}>
         <div><h2>Trazer programas antigos</h2><p>Escolhe os PDFs ou os ficheiros do Excel que já tens. Podem ser vários de uma vez.</p></div>
         <Botao tipo="forte" icone="copias" disabled={aLer} onClick={() => entrada.current?.click()}>{aLer ? 'A ler' : 'Escolher ficheiros'}</Botao>

@@ -1,9 +1,9 @@
-import { DIAS, diaSemana, feriado, maiuscula, numeroDia, ordenar, parteDoDia, semRepetir } from '../dados/calendario'
+import { DIAS, diaSemana, feriado, maiuscula, numeroDia, ordenar, semRepetir } from '../dados/calendario'
 import { letraSobre } from '../dados/cores'
 import { textoNome } from '../dados/distribuir'
 import { linhaDoEvento, paraAFolha } from '../dados/eventos'
 import type { ConfigFolha, Evento, Mes, Pessoa } from '../dados/tipos'
-import { COR_FERIADO, tomDaParte } from './compor'
+import { coresDoTom, COR_FERIADO, tomDe, type Tom } from './compor'
 import type { Pedaco } from './lerAntigo'
 
 /* Um .xlsx é um zip com ficheiros XML. O navegador já sabe descomprimir, por isso não é preciso nenhuma biblioteca. */
@@ -96,6 +96,9 @@ function fazerZip(ficheiros: [string, string][]): Uint8Array {
 const xml = (t: string) => t.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]!).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 const CABECA = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 
+/** Os estilos da hora e dos nomes, pela ordem em que estão no fim do ficheiro. */
+const ESTILO: Record<Tom, [number, number]> = { manhas: [7, 8], tardes: [9, 10], zoom: [16, 17] }
+
 /** A mesma tabela que se costuma fazer à mão, para quem quiser continuar no Excel. Lê-se de volta sem perder nada. */
 export function escreverExcel(mes: Mes, titulo: string, pessoas: Pessoa[], cfg: ConfigFolha, /** O feriado do concelho, MM-DD. */ concelho?: string, eventos: Evento[] = []): Uint8Array {
   const n = Math.max(1, ...mes.dias.map((d) => d.locais.length))
@@ -119,7 +122,7 @@ export function escreverExcel(mes: Mes, titulo: string, pessoas: Pessoa[], cfg: 
     saidas.forEach((s, i) => {
       r++
       const [h, m] = (s?.hora ?? '0:0').split(':').map(Number)
-      const [sHora, sNome] = !s || !cfg.coresHora ? [6, 5] : parteDoDia(s.hora) === 'manhas' ? [7, 8] : [9, 10]
+      const [sHora, sNome] = !s || !cfg.coresHora ? [6, 5] : ESTILO[tomDe(s.hora, d.locais)]
       linha(20, i ? cel(0, '', sNumero) : cel(0, numeroDia(d.data), sNumero), s ? cel(1, (h * 60 + m) / 1440, sHora) : cel(1, '', 5), ...(s ? s.nomes.map((x, j) => cel(2 + j, textoNome(x, pessoas), sNome)) : [cel(2, '', 5)]), ...(n > 1 && um ? cheia(3, sNome) : []))
       if (n > 1 && um) juntas.push(`C${r}:${fim}${r}`)
     })
@@ -132,12 +135,12 @@ export function escreverExcel(mes: Mes, titulo: string, pessoas: Pessoa[], cfg: 
   const cor = (c: string) => `FF${c.replace('#', '').toUpperCase()}`
   const borda = '<border><left style="thin"><color rgb="FFBFC8D1"/></left><right style="thin"><color rgb="FFBFC8D1"/></right><top style="thin"><color rgb="FFBFC8D1"/></top><bottom style="thin"><color rgb="FFBFC8D1"/></bottom><diagonal/></border>'
   const estilo = (letraN: number, fundo: number, b: number, fmt = 0) => `<xf numFmtId="${fmt}" fontId="${letraN}" fillId="${fundo}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`
-  const manha = tomDaParte(cfg, 'manhas'), tarde = tomDaParte(cfg, 'tardes')
+  const manha = coresDoTom(cfg, 'manhas'), tarde = coresDoTom(cfg, 'tardes'), zoom = coresDoTom(cfg, 'zoom')
   const letraXml = (tam: number, b: boolean, c?: string) => `<font>${b ? '<b/>' : ''}<sz val="${tam}"/>${c ? `<color rgb="${cor(c)}"/>` : ''}<name val="Cambria"/></font>`
-  const letras = [letraXml(12, false), letraXml(16, true), letraXml(12, true, letraSobre(cfg.cor)), letraXml(12, true, cfg.corDia), letraXml(12, true), letraXml(16, true, letraSobre(cfg.cor)), letraXml(12, true, manha.letra), letraXml(12, true, tarde.letra), letraXml(12, true, '#FFFFFF'), letraXml(16, true, '#FFFFFF')]
-  const fundos = [cfg.cor, '#E9EEF4', manha.forte, manha.claro, tarde.forte, tarde.claro, COR_FERIADO].map((c) => `<fill><patternFill patternType="solid"><fgColor rgb="${cor(c)}"/></patternFill></fill>`)
-  /* Pela ordem em que as células os usam. 1 título, 2 cabeçalho, 3 dia, 4 local, 5 nome, 6 hora, 7 e 8 manhã, 9 e 10 tarde, 11 e 12 dia em destaque, 13 e 14 feriado, 15 eventos. */
-  const estilos = [estilo(1, 0, 0), estilo(2, 2, 1), estilo(3, 3, 1), estilo(4, 3, 1), estilo(0, 0, 1), estilo(0, 0, 1, 164), estilo(6, 4, 1, 164), estilo(0, 5, 1), estilo(7, 6, 1, 164), estilo(0, 7, 1), estilo(2, 2, 1), estilo(5, 2, 1), estilo(8, 8, 1), estilo(9, 8, 1), estilo(4, 0, 0)]
+  const letras = [letraXml(12, false), letraXml(16, true), letraXml(12, true, letraSobre(cfg.cor)), letraXml(12, true, cfg.corDia), letraXml(12, true), letraXml(16, true, letraSobre(cfg.cor)), letraXml(12, true, manha.letra), letraXml(12, true, tarde.letra), letraXml(12, true, '#FFFFFF'), letraXml(16, true, '#FFFFFF'), letraXml(12, true, zoom.letra)]
+  const fundos = [cfg.cor, '#E9EEF4', manha.forte, manha.claro, tarde.forte, tarde.claro, COR_FERIADO, zoom.forte, zoom.claro].map((c) => `<fill><patternFill patternType="solid"><fgColor rgb="${cor(c)}"/></patternFill></fill>`)
+  /* Pela ordem em que as células os usam. 1 título, 2 cabeçalho, 3 dia, 4 local, 5 nome, 6 hora, 7 e 8 manhã, 9 e 10 tarde, 11 e 12 dia em destaque, 13 e 14 feriado, 15 eventos, 16 e 17 Zoom. */
+  const estilos = [estilo(1, 0, 0), estilo(2, 2, 1), estilo(3, 3, 1), estilo(4, 3, 1), estilo(0, 0, 1), estilo(0, 0, 1, 164), estilo(6, 4, 1, 164), estilo(0, 5, 1), estilo(7, 6, 1, 164), estilo(0, 7, 1), estilo(2, 2, 1), estilo(5, 2, 1), estilo(8, 8, 1), estilo(9, 8, 1), estilo(4, 0, 0), estilo(10, 9, 1, 164), estilo(0, 10, 1)]
   return fazerZip([
     ['[Content_Types].xml', `${CABECA}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
     ['_rels/.rels', `${CABECA}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],

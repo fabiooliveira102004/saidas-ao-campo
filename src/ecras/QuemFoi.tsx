@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
 import { agrupar, deIso, DIAS, maiuscula, MESES, quandoE } from '../dados/calendario'
-import { impedimento, textoNome } from '../dados/distribuir'
-import { eDoFeriado } from '../dados/horario'
+import { impedimentoNoLugar, textoNome } from '../dados/distribuir'
 import { agoraMesmo, dizDia, dizerIda, emAberto, idaDe, ultimasIdas, type PorConfirmar, type Resultado } from '../dados/idas'
 import { mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
-import { entra, SAIDAS } from '../dados/participa'
+import { dirige } from '../dados/participa'
 import type { Estado, Ida, Nome } from '../dados/tipos'
 import { Botao, dizer, Janela, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
@@ -38,12 +37,12 @@ export function QuemFoi({ chave, lugar, fechar, emendar, naoFoi }: { chave: stri
   const gente = useMemo(() => {
     if (!dia || !saida) return []
     // Quem estava noutra saída à mesma hora não foi a esta. Aparece no fim, porque às vezes o programa é que mudou.
-    const feriado = eDoFeriado(e, dia, saida.hora), ocupados = new Set(mes.dias.filter((d) => d.data === dia.data && !d.anulado).flatMap((d) => d.saidas.filter((s) => s.hora === saida.hora).flatMap((s) => s.nomes.map((n) => n.d))))
+    const ocupados = new Set(mes.dias.filter((d) => d.data === dia.data && !d.anulado).flatMap((d) => d.saidas.filter((s) => s.hora === saida.hora).flatMap((s) => s.nomes.map((n) => n.d))))
     return e.pessoas.filter((p) => p.id !== nome?.d).map((p) => {
-      const dirige = entra(p, SAIDAS) && p.ativo, porque = ocupados.has(p.id) ? 'Estava marcado para a mesma hora' : !dirige ? 'Não costuma dirigir' : impedimento(p, dia.data, saida.hora, feriado) ?? ''
-      return { p, porque, ordem: ocupados.has(p.id) ? 2 : !dirige ? 3 : porque ? 1 : 0 }
+      const vai = dirige(p) && p.ativo, porque = ocupados.has(p.id) ? 'Estava marcado para a mesma hora' : !vai ? 'Não costuma dirigir' : impedimentoNoLugar(e, p, dia, saida.hora, lugar.indice) ?? ''
+      return { p, porque, ordem: ocupados.has(p.id) ? 2 : !vai ? 3 : porque ? 1 : 0 }
     }).sort((a, b) => a.ordem - b.ordem || a.p.nome.localeCompare(b.p.nome, 'pt'))
-  }, [e, mes, dia, saida, nome])
+  }, [e, mes, dia, saida, nome, lugar.indice])
   if (!dia || !saida || !nome) return null
   const ida = idaDe(mes, saida.id, nome), quem = textoNome(nome, e.pessoas), falta = !!ida && !ida.foi, local = dia.locais[lugar.indice]
   const aEscolher = perguntar || falta, q = simples(procura), lista = gente.filter((x) => (q ? simples(x.p.nome).includes(q) : x.ordem < 3)), exato = e.pessoas.some((p) => simples(p.nome) === q)

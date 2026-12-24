@@ -9,9 +9,10 @@ import { corDoGrupo, grupoDe, gruposPorOrdem, mudarDeGrupo, papelDe, pessoasDoGr
 import { usos } from '../dados/distribuir'
 import { estadoAtual, mudar, semVolta, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
+import { vezesNoZoom } from '../dados/zoom'
 import { juntarPessoas, mesmoNome, novaPessoa, parecida, quantosPorVir, tirarPessoa } from '../dados/pessoas'
 import { DA_EQUIPA } from '../dados/papeis'
-import { alternarEntra, entra, participacoes, SAIDAS } from '../dados/participa'
+import { alternarEntra, dirige, entra, participacoes, SAIDAS, ZOOM } from '../dados/participa'
 import type { Cargo, Pessoa, TipoCargo } from '../dados/tipos'
 import { Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Interruptor, Janela, Opcoes, Secao, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
@@ -164,7 +165,7 @@ export function Pessoas({ chave }: { chave: string }) {
                             {mais && <small>{mais}</small>}
                             {fora && <small className="fora">{fora}</small>}
                           </span>
-                          {(entra(d, SAIDAS) || total > 0) && (
+                          {(dirige(d) || total > 0) && (
                             <span className="contas" role="img" aria-label={`${total} saídas nos últimos ${meses.length} meses`}>
                               {meses.map((m) => { const n = conta(d.id, m); return <i key={m} data-n={Math.min(n, 4)} title={`${n === 0 ? 'Nenhuma saída' : n === 1 ? '1 saída' : `${n} saídas`} em ${nomeMes(m)}`}>{n || ''}</i> })}
                             </span>
@@ -305,7 +306,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
     dizer(`${d.nome} saiu da lista${temConta ? ' e já não entra na app' : ''}. ${tinha ? `${tinha === 1 ? 'O lugar que tinha' : `Os ${tinha} lugares que tinha`} daqui para a frente ${tinha === 1 ? 'ficou' : 'ficaram'} por atribuir.` : 'Nos meses já feitos o nome fica.'}`, !temConta && completo)
     fechar()
   }
-  const cargos = cargosDe(d, e.cargos), dirige = entra(d, SAIDAS), papel = papelDe(e, id), meu = grupoDe(e, d)?.id
+  const cargos = cargosDe(d, e.cargos), noZoom = vezesNoZoom(e, paraIso(new Date())).get(id) ?? 0, papel = papelDe(e, id), meu = grupoDe(e, d)?.id
   const sub = cargos.map((c) => c.nome).join(', ') || 'Sem cargo escolhido'
   const ausencias = (
     <Grupo rotulo="Quando vai estar fora" ajuda="Nestes dias a app nunca escolhe esta pessoa. Só se guardam as datas.">
@@ -332,14 +333,14 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
       <NasReunioes pessoa={d} alterar={alterar} />
       <div className="entra-em">
         <Grupo rotulo="Entra em" ajuda="A app só escolhe esta pessoa para o que estiver ligado aqui.">
-          {participacoes(e).map((x) => <Interruptor key={x.id} rotulo={x.nome} ajuda={x.ajuda} valor={entra(d, x.id)} mudar={() => alterar((y) => alternarEntra(y, x.id))} />)}
+          {participacoes(e).map((x) => <Interruptor key={x.id} rotulo={x.nome} ajuda={x.id === ZOOM && noZoom ? `Já a fez ${noZoom === 1 ? '1 vez' : `${noZoom} vezes`} no último ano` : x.ajuda} valor={entra(d, x.id)} mudar={() => alterar((y) => alternarEntra(y, x.id))} />)}
         </Grupo>
       </div>
-      {dirige && (
+      {dirige(d) && (
         <div className="recuo">
           <h3>Nas saídas ao campo</h3>
           <Interruptor rotulo="Está disponível" ajuda="Desliga para uma pausa. Continua na lista." valor={d.ativo} mudar={(v) => alterar((x) => { x.ativo = v })} />
-          <Grupo rotulo="Quando pode"><GrelhaDias pessoa={d} alterar={alterar} /><PelosProgramas pessoa={d} alterar={alterar} /></Grupo>
+          {entra(d, SAIDAS) && <Grupo rotulo="Quando pode" ajuda={entra(d, ZOOM) ? 'Para a do Zoom não conta. Quem a tem ligada pode ir sempre, a não ser que esteja fora.' : undefined}><GrelhaDias pessoa={d} alterar={alterar} /><PelosProgramas pessoa={d} alterar={alterar} /></Grupo>}
           {e.feriados.length > 0 && <Interruptor rotulo="Pode nos feriados" ajuda="Mesmo que calhem num dia em que costuma não poder." valor={d.feriados} mudar={(v) => alterar((x) => { x.feriados = v })} />}
           <Grupo rotulo="Máximo por mês">
             <Opcoes rotulo="Máximo por mês" opcoes={[{ v: 0, t: 'Sem limite' }, { v: 1, t: '1' }, { v: 2, t: '2' }, { v: 3, t: '3' }, { v: 4, t: '4' }]} ativas={[d.maxMes]} escolher={(v) => alterar((x) => { x.maxMes = v })} />

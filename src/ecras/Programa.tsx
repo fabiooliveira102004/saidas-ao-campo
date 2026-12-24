@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { entra, SAIDAS } from '../dados/participa'
+import { dirige, entra, SAIDAS, soDeAlguns, ZOOM } from '../dados/participa'
 import { respostaDe } from '../dados/respostas'
 import { esquecerAusencias } from '../dados/servico'
 import { chaveMes, criarMes, deIso, DIAS, diasNoMes, dizerFeriado, feriado, inicioSemana, juntarPalavras, maiuscula, MESES, mesDe, nomeMes, novoId, numeroDia, ordenar, paraIso, parteDoDia, porSemanas, regerarMes, semRepetir, somarDias, somarMeses, tituloMes } from '../dados/calendario'
@@ -9,8 +9,8 @@ import { pausaEm, tirarPausa } from '../dados/horario'
 import { agoraMesmo, aindaSePergunta, idaDe, jaFoi, type Momento } from '../dados/idas'
 import { desfazer, mudar, useEstado, useLoja } from '../dados/loja'
 import { comPrevia, outrasVezes, type Lugar, type Previa } from '../dados/previa'
-import type { Dia, Estado, Mes } from '../dados/tipos'
-import { tomDaHora } from '../folha/compor'
+import type { Dia, Estado, Mes, Pessoa } from '../dados/tipos'
+import { tomDaSaida } from '../folha/compor'
 import { Folha } from '../folha/Folha'
 import { Abre, AoLado, Botao, BotaoIcone, dizer, Interruptor, Janela, largarPaineis, useHaPainel, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
@@ -128,7 +128,7 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
   const total = mes.dias.filter((d) => !d.anulado).reduce((n, d) => n + d.saidas.reduce((k, s) => k + s.nomes.length, 0), 0)
   /** As que já passaram e ficaram em branco. Não são para resolver, mas também não se diz que estão todas. */
   const semNome = mes.dias.some((d) => !d.anulado && d.saidas.some((s) => s.nomes.some(vazio)))
-  const daApp = mes.dias.some((d) => !d.anulado && d.saidas.some((s) => s.nomes.some((n) => n.a))), dirigem = e.pessoas.filter((p) => p.ativo && entra(p, SAIDAS)).map((p) => p.nome)
+  const daApp = mes.dias.some((d) => !d.anulado && d.saidas.some((s) => s.nomes.some((n) => n.a))), dirigem = e.pessoas.filter((p) => p.ativo && dirige(p))
   /** Numa saída que já passou o que interessa é se a pessoa foi. Antes disso é quem vai. */
   const abrirNome = (lugar: Lugar) => {
     const d = mes.dias.find((x) => x.id === lugar.diaId), s = d?.saidas.find((x) => x.id === lugar.saidaId)
@@ -273,12 +273,12 @@ function intervalo(a: string, b: string) {
   return x.getMonth() === y.getMonth() ? `${x.getDate()} a ${y.getDate()} de ${MESES[y.getMonth()]}` : `${x.getDate()} de ${MESES[x.getMonth()]} a ${y.getDate()} de ${MESES[y.getMonth()]}`
 }
 
-function LinhaDia({ dia, chave, agora, avisos, nome, editar, piscar, destacar, sorteio, dirigem }: { sorteio?: Sorteio; dirigem: string[]; dia: Dia; chave: string; agora: Momento; avisos: Aviso[]; nome: (s: string, i: number) => void; editar: () => void; piscar: boolean; destacar: (id?: string) => void }) {
+function LinhaDia({ dia, chave, agora, avisos, nome, editar, piscar, destacar, sorteio, dirigem }: { sorteio?: Sorteio; dirigem: Pessoa[]; dia: Dia; chave: string; agora: Momento; avisos: Aviso[]; nome: (s: string, i: number) => void; editar: () => void; piscar: boolean; destacar: (id?: string) => void }) {
   const e = useEstado()
   const f = feriado(dia.data, e.opcoes.feriado), calado = !!e.opcoes.calados?.includes('idas')
   const varios = dia.locais.length > 1
   // As mesmas cores da folha, para se ler da mesma maneira nos dois lados.
-  const tom = (hora: string) => { const t = tomDaHora(e.folha, hora); return t && { background: t.forte, color: t.letra } }
+  const tom = (hora: string) => { const t = tomDaSaida(e.folha, hora, dia.locais); return t && { background: t.forte, color: t.letra } }
   return (
     <article className={`dia ${f ? 'e-feriado' : ''} ${dia.anulado ? 'anulado' : ''} ${piscar ? 'piscar' : ''}`} data-dia={dia.id} data-mes={chave} onMouseEnter={() => destacar(dia.id)} onMouseLeave={() => destacar(undefined)}>
       <div className="data" aria-hidden="true">{numeroDia(dia.data)}</div>
@@ -295,7 +295,7 @@ function LinhaDia({ dia, chave, agora, avisos, nome, editar, piscar, destacar, s
             <time className={tom(s.hora) && 'com-tom'} style={tom(s.hora)}>{s.hora}</time>
             <div className="nomes">
               {s.nomes.map((n, i) => {
-                if (sorteio?.porVir(s.id, i)) return <button type="button" key={i} className="nome-botao a-rodar" onClick={() => nome(s.id, i)}>{varios && <small>{dia.locais[i] || 'Sem local'}</small>}<Roda nomes={dirigem} /></button>
+                if (sorteio?.porVir(s.id, i)) return <button type="button" key={i} className="nome-botao a-rodar" onClick={() => nome(s.id, i)}>{varios && <small>{dia.locais[i] || 'Sem local'}</small>}<Roda nomes={dirigem.filter((p) => entra(p, soDeAlguns(e, dia.locais[i]) ? ZOOM : SAIDAS)).map((p) => p.nome)} /></button>
                 const alerta = avisos.find((a) => a.saidaId === s.id && a.indice === i)
                 const passou = !vazio(n) && jaFoi(dia.data, s.hora, agora), ida = passou ? idaDe(e.meses[chave], s.id, n) : undefined
                 const confirmou = !alerta && !passou && !!n.d && !!respostaDe(e.respostas, { data: dia.data, hora: s.hora, saida: s.id, indice: i }, n.d)?.pode
@@ -332,7 +332,7 @@ function EventosDoMes({ chave }: { chave: string }) {
 function MesPorFazer({ chave, setChave, criar, soDias, evitados, evitar }: { chave: string; setChave: (c: string) => void; criar: () => void; soDias: () => void; evitados: string[]; evitar: () => void }) {
   const e = useEstado()
   const ligada = useNuvem().ligacao === 'dentro'
-  const podePessoas = usePode('pessoas'), ha = e.pessoas.some((p) => entra(p, SAIDAS))
+  const podePessoas = usePode('pessoas'), ha = e.pessoas.some(dirige)
   const hoje = paraIso(new Date()), previsto = useMemo(() => criarMes(e, chave, hoje), [chave, e, hoje]), aMeio = chave === hoje.slice(0, 7) && previsto.dias.length < mesDe(e, chave).dias.length
   const n = previsto.dias.length
   // No verão às vezes não se sai ao sábado à tarde, por causa do calor. Muda de ano para ano, por isso pergunta-se aqui.

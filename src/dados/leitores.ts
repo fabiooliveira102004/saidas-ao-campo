@@ -14,7 +14,7 @@ export const FOLHA_PADRAO: ConfigFolha = {
   titulo: 'SAÍDAS AO CAMPO - {MÊS} {ANO}', cabDia: 'DIA', cabLocal: 'LOCAL/DIRIGENTE',
   cor: '#215C98', corDia: '#104861', maiusculas: true, tamanho: 12, alturaLinha: 18.24, linhas: 1.2,
   faixas: true, linhaVazia: true, icone: 'conversa', rodape: '', mostrarAnulados: true, mostrarEventos: true, destacarFeriados: true, textoPorAtribuir: '',
-  destacarDia: true, coresHora: true, corManha: '#FFE29A', corTarde: '#C3D5FA',
+  destacarDia: true, coresHora: true, corManha: '#FFE29A', corTarde: '#C3D5FA', corZoom: '#AEE3DA',
 }
 
 const objeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
@@ -224,7 +224,7 @@ export function lerFolha(x: unknown): ConfigFolha {
   }
   const cfg = f as unknown as ConfigFolha
   if (!['classico', 'semanas', 'lista'].includes(cfg.modelo)) cfg.modelo = 'classico'
-  for (const k of ['cor', 'corDia', 'corManha', 'corTarde'] as const) if (!/^#[0-9a-f]{6}$/i.test(cfg[k])) cfg[k] = FOLHA_PADRAO[k]
+  for (const k of ['cor', 'corDia', 'corManha', 'corTarde', 'corZoom'] as const) if (!/^#[0-9a-f]{6}$/i.test(cfg[k])) cfg[k] = FOLHA_PADRAO[k]
   return cfg
 }
 

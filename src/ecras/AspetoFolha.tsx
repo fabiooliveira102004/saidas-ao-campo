@@ -3,6 +3,7 @@ import { mesDe } from '../dados/calendario'
 import { FOLHA_PADRAO } from '../dados/leitores'
 import { mudar, useEstado } from '../dados/loja'
 import type { ConfigFolha, Modelo } from '../dados/tipos'
+import { soPorZoom } from '../dados/zoom'
 import { Folha } from '../folha/Folha'
 import { Botao, Campo, dizer, EscolherFicheiro, Grupo, Interruptor, Opcoes, useLargo } from '../ui/base'
 
@@ -31,7 +32,7 @@ export function AspetoFolha({ chave }: { chave: string }) {
   const f = e.folha
   const mes = e.meses[chave] ?? mesDe(e, chave)
   const por = <K extends keyof ConfigFolha>(k: K, v: ConfigFolha[K], fusao = false) => mudar((x) => { x.folha[k] = v }, fusao ? `folha${k}` : '')
-  const classico = f.modelo === 'classico'
+  const classico = f.modelo === 'classico', comZoom = e.regras.some((r) => soPorZoom(r.locais)) || mes.dias.some((d) => soPorZoom(d.locais))
   const folha = <Folha concelho={e.opcoes.feriado} eventos={e.eventos} mes={mes} pessoas={e.pessoas} cfg={f} />
   return (
     <div className="com-folha">
@@ -66,10 +67,10 @@ export function AspetoFolha({ chave }: { chave: string }) {
                 <label className="outra-cor">Outra<input type="color" value={f.cor} onChange={(ev) => { const v = ev.target.value; mudar((x) => { x.folha.cor = v; x.folha.corDia = escurecer(v) }, 'cor') }} /></label>
               </div>
             </Grupo>
-            <Interruptor rotulo="Uma cor para a manhã e outra para a tarde" ajuda="Vê-se logo a que horas é cada saída." valor={f.coresHora} mudar={(v) => por('coresHora', v)} />
+            <Interruptor rotulo="Uma cor para a manhã e outra para a tarde" ajuda={comZoom ? 'Vê-se logo a que horas é cada saída. A do Zoom tem uma só dela.' : 'Vê-se logo a que horas é cada saída.'} valor={f.coresHora} mudar={(v) => por('coresHora', v)} />
             {f.coresHora && (
               <div className="cores-hora">
-                {([['corManha', 'Manhã'], ['corTarde', 'Tarde']] as const).map(([k, t]) => <label className="outra-cor" key={k}><input type="color" value={f[k]} onChange={(ev) => por(k, ev.target.value, true)} />{t}</label>)}
+                {([['corManha', 'Manhã'], ['corTarde', 'Tarde'], ...(comZoom ? [['corZoom', 'Zoom'] as const] : [])] as const).map(([k, t]) => <label className="outra-cor" key={k}><input type="color" value={f[k]} onChange={(ev) => por(k, ev.target.value, true)} />{t}</label>)}
               </div>
             )}
             <Interruptor rotulo="Destacar o dia" ajuda="O dia da semana e o número ficam em fundo cheio." valor={f.destacarDia} mudar={(v) => por('destacarDia', v)} />

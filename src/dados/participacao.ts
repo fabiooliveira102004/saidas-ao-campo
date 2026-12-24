@@ -1,8 +1,7 @@
 import { somarMeses } from './calendario'
-import { impedimento, ritmo, textoNome, usos, vazio, type Novo, type Uso } from './distribuir'
-import { eDoFeriado } from './horario'
+import { impedimentoNoLugar, ritmo, textoNome, usos, vazio, type Novo, type Uso } from './distribuir'
 import { quemFoi } from './idas'
-import { entra, SAIDAS } from './participa'
+import { dirige } from './participa'
 import type { Estado, Pessoa } from './tipos'
 
 export type Comparado = 'menos' | 'normal' | 'mais'
@@ -26,16 +25,16 @@ export interface Participacoes { linhas: Linha[]; de: string; ate: string; total
 export function participacaoNasSaidas(e: Estado, meses: number, hoje: string): Participacoes {
   const de = somarMeses(hoje.slice(0, 7), 1 - meses), chaves = Object.keys(e.meses).filter((k) => k >= de && e.meses[k].dias.length).sort()
   const dentro = Object.fromEntries(chaves.map((k) => [k, e.meses[k]])), mapa = usos(dentro)
-  const gente = e.pessoas.filter((p) => entra(p, SAIDAS) && p.ativo), cabe = new Map(gente.map((p) => [p.id, 0]))
+  const gente = e.pessoas.filter((p) => dirige(p) && p.ativo), cabe = new Map(gente.map((p) => [p.id, 0]))
   let total = 0, outros = 0
   for (const k of chaves) {
     const noMes = new Map<string, number>()
-    for (const dia of dentro[k].dias) if (!dia.anulado) for (const s of dia.saidas) for (const marcado of s.nomes) {
+    for (const dia of dentro[k].dias) if (!dia.anulado) for (const s of dia.saidas) for (const [i, marcado] of s.nomes.entries()) {
       const n = quemFoi(dentro[k], s.id, marcado)
       if (vazio(n) || !textoNome(n, e.pessoas)) continue
       if (!n.d || !cabe.has(n.d)) { outros++; continue }
       total++
-      const podiam = gente.filter((p) => p.id === n.d || !impedimento(p, dia.data, s.hora, eDoFeriado(e, dia, s.hora)))
+      const podiam = gente.filter((p) => p.id === n.d || !impedimentoNoLugar(e, p, dia, s.hora, i))
       for (const p of podiam) noMes.set(p.id, (noMes.get(p.id) ?? 0) + 1 / podiam.length)
     }
     for (const p of gente) { const v = noMes.get(p.id) ?? 0; cabe.set(p.id, cabe.get(p.id)! + (p.maxMes ? Math.min(v, p.maxMes) : v)) }

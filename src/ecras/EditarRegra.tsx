@@ -1,15 +1,18 @@
 import { useState } from 'react'
-import { DIAS, DIAS_CURTOS, juntarPalavras as juntar, maiuscula, MESES, ORDEM_DIAS } from '../dados/calendario'
+import { DIAS, DIAS_CURTOS, juntarPalavras as juntar, maiuscula, MESES, ORDEM_DIAS, paraIso } from '../dados/calendario'
 import { corDoGrupo, gruposPorOrdem } from '../dados/grupos'
 import { gruposVivos, juntarIguais, trocarNoTempo, type Prazo } from '../dados/horario'
 import { mudar, useEstado } from '../dados/loja'
 import { mudarSaida, tudoIgual } from '../dados/mudancas'
+import { alternarEntra, dirige, entra, ZOOM } from '../dados/participa'
 import { igual } from '../dados/registos'
 import { novoId } from '../dados/calendario'
 import type { Estado, Regra } from '../dados/tipos'
+import { eZoom, vezesNoZoom } from '../dados/zoom'
 import { Botao, BotaoIcone, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
 import { ListaLocais } from './EditarDia'
 import { PerguntarPrazo } from './Prazo'
+import { usePode } from '../rotas'
 
 const OCORRENCIAS = [{ v: 1, t: '1.ª' }, { v: 2, t: '2.ª' }, { v: 3, t: '3.ª' }, { v: 4, t: '4.ª' }, { v: 5, t: '5.ª' }, { v: -1, t: 'Última' }]
 
@@ -48,9 +51,24 @@ export function EscolherGrupos({ ativos, tocar, rotulo }: { ativos: string[]; to
   )
 }
 
+/** Quem faz a saída por Zoom. Fica logo na ficha de cada um, porque não é do horário. Primeiro quem já a fez mais vezes. */
+function QuemFazOZoom() {
+  const e = useEstado(), [todos, setTodos] = useState(false), ja = vezesNoZoom(e, paraIso(new Date()))
+  const gente = e.pessoas.filter((p) => p.ativo && dirige(p)).sort((a, b) => (ja.get(b.id) ?? 0) - (ja.get(a.id) ?? 0) || a.nome.localeCompare(b.nome, 'pt'))
+  const primeiros = gente.filter((p) => entra(p, ZOOM) || ja.has(p.id)), vista = todos || !primeiros.length ? gente : primeiros
+  return (
+    <Grupo rotulo="Quem faz a do Zoom" ajuda={gente.some((p) => entra(p, ZOOM)) ? 'A proposta só escolhe entre estas pessoas, e vão uma de cada vez.' : 'Toca em quem costuma fazer. Enquanto não escolheres ninguém, pode calhar a qualquer pessoa.'}>
+      <div className="opcoes miudas" role="group" aria-label="Quem faz a do Zoom">
+        {vista.map((p) => <button type="button" key={p.id} aria-pressed={entra(p, ZOOM)} onClick={() => mudar((x) => alternarEntra(x.pessoas.find((y) => y.id === p.id)!, ZOOM))}>{p.nome}{ja.has(p.id) && <small>{ja.get(p.id)}</small>}</button>)}
+        {vista.length < gente.length && <button type="button" className="outro" onClick={() => setTodos(true)}>Outra pessoa</button>}
+      </div>
+    </Grupo>
+  )
+}
+
 /** Muda-se numa cópia. Só no fim, e depois de dizer a partir de quando, é que passa para o horário. `inicio` é o primeiro dia do ano que se está a preparar. */
 export function EditarRegra({ regra, nova, inicio, fechar }: { regra: Regra; nova: boolean; inicio?: string; fechar: () => void }) {
-  const e = useEstado()
+  const e = useEstado(), podePessoas = usePode('pessoas')
   const [r, setR] = useState(() => structuredClone(regra))
   const [de, setDe] = useState(() => tudoIgual(regra))
   const [pergunta, setPergunta] = useState<'mudar' | 'tirar'>()
@@ -93,6 +111,7 @@ export function EditarRegra({ regra, nova, inicio, fechar }: { regra: Regra; nov
           tirar={(i) => { alterar((x) => { x.locais.splice(i, 1); if (x.grupos) { if (x.locais.length === 1) x.grupos = [[...new Set(x.grupos.flat())]]; else x.grupos.splice(i, 1) } }); setDe({ ...de, locais: de.locais.filter((_, k) => k !== i) }) }}
           juntar={() => { alterar((x) => { x.locais.push(''); x.grupos?.push([]) }); setDe({ ...de, locais: [...de.locais, undefined] }) }} />
       </Grupo>
+      {podePessoas && r.locais.some(eZoom) && <QuemFazOZoom />}
       {comGrupos && (
         <Grupo rotulo="Que grupos saem de cada sítio" ajuda="A proposta escolhe entre as pessoas desses grupos. Sem nenhum escolhido, pode ser qualquer pessoa.">
           <div className="grupos-por-casa">
