@@ -1,4 +1,4 @@
-import type { Acesso, Dia } from './tipos'
+import type { Acesso, Dia, Nomeado } from './tipos'
 
 /** Um pedido que o servidor recusou. A mensagem já vem escrita para a pessoa ler. */
 export class ErroDoServidor extends Error { constructor(public estado: number, mensagem: string) { super(mensagem) } }
@@ -31,7 +31,7 @@ export interface Sessao {
   google?: string | null
   pedeCodigo?: boolean
   congregacao?: string
-  eu?: { pessoa: string; email: string; pode: Acesso[]; temSenha: boolean }
+  eu?: { pessoa: string; email: string; pode: (Acesso | Nomeado)[]; temSenha: boolean }
 }
 export interface Conta { pessoa: string; email: string; pode: Acesso[]; convite: boolean; ultimaEntrada: string | null }
 export interface OMeu {
@@ -41,6 +41,10 @@ export interface OMeu {
   pessoas: { id: string; nome: string; curto?: string | null }[]
   ausencias: { id: string; de: string; ate: string }[]
   respostas: { saida: string; indice: number; pode: boolean; data?: string | null; hora?: string | null }[]
+  /** As reuniões publicadas, com os nomes que lá estão. */
+  encontros?: ({ data: string; hora: string; local: string } & Record<string, unknown>)[]
+  /** O que esta pessoa já respondeu sobre as suas partes. */
+  aceites?: { encontro: string; parte: string; lado: number; pode: boolean; data?: string | null }[]
   /** Escalas e turnos em que a pessoa está. */
   tambem?: { data: string; nome: string; onde: string }[]
   /** Os lembretes de que esta pessoa trata, ou de que trata quem tem a responsabilidade dela. */

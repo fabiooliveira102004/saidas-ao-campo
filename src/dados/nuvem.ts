@@ -94,6 +94,8 @@ const guardarSessao = (s: Sessao | undefined) => { try { s?.eu ? localStorage.se
  * listas ao mesmo tempo, e com metade delas à vista estragavam a outra metade.
  */
 export const podeTudo = (n = nuvem) => n.ligacao !== 'dentro' || Object.keys(regras.acessos).every((a) => a === 'contas' || n.sessao?.eu?.pode.includes(a as never))
+/** Vê e escreve as indicações que só os anciãos veem. Vem da ficha, e o servidor confirma sempre. */
+export const eAnciao = (n = nuvem) => n.ligacao !== 'dentro' || !!n.sessao?.eu?.pode.includes('anciao')
 /** Só administra as contas. Vê os nomes e mais nada do que os outros tratam. */
 export const soContas = (n = nuvem) => n.ligacao === 'dentro' && n.sessao?.eu?.pode.join() === 'contas'
 /** Quem tem algum acesso trabalha nos registos. Os outros só veem o que está publicado. */
@@ -230,7 +232,7 @@ async function umaVolta() {
   if (r.tudo && m.acessos !== acessosAntes) semVolta()
   // Se o estado não coube no aparelho, a memória também não avança, para as duas continuarem a dizer o mesmo.
   if (!lojaAtual().falhaGuardar) guardarMemoria(m)
-  por({ estado: 'guardado', erro: undefined, aReceber: false, comConta: m.comConta, recado: recusados.size ? 'Quem tem conta na app só sai da lista depois de lhe tirares a conta.' : perdidas ? 'A tua conta deixou de poder mudar algumas coisas. O que tinhas mudado nelas e ainda não tinha seguido ficou sem efeito.' : undefined })
+  por({ estado: 'guardado', erro: undefined, aReceber: false, comConta: m.comConta, recado: recusados.size ? (enviar.some((x) => recusados.has(x.chave) && x.dados === null) ? 'Quem tem conta na app só sai da lista depois de lhe tirares a conta.' : 'Só outro ancião pode dizer que também és ancião.') : perdidas ? 'A tua conta deixou de poder mudar algumas coisas. O que tinhas mudado nelas e ainda não tinha seguido ficou sem efeito.' : undefined })
   // Deram ou tiraram acessos a esta conta. O menu e os botões vêm da sessão, por isso pede-se outra vez.
   if (r.acessos !== [...(nuvem.sessao?.eu?.pode ?? [])].sort().join(',')) {
     const s = await pedir<Sessao>('GET', '/sessao').catch(() => undefined)

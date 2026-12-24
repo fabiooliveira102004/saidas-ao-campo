@@ -20,7 +20,7 @@ export function Lembretes() {
   const [aCriar, setACriar] = useState(false), [evento, setEvento] = useState<string>()
   const dosEventos = porOrdem(e.eventos.filter((v) => v.avisar && !v.pronto && v.ate >= hoje))
   // Os avisos são de toda a congregação, por isso só os desliga quem trata do programa.
-  const programa = usePode('programa'), servico = usePode('servico'), territorios = usePode('territorios')
+  const programa = usePode('programa'), reunioes = usePode('designacoes'), servico = usePode('servico'), territorios = usePode('territorios')
   const perto = new Set(meses.flatMap((k) => tarefasDoMes(e, k).map((t) => t.tarefa.id)))
   const resto = e.tarefas.filter((t) => !perto.has(t.id)), maisTarde = resto.filter((t) => !t.data || t.data > hoje), feitos = resto.filter((t) => t.data && t.data <= hoje)
   const aviso = (a: Aviso, v: boolean) => mudar((x) => { const l = (x.opcoes.calados ?? []).filter((y) => y !== a); if (!v) l.push(a); if (l.length) x.opcoes.calados = l; else delete x.opcoes.calados })
@@ -69,6 +69,7 @@ export function Lembretes() {
         <section className="bloco">
           <h2>Avisos da app</h2>
           <p>Estes aparecem sozinhos no Início. Desliga os que não queres.</p>
+          {reunioes && <Interruptor rotulo="Reuniões por acabar" ajuda="Quando falta um nome, uma resposta ou publicar." valor={!e.opcoes.calados?.includes('reunioes')} mudar={(v) => aviso('reunioes', v)} />}
           <Interruptor rotulo="Saídas por confirmar" ajuda="Pergunta quem foi às das últimas quatro semanas." valor={!e.opcoes.calados?.includes('idas')} mudar={(v) => aviso('idas', v)} />
           {servico && <Interruptor rotulo="Grupo à espera de visita" ajuda="Quando não há nenhuma visita marcada." valor={!e.opcoes.calados?.includes('visitas')} mudar={(v) => aviso('visitas', v)} />}
           {territorios && <Interruptor rotulo="Territórios parados" ajuda="Há mais de quatro meses com a mesma pessoa." valor={!e.opcoes.calados?.includes('territorios')} mudar={(v) => aviso('territorios', v)} />}

@@ -16,11 +16,13 @@ import { Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Interruptor, Janela,
 import { Icone } from '../ui/Icone'
 import { Cargos } from './Cargos'
 import { ContaDaPessoa, lerContas } from './Contas'
-import { emDia, nuvemAtual, podeTudo, sincronizar, useNuvem } from '../dados/nuvem'
+import { eAnciao, emDia, nuvemAtual, podeTudo, sincronizar, useNuvem } from '../dados/nuvem'
 import { ir, podeVer, ROTAS, usePode } from '../rotas'
 import { DarCargos, EtiquetasCargos } from './DarCargos'
 import { GrelhaDias, PelosProgramas, QuandoPodem } from './Disponivel'
 import { EscolherPessoa } from './EscolherPessoa'
+import { LimitesDaPessoa } from './Limites'
+import { NasReunioes } from './NasReunioes'
 
 const partir = (t: string) => t.split(/[\n,;\t]+/).map((x) => x.trim()).filter(Boolean)
 const curta = (iso: string) => { const d = deIso(iso); return `${d.getDate()} de ${MESES[d.getMonth()]}` }
@@ -325,6 +327,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
       <Secao titulo="Cargos" resumo={cargos.map((c) => c.nome).join(', ') || 'Nenhum'} aberta={verCargos || !cargos.length} alternar={() => setVerCargos(!verCargos)}>
         <EscolherCargos pessoa={d} />
       </Secao>
+      <NasReunioes pessoa={d} alterar={alterar} />
       <div className="entra-em">
         <Grupo rotulo="Entra em" ajuda="A app só escolhe esta pessoa para o que estiver ligado aqui.">
           {participacoes(e).map((x) => <Interruptor key={x.id} rotulo={x.nome} ajuda={x.ajuda} valor={entra(d, x.id)} mudar={() => alterar((y) => alternarEntra(y, x.id))} />)}
@@ -348,11 +351,12 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
           <div className="opcoes" role="group" aria-label="Grupo">{gruposPorOrdem(e).map((g) => <button type="button" key={g.id} data-cor={corDoGrupo(e, g.id)} aria-pressed={meu === g.id} onClick={() => mudar((x) => mudarDeGrupo(x, id, meu === g.id ? undefined : g.id))}>{g.nome || 'Sem nome'}</button>)}</div>
         </Grupo>
       )}
+      {eAnciao(n) && <LimitesDaPessoa id={id} />}
       <ContaDaPessoa pessoa={d} porGuardar={porGuardar} />
       {temConta && !geraContas && <p className="nada">Esta pessoa tem conta na app. Só quem gere as contas a pode tirar da lista.</p>}
       {trocar && completo && e.pessoas.length > 1 && <Botao tipo="leve" icone="pessoas" onClick={() => setAJuntar(true)}>Está repetida? Juntar a outra pessoa</Botao>}
       {aJuntar && (
-        <EscolherPessoa titulo="Juntar a quem" sub={`As saídas e as ausências de ${d.nome} passam para a pessoa que escolheres.`} ativas={[]} podeCriar={false} fechar={() => setAJuntar(false)}
+        <EscolherPessoa titulo="Juntar a quem" sub={`As saídas e as ausências de ${d.nome} passam para a pessoa que escolheres.${eAnciao(n) ? '' : ' Se houver indicações dos anciãos nesta ficha perdem-se, por isso pede a um ancião para as juntar.'}`} ativas={[]} podeCriar={false} fechar={() => setAJuntar(false)}
           escolher={async (outra) => {
             if (outra === id || !(await confirmar())) return
             const contas = nuvemAtual().comConta, temConta = n.ligacao === 'dentro' && contas.includes(id)

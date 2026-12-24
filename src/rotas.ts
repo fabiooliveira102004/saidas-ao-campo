@@ -5,15 +5,17 @@ import type { NomeIcone } from './ui/Icone'
 import { transicao } from './ui/movimento'
 
 type Zona = 'topo' | 'programa' | 'servico' | 'app'
-interface Entrada { v: string; t: string; i: NomeIcone; zona: Zona; ajuda: string; /** Basta ter um destes acessos. Vêm de acessos.json. */ precisa?: Acesso[]; /** Mexe em todas as listas ao mesmo tempo. */ precisaTudo?: boolean; soComConta?: boolean }
+interface Entrada { v: string; t: string; i: NomeIcone; zona: Zona; ajuda: string; /** No telemóvel, quando não cabe em baixo, vai para Mais. */ podeSair?: true; /** Basta ter um destes acessos. Vêm de acessos.json. */ precisa?: Acesso[]; /** Mexe em todas as listas ao mesmo tempo. */ precisaTudo?: boolean; soComConta?: boolean }
 
 /**
  * Todos os ecrãs. Para juntar um, põe-se aqui a linha e o TypeScript pede o ecrã em App.tsx. No computador aparecem todos ao lado. No telemóvel ficam cinco em baixo e os outros a um toque.
  */
 const TODAS = [
   { v: 'inicio', t: 'Início', i: 'inicio', zona: 'topo', ajuda: 'O que há para tratar' },
-  { v: 'programa', t: 'Programa', i: 'programa', zona: 'topo', ajuda: 'As saídas do mês', precisa: ['programa'] },
-  { v: 'pessoas', t: 'Pessoas', i: 'pessoas', zona: 'topo', ajuda: 'Lista, cargos e quando podem', precisa: ['pessoas', 'programa'] },
+  { v: 'programa', t: 'Saídas', i: 'programa', zona: 'topo', ajuda: 'Quem dirige em cada dia do mês', precisa: ['programa'] },
+  { v: 'reunioes', t: 'Reuniões', i: 'reuniao', zona: 'topo', ajuda: 'O programa de cada semana e quem faz cada parte' },
+  { v: 'designacoes', t: 'Designações', i: 'designacao', zona: 'topo', ajuda: 'As tuas, para aceitar ou recusar', soComConta: true },
+  { v: 'pessoas', t: 'Pessoas', i: 'pessoas', zona: 'topo', podeSair: true, ajuda: 'Lista, cargos e quando podem', precisa: ['pessoas', 'programa'] },
   { v: 'grupos', t: 'Grupos', i: 'grupos', zona: 'servico', ajuda: 'Quem está em cada um, e as visitas', precisa: ['pessoas', 'servico'] },
   { v: 'territorios', t: 'Territórios', i: 'territorio', zona: 'servico', ajuda: 'Quem tem cada um e há quanto tempo', precisa: ['territorios'] },
   { v: 'publico', t: 'Testemunho público', i: 'turno', zona: 'servico', ajuda: 'Turnos com o expositor', precisa: ['servico'] },
@@ -38,6 +40,12 @@ export const podeVer = (r: Rota, n: Nuvem) => {
   if (r.precisaTudo) return podeTudo(n)
   if (n.ligacao !== 'dentro' || !r.precisa) return true
   return r.precisa.some((a) => n.sessao?.eu?.pode.includes(a))
+}
+/** No telemóvel cabem cinco em baixo. Se houver mais, vai primeiro o Serviço para dentro de Mais, e depois as Pessoas. */
+export function emBaixo(n: Nuvem, fone: boolean) {
+  const l = ROTAS.filter((r) => podeVer(r, n)), topo = l.filter((r) => r.zona === 'topo'), servico = l.some((r) => r.zona === 'servico')
+  const aMais = fone ? topo.length + Number(servico) + 1 - 5 : 0, sai = aMais > 0 && servico, saem = topo.filter((r) => r.podeSair && aMais > Number(sai))
+  return { topo: topo.filter((r) => !saem.includes(r)), saem, servicoSai: sai }
 }
 export const usePode = (a: Acesso) => { const n = useNuvem(); return n.ligacao !== 'dentro' || !!n.sessao?.eu?.pode.includes(a) }
 

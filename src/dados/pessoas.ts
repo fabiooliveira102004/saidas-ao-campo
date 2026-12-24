@@ -1,6 +1,7 @@
 import { SAIDAS } from './participa'
-import { novoId, paraIso } from './calendario'
+import { novoId, paraIso, somarDias } from './calendario'
 import { reconhecer, simples } from './nomes'
+import { porNome, postosDe } from './reunioes'
 import type { Estado, Nome, Pessoa } from './tipos'
 
 export const novaPessoa = (nome = '', mais: Partial<Pessoa> = {}): Pessoa => ({
@@ -21,21 +22,25 @@ export function trocarNomes(e: Estado, f: (n: Nome) => Nome) {
 /** Um nome reconhece-se pela forma, por isso uma lista nova com nomes já fica incluída. */
 const eNome = (x: object): x is Nome => { const c = Object.keys(x); return c.length > 0 && c.every((k) => k === 'd' || k === 't' || k === 'a') && (!('d' in x) || typeof x.d === 'string') && (!('t' in x) || typeof x.t === 'string') }
 
-/** Nos meses em que se pediu para evitar esta pessoa. */
+/** Nos meses e nas reuniões em que se pediu para evitar esta pessoa, e onde ela entrava se outra faltasse. */
 function trocarEvitados(e: Estado, sai: string, fica?: string) {
-  for (const m of Object.values(e.meses)) if (m.evitar?.includes(sai)) {
-    const l = [...new Set(m.evitar.flatMap((x) => (x !== sai ? [x] : fica ? [fica] : [])))]
-    if (l.length) m.evitar = l; else delete m.evitar
+  const trocar = (l: string[]) => [...new Set(l.flatMap((x) => (x !== sai ? [x] : fica ? [fica] : [])))]
+  for (const m of [...Object.values(e.meses), ...e.encontros]) if (m.evitar?.includes(sai)) {
+    m.evitar = trocar(m.evitar)
+    if (!m.evitar.length) delete m.evitar
   }
+  for (const p of e.encontros.flatMap((x) => x.partes)) if (p.suplentes?.some((l) => l.includes(sai))) p.suplentes = p.suplentes.map(trocar)
 }
 
-/** As saídas, os turnos e as escalas que a pessoa ainda tem pela frente. */
+/** As saídas, os turnos, as escalas e as partes nas reuniões que a pessoa ainda tem pela frente. */
 function lugaresPorVir(e: Estado, id: string, hoje: string) {
   const listas = [
     ...Object.values(e.meses).flatMap((m) => m.dias.filter((d) => d.data >= hoje).flatMap((d) => d.saidas.map((s) => ({ data: d.data, nomes: s.nomes })))),
     ...e.escalas.flatMap((s) => Object.entries(s.feita).filter(([d]) => d >= hoje).map(([data, nomes]) => ({ data, nomes }))),
   ]
+  const partes = e.encontros.map((x) => ({ x, data: x.publicado?.data ?? somarDias(x.semana, x.tipo === 'meio' ? 2 : 6) })).filter(({ data }) => data >= hoje).flatMap(({ x, data }) => postosDe(x).map((p) => ({ data, ...p })))
   return [
+    ...partes.filter((p) => p.nome.d === id).map((p) => ({ data: p.data, largar: () => porNome(p.parte, p.lado, {}) })),
     ...listas.flatMap(({ data, nomes }) => nomes.flatMap((n, i) => (n.d === id ? [{ data, largar: () => { nomes[i] = {} } }] : []))),
     // Num turno não há lugares marcados. Vai quem vai.
     ...e.turnos.filter((t) => t.data >= hoje && t.nomes.some((n) => n.d === id)).map((t) => ({ data: t.data, largar: () => { t.nomes = t.nomes.filter((n) => n.d !== id) } })),
@@ -54,6 +59,8 @@ export function tirarPessoa(e: Estado, id: string, hoje = paraIso(new Date())) {
   trocarNomes(e, (n) => (n.d === id ? { t: p.nome } : n))
   e.pessoas = e.pessoas.filter((x) => x.id !== id)
   e.respostas = e.respostas.filter((r) => r.pessoa !== id)
+  e.aceites = e.aceites.filter((r) => r.pessoa !== id)
+  e.limites = e.limites.filter((l) => l.pessoa !== id && l.com !== id)
   trocarEvitados(e, id)
   for (const g of e.grupos) { if (g.responsavel === id) delete g.responsavel; if (g.ajudante === id) delete g.ajudante }
 }
@@ -71,9 +78,15 @@ export function juntarPessoas(e: Estado, fica: string, sai: string) {
   a.grupo ??= b.grupo
   a.curto ??= b.curto
   a.telefone ??= b.telefone
+  a.sexo ??= b.sexo
+  if (b.faz) a.faz = { ...b.faz, ...a.faz }
   for (const g of e.grupos) { if (g.responsavel === sai) g.responsavel = fica; if (g.ajudante === sai) g.ajudante = fica }
   e.pessoas = e.pessoas.filter((p) => p.id !== sai)
   e.respostas = e.respostas.filter((r) => r.pessoa !== sai)
+  e.aceites = e.aceites.filter((r) => r.pessoa !== sai)
+  // Uma indicação sobre as duas juntas deixa de fazer sentido quando são a mesma pessoa.
+  for (const l of e.limites) { if (l.pessoa === sai) l.pessoa = fica; if (l.com === sai) l.com = fica }
+  e.limites = e.limites.filter((l) => l.pessoa !== l.com)
   trocarEvitados(e, sai, fica)
 }
 
@@ -82,8 +95,10 @@ export function juntarPessoas(e: Estado, fica: string, sai: string) {
  * cópia houver alguém com o mesmo nome é essa pessoa, e tudo o que era dela passa para a ficha com conta.
  */
 export function abrirCopia(e: Estado, copia: Estado, comConta: string[]) {
-  const ficam = e.pessoas.filter((p) => comConta.includes(p.id) && !copia.pessoas.some((c) => c.id === p.id))
+  const ficam = e.pessoas.filter((p) => comConta.includes(p.id) && !copia.pessoas.some((c) => c.id === p.id)), { limites } = e
   Object.assign(e, structuredClone(copia))
+  // As indicações dos anciãos não vão nas cópias. Abrir uma não as pode apagar.
+  if (!copia.limites.length) e.limites = limites.filter((l) => e.pessoas.some((p) => p.id === l.pessoa) && (!l.com || e.pessoas.some((p) => p.id === l.com)))
   for (const p of ficam) {
     const la = e.pessoas.filter((c) => mesmoNome(c.nome, p.nome) && !comConta.includes(c.id))
     e.pessoas.push(p)

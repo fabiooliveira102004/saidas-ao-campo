@@ -63,6 +63,7 @@ servicos.AddRateLimiter(o =>
     var limite = definicoes.GetValue("Limites:Entrar", 20);
     o.AddPolicy("entrar", c => RateLimitPartition.GetFixedWindowLimiter(Quem(c), _ => new() { PermitLimit = limite, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("meu", c => RateLimitPartition.GetFixedWindowLimiter(c.User.Identity?.Name ?? Quem(c), _ => new() { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("designar", c => RateLimitPartition.GetFixedWindowLimiter(c.User.Identity?.Name ?? Quem(c), _ => new() { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c => RateLimitPartition.GetFixedWindowLimiter(Quem(c), _ => new() { PermitLimit = 600, Window = TimeSpan.FromMinutes(1) }));
 });
 if (atrasDeProxy)

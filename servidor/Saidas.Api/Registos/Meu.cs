@@ -12,6 +12,8 @@ public sealed record PedidoAusencia(string? Id, string? De, string? Ate);
 public sealed record PedidoLembrete(string? Id, string? Mes);
 public sealed record PedidoResposta(string? Mes, string? Saida, int Indice, bool? Pode);
 
+public sealed record PedidoDesignacao(string? Encontro, string? Parte, int Lado, bool? Pode);
+
 /// <summary>
 /// O que qualquer pessoa com conta vê. Só os programas já publicados, com os nomes que lá estão, e as coisas dela.
 /// Ausências, emails e cargos dos outros nunca saem daqui.
@@ -26,20 +28,24 @@ internal static partial class Meu
         dentro.MapGet("/foto/{id}/{i:int}", Foto);
         dentro.MapPut("/ausencias", GuardarAusencias).RequireRateLimiting("meu");
         dentro.MapPut("/resposta", Responder).RequireRateLimiting("meu");
+        dentro.MapPut("/designacao", Designado).RequireRateLimiting("meu");
         dentro.MapPut("/lembrete", Tratado).RequireRateLimiting("meu");
+        api.MapGroup("/designacoes").AddEndpointFilter<ComSessao>().MapPost("/saltar", Saltar).RequireRateLimiting("designar");
     }
 
     private static async Task<object> Ver(HttpContext c, BaseDados bd, TimeProvider relogio)
     {
         var eu = c.Eu();
         var eMeu = eu.Conta.PessoaId;
-        var registos = await bd.Registos.AsNoTracking().Where(r => r.CongregacaoId == eu.Congregacao && r.Dados != null && (r.Tipo == "mes" || r.Tipo == "pessoa" || (r.Tipo == "geral" && (r.Id == "folha" || r.Id == "opcoes")) || r.Tipo == "ausencia" || r.Tipo == "resposta" || r.Tipo == "escala" || r.Tipo == "turno" || r.Tipo == "local" || r.Tipo == "tarefa" || r.Tipo == "territorio" || r.Tipo == "grupo" || r.Tipo == "evento")).ToListAsync();
+        var registos = await bd.Registos.AsNoTracking().Where(r => r.CongregacaoId == eu.Congregacao && r.Dados != null && (r.Tipo == "mes" || r.Tipo == "pessoa" || (r.Tipo == "geral" && (r.Id == "folha" || r.Id == "opcoes")) || r.Tipo == "ausencia" || r.Tipo == "resposta" || r.Tipo == "escala" || r.Tipo == "turno" || r.Tipo == "local" || r.Tipo == "tarefa" || r.Tipo == "territorio" || r.Tipo == "grupo" || r.Tipo == "evento" || r.Tipo == "encontro" || (r.Tipo == "aceite" && r.Id.EndsWith("-" + eMeu)))).ToListAsync();
         var lidos = registos.ToLookup(r => r.Tipo, r => (r.Id, r.Versao, Dados: JsonNode.Parse(r.Dados!)!));
         var recente = Recente(relogio);
         var meses = lidos["mes"].Where(m => string.CompareOrdinal(m.Id, recente) >= 0 && m.Dados["publicado"]?["dias"] is JsonArray).Select(m => new { chave = m.Id, quando = Texto(m.Dados["publicado"]!["quando"]), desde = Texto(m.Dados["publicado"]!["desde"]), dias = m.Dados["publicado"]!["dias"] }).OrderBy(m => m.chave, StringComparer.Ordinal).ToList();
         var usados = new HashSet<string> { eMeu };
         foreach (var m in meses)
             foreach (var n in Nomes(m.dias!)) if (Texto(n["d"]) is { } d) usados.Add(d);
+        var encontros = Encontros(lidos["encontro"].Select(x => (x.Id, x.Dados)), relogio);
+        foreach (var n in encontros.SelectMany(x => x.Partes).SelectMany(p => new[] { p.Quem, p.Com })) if (n?.D is { } d) usados.Add(d);
         // Só os sítios que estão num programa publicado. Alguns são casas de pessoas.
         var sitios = Sitios(meses.Select(m => m.dias));
         var osMeusCargos = Cargos(lidos["pessoa"].Where(p => p.Id == eMeu).Select(p => p.Dados).FirstOrDefault());
@@ -56,6 +62,8 @@ internal static partial class Meu
             pessoas = lidos["pessoa"].Where(p => usados.Contains(p.Id)).Select(p => new { id = p.Id, nome = Texto(p.Dados["nome"]) ?? "", curto = Texto(p.Dados["curto"]) }),
             ausencias = lidos["ausencia"].Where(a => Texto(a.Dados["pessoa"]) == eMeu).Select(a => new { id = a.Id, de = Texto(a.Dados["de"]), ate = Texto(a.Dados["ate"]) }),
             respostas = lidos["resposta"].Where(a => Texto(a.Dados["pessoa"]) == eMeu).Select(a => new { saida = Texto(a.Dados["saida"]), indice = (int?)a.Dados["indice"], pode = (bool?)a.Dados["pode"], data = Texto(a.Dados["data"]), hora = Texto(a.Dados["hora"]) }),
+            encontros,
+            aceites = lidos["aceite"].Where(a => Texto(a.Dados["pessoa"]) == eMeu).Select(a => new { encontro = Texto(a.Dados["encontro"]), parte = Texto(a.Dados["parte"]), lado = (int?)a.Dados["lado"], pode = (bool?)a.Dados["pode"], data = Texto(a.Dados["data"]) }),
             tambem = lidos["escala"].SelectMany(x => DaEscala(x.Dados, eMeu)).Concat(lidos["turno"].SelectMany(x => DoTurno(x.Dados, eMeu))).Where(x => string.CompareOrdinal(x.Data, desde) >= 0).OrderBy(x => x.Data, StringComparer.Ordinal).Take(40),
             lembretes = lidos["tarefa"].Where(t => DeQuem(t.Dados, eMeu, osMeusCargos)).Select(t => { t.Dados["id"] = t.Id; return t.Dados; }),
             territorios = lidos["territorio"].Select(t => (t.Dados, Entrega: (t.Dados["entregas"] as JsonArray ?? []).OfType<JsonObject>().Where(x => Texto(x["voltou"]) is null).MaxBy(x => Texto(x["saiu"]), StringComparer.Ordinal))).Where(t => t.Entrega is not null && E(t.Entrega["quem"], eMeu)).Select(t => new { numero = Texto(t.Dados["numero"]) ?? "", nome = Texto(t.Dados["nome"]) ?? "", saiu = Texto(t.Entrega!["saiu"]) }),

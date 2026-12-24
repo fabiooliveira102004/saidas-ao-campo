@@ -11,10 +11,11 @@ import { Horario } from './ecras/Horario'
 import { Inicio, Porta } from './ecras/Inicio'
 import { Lembretes } from './ecras/Lembretes'
 import { Meses } from './ecras/Meses'
-import { grupoDoMeu, Meu, useMeu } from './ecras/Meu'
+import { AsMinhas, grupoDoMeu, Meu, useMeu } from './ecras/Meu'
 import { Pessoas } from './ecras/Pessoas'
 import { Programa } from './ecras/Programa'
 import { Publico } from './ecras/Publico'
+import { Reunioes } from './ecras/Reunioes'
 import { Territorios } from './ecras/Territorios'
 import { chaveMes, mesDe } from './dados/calendario'
 import { distribuir } from './dados/distribuir'
@@ -22,8 +23,8 @@ import { oMeuGrupo } from './dados/grupos'
 import { eExemplo, estadoExemplo, estadoVazio, regrasPadrao, tarefasPadrao } from './dados/inicial'
 import { desfazer, mudar, refazer, useLoja } from './dados/loja'
 import { editor, podeTudo, sincronizar, soContas, useNuvem, verSessao } from './dados/nuvem'
-import { ir, podeVer, ROTAS, useEcra, type Ecra } from './rotas'
-import { Botao, BotaoIcone, dizer, EscolherFicheiro, Recado } from './ui/base'
+import { emBaixo, ir, podeVer, ROTAS, useEcra, type Ecra } from './rotas'
+import { Botao, BotaoIcone, dizer, EscolherFicheiro, Recado, useLargo } from './ui/base'
 import { Icone, type NomeIcone } from './ui/Icone'
 import { Marca } from './ui/Marca'
 import { QuemSou } from './ui/QuemSou'
@@ -32,12 +33,14 @@ interface DoEcra { chave: string; setChave: (c: string) => void; abrirMes: (c?: 
 /** O que cada rota mostra. O TypeScript não deixa nenhuma de fora. */
 const ECRAS: Record<Ecra, ComponentType<DoEcra>> = {
   inicio: Inicio, programa: Programa, pessoas: Pessoas, semana: Horario, eventos: Eventos, folha: AspetoFolha, grupos: Grupos, territorios: Territorios, publico: Publico, lembretes: Lembretes, escalas: Escalas,
+  reunioes: () => <Reunioes />,
+  designacoes: () => <AsMinhas />,
   conta: () => <ContaEu />,
   contas: () => <PaginaContas />,
   meses: ({ abrirMes }) => <Meses abrir={abrirMes} />,
   copias: ({ abrirMes }) => <Copias abriu={abrirMes} />,
   servico: () => <Porta titulo="Serviço" zonas={['servico']} />,
-  mais: () => <Porta titulo="Mais" zonas={['programa', 'app']} />,
+  mais: () => <Porta titulo="Mais" zonas={['programa', 'app']} comOsQueSairam />,
 }
 
 const doConvite = () => new URLSearchParams(location.hash.slice(1)).get('convite')
@@ -69,7 +72,7 @@ export function App() {
 function Trabalho() {
   const loja = useLoja()
   const n = useNuvem()
-  const ecra = useEcra()
+  const ecra = useEcra(), fone = !useLargo(720)
   const [chave, setChaveCrua] = useState(() => { const c = localStorage.getItem('saidas-mes'); return c && /^\d{4}-\d{2}$/.test(c) ? c : chaveMes(new Date()) })
   const setChave = (c: string) => { setChaveCrua(c); try { localStorage.setItem('saidas-mes', c) } catch { /* só perde o último mês visto */ } }
 
@@ -127,7 +130,10 @@ function Trabalho() {
   const ve = pode(ecra) ? ecra : 'inicio', Ecra = ECRAS[ve]
   const zona = ROTAS.find((r) => r.v === ve)?.zona ?? ve
   const rotas = ROTAS.filter((r) => podeVer(r, n))
+  const baixo = emBaixo(n, fone), dentroDeMais = ['programa', 'app', 'mais'].includes(zona) || baixo.saem.some((r) => r.v === ve) || (baixo.servicoSai && zona === 'servico')
   const servico = rotas.filter((r) => r.zona === 'servico'), resto = rotas.filter((r) => r.zona === 'programa' || r.zona === 'app')
+  /** A porta de onde se veio, nos ecrãs que não estão no menu de baixo. */
+  const voltaA = zona === 'servico' && ve !== 'servico' ? 'servico' : ve !== 'mais' && dentroDeMais ? 'mais' : undefined
   const item = (v: Ecra, t: string, i: NomeIcone, ativo: boolean, classe = '') => <a key={v} href={`#${v}`} className={classe} aria-current={ativo ? 'page' : undefined}><Icone n={i} /><span>{t}</span></a>
   return (
     <div className="app">
@@ -135,9 +141,9 @@ function Trabalho() {
         <span className="pilha" aria-hidden="true" ref={pilha} />
         <div className="marca"><Marca /><span>Saídas ao Campo</span></div>
         {quemSou('so-barra')}
-        {rotas.filter((r) => r.zona === 'topo').map((r) => item(r.v, r.t, r.i, ve === r.v))}
-        {servico.length > 0 && item('servico', 'Serviço', 'servico', zona === 'servico', 'so-estreito')}
-        {resto.length > 0 && item('mais', 'Mais', 'outros', ['programa', 'app', 'mais'].includes(zona), 'so-estreito')}
+        {baixo.topo.map((r) => item(r.v, r.t, r.i, ve === r.v))}
+        {servico.length > 0 && !baixo.servicoSai && item('servico', 'Serviço', 'servico', zona === 'servico', 'so-estreito')}
+        {resto.length > 0 && item('mais', 'Mais', 'outros', dentroDeMais, 'so-estreito')}
         {[servico, resto].map((l, i) => l.length > 0 && <div className="so-largo" key={i}>{l.map((r) => item(r.v, r.t, r.i, ve === r.v))}</div>)}
         <div className="voltas">
           {ligada && <EstadoNuvem />}
@@ -152,7 +158,7 @@ function Trabalho() {
         {loja.falhaGuardar && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />O aparelho não deixou guardar a última mudança. Guarda uma cópia já, em Cópias.</p>}
         {ligada && n.estado === 'sem-rede' && <p className="faixa falta em-cima" role="status"><Icone n="semrede" t={20} />Sem ligação. Podes continuar, e segue tudo quando voltar a internet.</p>}
         {ligada && n.estado === 'erro' && <div className="faixa erro em-cima" role="alert"><Icone n="aviso" t={20} /><span>O servidor não aceitou a última mudança. {n.erro}</span><Botao onClick={() => void sincronizar()}>Tentar outra vez</Botao></div>}
-        {(zona === 'servico' || zona === 'programa' || zona === 'app') && ve !== 'programa' && ve !== 'servico' && <a className="voltar so-estreito" href={zona === 'servico' ? '#servico' : '#mais'}><Icone n="esquerda" t={18} />{zona === 'servico' ? 'Serviço' : 'Mais'}</a>}
+        {voltaA && <a className="voltar so-estreito" href={`#${voltaA}`}><Icone n="esquerda" t={18} />{voltaA === 'servico' ? 'Serviço' : 'Mais'}</a>}
         <Ecra chave={chave} setChave={setChave} abrirMes={abrirMes} />
       </main>
       </div>

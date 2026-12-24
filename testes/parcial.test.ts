@@ -55,7 +55,7 @@ describe('contas com acesso parcial e falhas de ligação', () => {
     const a = await carregar(); await a.entrou(); await esperar()
     const { ROTAS, podeVer } = await import('../src/rotas'), copias = ROTAS.find((r) => r.v === 'copias')!
     expect([a.podeTudo(), podeVer(copias, a.nuvemAtual())]).toEqual([false, false])
-    pode = ['programa', 'pessoas', 'territorios', 'servico', 'escalas']
+    pode = ['programa', 'pessoas', 'territorios', 'servico', 'escalas', 'designacoes']
     await a.sincronizar(); await esperar()
     expect([a.podeTudo(), podeVer(copias, a.nuvemAtual())]).toEqual([true, true])
   })
@@ -94,7 +94,7 @@ describe('contas com acesso parcial e falhas de ligação', () => {
     expect([...guardado.values()].join()).not.toMatch(/Casa do Rui|maps\.example|2026-12-0/)
     expect(a.soContas()).toBe(true)
     const { ROTAS, podeVer } = await import('../src/rotas')
-    expect(ROTAS.filter((r) => podeVer(r, a.nuvemAtual())).map((r) => r.v)).toEqual(['inicio', 'contas', 'conta'])
+    expect(ROTAS.filter((r) => podeVer(r, a.nuvemAtual())).map((r) => r.v)).toEqual(['inicio', 'reunioes', 'designacoes', 'contas', 'conta'])
     // O que ele não vê continua todo no servidor.
     expect(reg.get('pessoa/rui')!.d).toMatchObject({ cargos: ['anciao'], maxMes: 3 })
     expect(reg.get('mes/2026-12')!.d).not.toBeNull()
@@ -239,13 +239,16 @@ describe('o que a revisão encontrou', () => {
           "textoPorAtribuir",
           "titulo",
         ],
-        "formato": 8,
+        "formato": 9,
         "listas": [
+          "aceite",
           "cargo",
+          "encontro",
           "escala",
           "evento",
           "feriado",
           "grupo",
+          "limite",
           "local",
           "pausa",
           "resposta",

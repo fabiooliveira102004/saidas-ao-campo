@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { deIso, DIAS, maiuscula, MESES, numeroDia } from '../dados/calendario'
 import { candidatos, razao, textoNome, usos, vazio, verificar } from '../dados/distribuir'
 import { mudar, useEstado } from '../dados/loja'
@@ -11,6 +11,7 @@ import type { Nome } from '../dados/tipos'
 import { usePode } from '../rotas'
 import { Abre, Botao, dizer, Janela, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
+import { Opcao, useExperimentar } from './Opcao'
 import { ProgramaCurto } from './ProgramaCurto'
 import { Razoes } from './Proposta'
 
@@ -25,10 +26,8 @@ export function EscolherNome({ chave, lugar, previa, ver, mudou, fechar }: { cha
   const [procura, setProcura] = useState('')
   const comTeclado = useLargo(800), aoLado = useLargo(1000)
   const [verPorque, setVerPorque] = useState(aoLado)
-  /** Quem está escolhido para se ver. Com o rato vê-se também só de passar por cima. */
-  const [fixo, setFixo] = useState<{ k: string; p: Previa }>()
-  const espera = useRef<ReturnType<typeof setTimeout>>(undefined), rato = useRef({ x: -1, y: -1 })
-  useEffect(() => { setFixo(undefined); setProcura(''); ver(undefined); return () => { clearTimeout(espera.current); ver(undefined) } }, [lugar]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { aVer, largar } = useExperimentar(ver, lugar)
+  useEffect(() => setProcura(''), [lugar])
   const mes = e.meses[chave], dia = mes?.dias.find((d) => d.id === lugar.diaId)
   const saida = dia?.saidas.find((s) => s.id === lugar.saidaId)
   const { lista, sugeridas, trocas } = useMemo(() => {
@@ -77,31 +76,11 @@ export function EscolherNome({ chave, lugar, previa, ver, mudou, fechar }: { cha
     acabar([dia.id])
   }
 
-  const aVer = (k: string, p: Previa) => ({
-    ver: fixo?.k === k,
-    escolher: (ev: React.MouseEvent) => {
-      clearTimeout(espera.current)
-      rato.current = { x: ev.clientX, y: ev.clientY }
-      const novo = fixo?.k === k ? undefined : { k, p }
-      setFixo(novo); ver(novo?.p)
-    },
-    // Quando a lista se mexe por baixo do rato parado, o navegador diz que ele entrou noutra linha. Isso não conta.
-    entrar: (ev: React.PointerEvent) => {
-      if (ev.pointerType !== 'mouse' || (ev.clientX === rato.current.x && ev.clientY === rato.current.y)) return
-      clearTimeout(espera.current)
-      espera.current = setTimeout(() => ver(p), 90)
-    },
-    sair: (ev: React.PointerEvent) => {
-      if (ev.pointerType !== 'mouse' || (ev.clientX === rato.current.x && ev.clientY === rato.current.y)) return
-      clearTimeout(espera.current)
-      espera.current = setTimeout(() => ver(fixo?.p), 180)
-    },
-  })
   const so = (d: string): Previa => ({ aqui: lugar, nome: { d } })
   const caixa = (
     <input
       className="procura" type="search" autoFocus={comTeclado} value={procura} placeholder="Procurar ou escrever outro nome" aria-label="Procurar ou escrever outro nome"
-      onChange={(ev) => { setProcura(ev.target.value); setFixo(undefined); ver(undefined) }}
+      onChange={(ev) => { setProcura(ev.target.value); largar() }}
       onKeyDown={(ev) => { if (ev.key === 'Enter' && procura.trim()) { ev.preventDefault(); const p = filtrada[0]?.pessoa ?? outros[0]; por(p ? { d: p.id } : { t: procura.trim() }) } }}
     />
   )
@@ -166,17 +145,5 @@ export function EscolherNome({ chave, lugar, previa, ver, mudou, fechar }: { cha
         </div>
       )}
     </Janela>
-  )
-}
-
-/** Uma pessoa que se pode escolher. A linha mostra como ficava, e o botão é que muda. */
-function Opcao({ nome, sub, mais, contra, acao, fraco, atual, ver, escolher, entrar, sair, fazer }: { nome: string; sub?: string; mais?: string[]; contra?: string[]; acao: string; fraco?: boolean; atual?: boolean; ver: boolean; escolher: (ev: React.MouseEvent) => void; entrar: (ev: React.PointerEvent) => void; sair: (ev: React.PointerEvent) => void; fazer: () => void }) {
-  return (
-    <li className={`opcao ${ver ? 'a-ver' : ''} ${fraco ? 'fraco' : ''}`} aria-current={atual || undefined} onPointerEnter={atual ? undefined : entrar} onPointerLeave={atual ? undefined : sair}>
-      <button type="button" className="ver" aria-pressed={ver} aria-label={`Ver como ficava com ${nome}`} disabled={atual} onClick={escolher}><strong>{nome}</strong>{sub && <small>{sub}</small>}</button>
-      {atual ? <Icone n="certo" /> : <button type="button" className="fazer" aria-label={`${acao} ${nome}`} onClick={fazer}>{acao}</button>}
-      {contra?.map((r) => <p key={r} className="contra"><Icone n="aviso" t={18} />{r}</p>)}
-      {!!mais?.length && <Abre aberto={ver} className="razoes">{mais.map((r) => <span key={r}>{r}</span>)}</Abre>}
-    </li>
   )
 }

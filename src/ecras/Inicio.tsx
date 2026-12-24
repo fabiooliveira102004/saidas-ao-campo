@@ -6,16 +6,18 @@ import { mudar, useEstado } from '../dados/loja'
 import { entra, SAIDAS } from '../dados/participa'
 import { useNuvem } from '../dados/nuvem'
 import { diferencas, situacao } from '../dados/publicar'
-import { DO_SERVICO, DOS_TERRITORIOS, donoDaTarefa, donoDoCargo, eMeu, type Dono } from '../dados/responsavel'
+import { DAS_DESIGNACOES, DO_SERVICO, DOS_TERRITORIOS, donoDaTarefa, donoDoCargo, eMeu, type Dono } from '../dados/responsavel'
+import { reunioesPorTratar } from '../dados/reunioes'
 import { dataParaVisita, grupoSeguinte, marcarTarefa, mesATratar, proximaVisita, proximos, situacaoTerritorio, tarefasDoMes } from '../dados/servico'
-import { podeVer, ROTAS, ir, usePode, type Ecra } from '../rotas'
-import { Botao, BotaoIcone, dizer } from '../ui/base'
+import { emBaixo, podeVer, ROTAS, ir, usePode, type Ecra } from '../rotas'
+import { Botao, BotaoIcone, dizer, useLargo } from '../ui/base'
 import { parado, useDeslizar } from '../ui/movimento'
-import { Icone } from '../ui/Icone'
+import { Icone, type NomeIcone } from '../ui/Icone'
 import { EditarLembrete } from './EditarLembrete'
 import { EditarEvento, LinhaEvento } from './Eventos'
 import { NoInicio } from './Meu'
 import { QuemDirige } from './QuemDirige'
+import { abrirReuniao } from './Reunioes'
 import { ConfirmarIdas, LinhaIda, porDizer, QuemFoi } from './QuemFoi'
 import { novoId } from '../dados/calendario'
 import type { PorConfirmar } from '../dados/idas'
@@ -48,6 +50,8 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   // Cada coisa é de alguém. O que não é de quem está a ver aparece com o nome de quem trata.
   const doServico = donoDoCargo(e, DO_SERVICO), dosTerritorios = donoDoCargo(e, DOS_TERRITORIOS)
   const servicoMeu = eMeu(doServico, eu), territoriosMeus = eMeu(dosTerritorios, eu)
+  const fazReunioes = usePode('designacoes'), dasReunioes = donoDoCargo(e, DAS_DESIGNACOES), reunioesMinhas = eMeu(dasReunioes, eu)
+  const reunioes = useMemo(() => (fazReunioes ? reunioesPorTratar(e, hoje) : []), [e, hoje, fazReunioes])
 
   const passos: { feito: boolean; texto: string; mau?: boolean }[] = [
     { feito: !!mes, texto: mes ? `${mes.dias.length} dias criados pelo horário` : 'Criar os dias pelo horário' },
@@ -79,10 +83,11 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   }
   const textoIdas = idas.length === 1 ? '1 saída por confirmar' : `${idas.length} saídas por confirmar`
   if (!servicoMeu && idas.length) deles.push({ dono: doServico!, texto: 'Dizer quem foi às saídas', ajuda: textoIdas, abrir: () => setQuemFoi('todas') })
+  if (reunioes.length && !calado('reunioes') && !reunioesMinhas) for (const r of reunioes) deles.push({ dono: dasReunioes!, texto: r.texto, ajuda: r.ajuda, mau: r.mau, abrir: () => abrirReuniao(r.semana, r.tipo) })
   if (!servicoMeu) for (const v of chegam) deles.push({ dono: doServico!, texto: `Preparar, ${v.nome}`, ajuda: `${daqui(v, hoje)}, ${dizerQuando(v)}`, abrir: () => setEvento(v.id) })
   for (const x of tarefas) if (!eMeu(x.dono, eu)) deles.push({ dono: x.dono!, texto: x.tarefa.titulo, ajuda: x.quando, abrir: () => setLembrete(x.tarefa.id) })
   if (parados.length && !territoriosMeus) deles.push({ dono: dosTerritorios!, texto: textoParados, ajuda: 'Há mais de quatro meses com a mesma pessoa', abrir: () => ir('territorios') })
-  const ocartao = ve('programa') && servicoMeu, nadaMeu = !minhas.length && !(servicoMeu && (visita || semVisita || chegam.length || idas.length)) && !(territoriosMeus && parados.length)
+  const ocartao = ve('programa') && servicoMeu, asReunioes = reunioesMinhas && !calado('reunioes') ? reunioes : [], nadaMeu = !minhas.length && !asReunioes.length && !(servicoMeu && (visita || semVisita || chegam.length || idas.length)) && !(territoriosMeus && parados.length)
 
   return (
     <div className="pagina inicio">
@@ -122,9 +127,10 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
             {eventos.length > 0 && <div className="os-eventos"><div className="titulo-com-botao"><h2>Eventos</h2><a className="botao leve" href="#eventos">Ver todos</a></div><ul className="linhas-evento">{eventos.map((v) => <LinhaEvento key={v.id} v={v} hoje={hoje} abrir={() => setEvento(v.id)} />)}</ul></div>}
           </section>
         )}
-        {(ve('programa') || ve('lembretes') || ve('territorios')) && <section>
+        {(ve('programa') || ve('lembretes') || ve('territorios') || fazReunioes) && <section>
           <div className="titulo-com-botao"><h2>A tratar</h2>{ve('lembretes') && <Botao icone="mais" onClick={() => setLembrete('')}>Lembrete</Botao>}</div>
           <ul className="tratar" ref={aTratar}>
+            {asReunioes.map((r) => <li key={r.semana + r.tipo} data-linha={r.semana + r.tipo}><button type="button" className="do-evento" onClick={() => abrirReuniao(r.semana, r.tipo)}><span>{r.texto}<small className={r.mau ? 'a-mal' : ''}>{r.ajuda}</small></span><Icone n="direita" t={18} /></button></li>)}
             {minhas.map((t) => (
               <PorFazer key={t.tarefa.id} id={t.tarefa.id} titulo={t.tarefa.titulo} ajuda={t.quando} fazer={() => { mudar((x) => marcarTarefa(x.tarefas.find((y) => y.id === t.tarefa.id)!, hoje.slice(0, 7), true)); dizer('Feito.', true) }}>
                 <BotaoIcone icone="editar" rotulo={`Mudar ${t.tarefa.titulo}`} onClick={() => setLembrete(t.tarefa.id)} />
@@ -185,13 +191,15 @@ function PorFazer({ id, titulo, ajuda, fazer, children }: { id: string; titulo: 
 }
 
 /** No telemóvel e no tablet, a porta para os ecrãs que não cabem em baixo. */
-export function Porta({ zonas, titulo }: { zonas: string[]; titulo: string }) {
-  const n = useNuvem()
+export function Porta({ zonas, titulo, comOsQueSairam }: { zonas: string[]; titulo: string; /** Os que não couberam em baixo aparecem aqui, primeiro. */ comOsQueSairam?: boolean }) {
+  const n = useNuvem(), { saem, servicoSai } = emBaixo(n, !useLargo(720))
+  const servico: { v: string; t: string; i: NomeIcone; ajuda: string }[] = servicoSai ? [{ v: 'servico', t: 'Serviço', i: 'servico', ajuda: ROTAS.filter((r) => r.zona === 'servico' && podeVer(r, n)).map((r) => r.t).join(', ') }] : []
+  const l = [...(comOsQueSairam ? [...saem, ...servico] : []), ...ROTAS.filter((r) => zonas.includes(r.zona) && podeVer(r, n))]
   return (
     <div className="pagina estreita">
       <header className="cabeca-pagina"><h1>{titulo}</h1></header>
       <ul className="porta">
-        {ROTAS.filter((r) => zonas.includes(r.zona) && podeVer(r, n)).map((r) => (
+        {l.map((r) => (
           <li key={r.v}><a href={`#${r.v}`}><Icone n={r.i} /><span><strong>{r.t}</strong><small>{r.ajuda}</small></span><Icone n="direita" t={18} /></a></li>
         ))}
       </ul>

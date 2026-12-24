@@ -7,21 +7,23 @@ import type { MeuGrupo } from '../dados/grupos'
 import { estadoVazio } from '../dados/inicial'
 import { lerEvento, lerFolha, lerMes, lerTarefa, mapaCerto } from '../dados/leitores'
 import { novaPessoa } from '../dados/pessoas'
-import { localDe, mapaDe } from '../dados/horario'
+import { localDe } from '../dados/horario'
 import { mudancasDeAusencias } from '../dados/respostas'
 import { DIAS_PARADO, tarefasDoMes } from '../dados/servico'
 import type { Ausencia, Estado } from '../dados/tipos'
-import { ficheiroCalendario, minhasSaidas } from '../folha/calendarioIcs'
 import { guardar, pdfDoMes } from '../folha/exportar'
 import { Folha } from '../folha/Folha'
 import { Botao, dizer, Recado } from '../ui/base'
 import { eZoom, LogoZoom, VerFotos } from '../ui/Fotos'
 import { Icone } from '../ui/Icone'
 import { Marca } from '../ui/Marca'
+import { transicao } from '../ui/movimento'
 import { QuemSou } from '../ui/QuemSou'
 import { ContaEu } from './ContaEu'
 import { LinhaEvento } from './Eventos'
+import { asMinhas, MinhasDesignacoes } from './MinhasDesignacoes'
 import { Ausencias } from './Pessoas'
+import { VerReunioes } from './VerReunioes'
 
 const CHAVE = 'saidas-meu'
 const lido = (): OMeu | undefined => { try { return JSON.parse(localStorage.getItem(CHAVE) ?? 'null') ?? undefined } catch { return undefined } }
@@ -43,39 +45,6 @@ export function useMeu(sim = true) {
 export const grupoDoMeu = (meu: OMeu | undefined): MeuGrupo | null | undefined => (meu?.grupo ? { nome: meu.grupo.nome, cor: corNumero(meu.grupo.ordem), superintendente: meu.grupo.superintendente ?? undefined, sou: meu.grupo.sou } : meu && meu.grupo === null ? null : undefined)
 
 const locaisDoMeu = (meu: OMeu) => ({ locais: (meu.locais ?? []).map((l) => ({ id: l.id, nome: l.nome, mapa: mapaCerto(l.mapa) })) })
-
-/** As saídas de quem está a usar a app, com a resposta de cada uma. */
-export function MinhasSaidas({ meu, ler }: { meu: OMeu; ler: () => Promise<void> }) {
-  const [aEnviar, setAEnviar] = useState('')
-  const hoje = paraIso(new Date())
-  const lista = minhasSaidas(meu.meses, meu.pessoa).filter((s) => s.dia.data >= hoje)
-  const responder = async (s: (typeof lista)[number], pode: boolean) => {
-    setAEnviar(s.saida + s.indice)
-    try { await pedir('PUT', '/meu/resposta', { mes: s.mes, saida: s.saida, indice: s.indice, pode }); await ler(); dizer(pode ? 'Obrigado. Ficou confirmado.' : 'Ficou avisado. Quem faz o programa vai ver e escolher outra pessoa.') }
-    catch (x) { dizer((x as Error).message) } finally { setAEnviar('') }
-  }
-  if (!lista.length) return <p className="nada">Não tens nenhuma saída marcada para dirigir.</p>
-  return (
-    <>
-      <ul className="minhas">
-        {lista.map((s) => {
-          const r = meu.respostas.find((x) => x.saida === s.saida && x.indice === s.indice && (!x.data || x.data === s.dia.data) && (!x.hora || x.hora === s.hora)), k = s.saida + s.indice
-          return (
-            <li key={k}>
-              <div className="data" aria-hidden="true">{numeroDia(s.dia.data)}<small>{MESES[deIso(s.dia.data).getMonth()].slice(0, 3)}</small></div>
-              <div><strong>{quandoE(s.dia.data)}, às {s.hora}</strong>{feriado(s.dia.data, meu.concelho ?? undefined) && <small className="marca-feriado"><Icone n="estrela" t={14} />Feriado</small>}<small>{s.local || 'Local por definir'}</small>{mapaDe(locaisDoMeu(meu), s.local) && <a className="abrir-mapa" href={mapaDe(locaisDoMeu(meu), s.local)} target="_blank" rel="noopener noreferrer"><Icone n="mapa" t={18} />Ver no mapa</a>}{s.dia.nota && <small>{s.dia.nota}</small>}</div>
-              <div className="opcoes" role="group" aria-label={`Podes no dia ${numeroDia(s.dia.data)}`}>
-                <button type="button" disabled={aEnviar === k} aria-pressed={r?.pode === true} onClick={() => responder(s, true)}>Posso</button>
-                <button type="button" disabled={aEnviar === k} aria-pressed={r?.pode === false} className="nao" onClick={() => responder(s, false)}>Não posso</button>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-      <Botao tipo="leve" icone="semana" onClick={() => guardar(ficheiroCalendario(lista))}>Juntar ao calendário do telemóvel</Botao>
-    </>
-  )
-}
 
 /** O que há para tratar que é desta pessoa, mesmo que ela não organize o serviço. */
 function OsTeusLembretes({ meu, ler }: { meu: OMeu; ler: () => Promise<void> }) {
@@ -120,34 +89,38 @@ function TambemEstas({ meu }: { meu: OMeu }) {
 
 const estadoDoMeu = (meu: OMeu): Estado => ({ ...estadoVazio(), eventos: (meu.eventos ?? []).flatMap((v) => lerEvento(v) ?? []), folha: lerFolha(meu.folha), pessoas: meu.pessoas.map((p) => novaPessoa(p.nome, { id: p.id, curto: p.curto ?? undefined })), meses: Object.fromEntries(meu.meses.map((m) => [m.chave, lerMes(m.chave, { dias: m.dias, publicado: m })])) })
 
-/** As saídas, as ausências e o programa publicado, do ponto de vista de quem dirige. */
-export function ParaMim({ meu, falhou, ler }: { meu: OMeu; falhou: boolean; ler: () => Promise<void> }) {
-  const [fora, setFora] = useState<Ausencia[]>()
-  const [eram, setEram] = useState<Ausencia[]>([])
+/** Os dias em que a pessoa não está. Só ela e quem escolhe os nomes é que os veem. */
+function QuandoFora({ meu, ler }: { meu: OMeu; ler: () => Promise<void> }) {
+  const [fora, setFora] = useState<Ausencia[]>(), [eram, setEram] = useState<Ausencia[]>([]), ausencias = fora ?? meu.ausencias
+  return (
+    <section>
+      <h2>Quando vais estar fora</h2>
+      <p className="nada">Nestes dias não te escolhem. Não é preciso dizer porquê.</p>
+      <Ausencias lista={ausencias} mudar={(f) => { const l = structuredClone(ausencias); f(l); if (!fora) setEram(meu.ausencias); setFora(l) }} />
+      {fora && <Botao tipo="forte" onClick={async () => { try { await pedir('PUT', '/meu/ausencias', mudancasDeAusencias(eram, fora)); await ler(); setFora(undefined); dizer('Datas guardadas.') } catch (x) { dizer((x as Error).message) } }}>Guardar as datas</Botao>}
+    </section>
+  )
+}
+
+/** O que é desta pessoa. Primeiro o que tem de responder. */
+export function ParaMim({ meu, ler, lembretes = true, fora = true }: { meu: OMeu; ler: () => Promise<void>; lembretes?: boolean; fora?: boolean }) {
+  return <><MinhasDesignacoes meu={meu} ler={ler} />{lembretes && <OsTeusLembretes meu={meu} ler={ler} />}<TambemEstas meu={meu} /><OsTeusTerritorios meu={meu} />{fora && <QuandoFora meu={meu} ler={ler} />}</>
+}
+const SemLigacao = () => <p className="faixa falta"><Icone n="semrede" t={20} />Sem ligação. Estás a ver o que ficou guardado da última vez.</p>
+
+/** O programa das saídas já publicado, mês a mês, com os eventos e onde fica cada sítio. */
+function ProgramaDoMes({ meu }: { meu: OMeu }) {
   const [chave, setChave] = useState<string>()
   const [verFotos, setVerFotos] = useState<{ nome: string; fotos: string[]; inicio: number }>()
   const este = paraIso(new Date()).slice(0, 7)
   const estado = useMemo(() => estadoDoMeu(meu), [meu])
   const chaves = Object.keys(estado.meses).sort(), eventos = proximosEventos(estado.eventos, paraIso(new Date()), 200).slice(0, 6)
   const ver = chave ?? chaves.find((k) => k >= este) ?? chaves.at(-1)
-  const ausencias = fora ?? meu.ausencias
   const sitios = (k: string) => [...new Set(estado.meses[k].dias.filter((d) => !d.anulado).flatMap((d) => d.locais))].flatMap((nome) => { const l = localDe(locaisDoMeu(meu), nome), com = meu.locais?.find((x) => x.id === l?.id); return l ? [{ nome, mapa: l.mapa, fotos: Array.from({ length: com?.fotos ?? 0 }, (_, i) => `./api/meu/foto/${l.id}/${i}?v=${com!.versao}`) }] : [] })
   return (
     <>
-        {falhou && <p className="faixa falta"><Icone n="semrede" t={20} />Sem ligação. Estás a ver o que ficou guardado da última vez.</p>}
-        <section><h1>As tuas saídas</h1><MinhasSaidas meu={meu} ler={ler} /></section>
-        <OsTeusLembretes meu={meu} ler={ler} />
-        <TambemEstas meu={meu} />
-        <OsTeusTerritorios meu={meu} />
-        {eventos.length > 0 && <section><h2>Eventos</h2><ul className="linhas-evento">{eventos.map((v) => <LinhaEvento key={v.id} v={v} hoje={paraIso(new Date())} />)}</ul></section>}
         <section>
-          <h2>Quando vais estar fora</h2>
-          <p className="nada">Nestes dias não te escolhem. Não é preciso dizer porquê.</p>
-          <Ausencias lista={ausencias} mudar={(f) => { const l = structuredClone(ausencias); f(l); if (!fora) setEram(meu.ausencias); setFora(l) }} />
-          {fora && <Botao tipo="forte" onClick={async () => { try { await pedir('PUT', '/meu/ausencias', mudancasDeAusencias(eram, fora)); await ler(); setFora(undefined); dizer('Datas guardadas.') } catch (x) { dizer((x as Error).message) } }}>Guardar as datas</Botao>}
-        </section>
-        <section>
-          <h2>{ver ? `Programa de ${nomeMes(ver)}` : 'Programa'}</h2>
+          <h1>{ver ? `Saídas de ${nomeMes(ver)}` : 'Saídas'}</h1>
           {ver ? (
             <>
               {chaves.length > 1 && <div className="opcoes" role="group" aria-label="Mês">{chaves.slice(-6).map((k) => <button type="button" key={k} aria-pressed={k === ver} onClick={() => setChave(k)}>{maiuscula(nomeMes(k))}</button>)}</div>}
@@ -165,32 +138,54 @@ export function ParaMim({ meu, falhou, ler }: { meu: OMeu; falhou: boolean; ler:
             </>
           ) : <p className="nada">Ainda não há nenhum programa publicado.</p>}
         </section>
+        {eventos.length > 0 && <section><h2>Eventos</h2><ul className="linhas-evento">{eventos.map((v) => <LinhaEvento key={v.id} v={v} hoje={paraIso(new Date())} />)}</ul></section>}
     </>
   )
 }
 
-/** O que vê quem tem conta mas não trata de nada. Uma página só, sem menus. */
+const SEPARADORES = [{ v: 'designacoes', t: 'Designações', i: 'designacao' }, { v: 'reunioes', t: 'Reuniões', i: 'reuniao' }, { v: 'programa', t: 'Saídas', i: 'programa' }] as const
+/** Os três separadores de quem não trata de nada. Os endereços são os mesmos dos outros, para um link servir a todos. */
+function useSeparador() {
+  const de = () => SEPARADORES.find((s) => `#${s.v}` === location.hash)?.v ?? 'designacoes', [v, setV] = useState<(typeof SEPARADORES)[number]['v']>(de)
+  useEffect(() => { const f = () => transicao(() => { setV(de()); window.scrollTo({ top: 0 }) }); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [])
+  return v
+}
+
+/** O que vê quem tem conta mas não trata de nada. O que é dela, o programa das reuniões e o das saídas. */
 export function Meu() {
   const { meu, falhou, ler } = useMeu()
-  const [conta, setConta] = useState(false)
+  const [conta, setConta] = useState(false), separador = useSeparador()
   if (!meu) return <main className="entrada"><Marca grande /><p>{falhou ? 'Sem ligação ao servidor. Tenta daqui a pouco.' : 'A abrir.'}</p>{falhou && <Botao onClick={() => void ler()}>Tentar outra vez</Botao>}</main>
   const nome = meu.pessoas.find((p) => p.id === meu.pessoa)?.nome
-  if (conta) return <div className="so-ver"><header><button type="button" className="ligacao" onClick={() => setConta(false)}>Voltar ao programa</button></header><main><ContaEu nome={nome} /></main><Recado /></div>
+  if (conta) return <div className="so-ver"><header><button type="button" className="ligacao" onClick={() => setConta(false)}>Voltar</button></header><main><ContaEu nome={nome} /></main><Recado /></div>
   return (
     <div className="so-ver">
       <header><Marca /><QuemSou nome={nome || 'A minha conta'} grupo={grupoDoMeu(meu)} abrir={() => setConta(true)} /></header>
-      <main><ParaMim meu={meu} falhou={falhou} ler={ler} /></main>
+      <nav className="separadores" aria-label="Principal">{SEPARADORES.map((t) => { const faltam = t.v === 'designacoes' ? asMinhas(meu).filter((x) => x.resposta === undefined).length : 0; return <a key={t.v} href={`#${t.v}`} aria-current={t.v === separador ? 'page' : undefined}><Icone n={t.i} /><span>{t.t}</span>{faltam > 0 && <b aria-label={`${faltam} por responder`}>{faltam}</b>}</a> })}</nav>
+      <main key={separador}>{falhou && <SemLigacao />}{separador === 'designacoes' ? <ParaMim meu={meu} ler={ler} /> : separador === 'reunioes' ? <VerReunioes meu={meu} /> : <ProgramaDoMes meu={meu} />}</main>
       <Recado />
     </div>
   )
 }
 
-/** No Início de quem trata de alguma coisa. Quem não mexe no programa vê-o aqui, os outros veem só as saídas que dirigem. */
-export function NoInicio({ veOPrograma, veOsLembretes }: { veOPrograma: boolean; veOsLembretes: boolean }) {
+/** O separador Designações de quem também trata de outras coisas. */
+export function AsMinhas() {
   const { meu, falhou, ler } = useMeu()
+  return <div className="pagina estreita para-mim">{falhou && <SemLigacao />}{meu ? <ParaMim meu={meu} ler={ler} lembretes={false} fora /> : <p className="nada">{falhou ? '' : 'A abrir.'}</p>}</div>
+}
+
+/** No Início. Diz o que falta responder e mostra o que não está em mais lado nenhum. */
+export function NoInicio({ veOPrograma, veOsLembretes }: { veOPrograma: boolean; veOsLembretes: boolean }) {
+  const { meu, ler } = useMeu()
   if (!meu) return null
-  if (!veOPrograma) return <div className="para-mim"><ParaMim meu={meu} falhou={falhou} ler={ler} /></div>
-  const hoje = paraIso(new Date())
-  const dirige = minhasSaidas(meu.meses, meu.pessoa).some((s) => s.dia.data >= hoje)
-  return <div className="para-mim">{dirige && <section><h2>As tuas saídas</h2><MinhasSaidas meu={meu} ler={ler} /></section>}{!veOsLembretes && <OsTeusLembretes meu={meu} ler={ler} />}<TambemEstas meu={meu} /><OsTeusTerritorios meu={meu} /></div>
+  const l = asMinhas(meu), faltam = l.filter((x) => x.resposta === undefined)
+  return (
+    <div className="para-mim">
+      {l.length > 0 && <section><h2>As tuas designações</h2><a className={`resumo-minhas ${faltam.length ? 'falta' : ''}`} href="#designacoes"><Icone n="designacao" t={26} /><span><strong>{faltam.length ? (faltam.length === 1 ? 'Falta responder a 1' : `Falta responder a ${faltam.length}`) : 'Já respondeste a todas'}</strong><small>{`${quandoE(l[0].data)}, ${l[0].titulo.charAt(0).toLocaleLowerCase('pt')}${l[0].titulo.slice(1)}`}</small></span><Icone n="direita" t={18} /></a></section>}
+      {!veOsLembretes && <OsTeusLembretes meu={meu} ler={ler} />}
+      <TambemEstas meu={meu} />
+      <OsTeusTerritorios meu={meu} />
+      {!veOPrograma && <ProgramaDoMes meu={meu} />}
+    </div>
+  )
 }

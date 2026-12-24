@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Saidas.Api.Dados;
@@ -16,12 +17,19 @@ public sealed class Eu
         if (!Pode.Contains(acesso)) throw new Recusa(403, "A tua conta não tem acesso a isto.");
     }
 
+    private static async Task<bool> EAnciao(BaseDados bd, Guid congregacao, string pessoa) =>
+        await bd.Registos.AsNoTracking().Where(r => r.CongregacaoId == congregacao && r.Tipo == "pessoa" && r.Id == pessoa && r.Dados != null).Select(r => r.Dados).SingleOrDefaultAsync() is { } dados && Anciao(dados);
+    /// <summary>A ficha diz que é ancião.</summary>
+    public static bool Anciao(string? ficha) => ficha is not null && JsonNode.Parse(ficha) is JsonObject o && o["cargos"] is JsonArray l && l.Any(c => c is JsonValue v && v.TryGetValue<string>(out var t) && t == Acessos.Anciao);
+
     public static async Task<Eu?> Ler(HttpContext contexto, BaseDados bd, UserManager<Utilizador> contas)
     {
         if (contexto.User.Identity?.IsAuthenticated != true) return null;
         var conta = await contas.GetUserAsync(contexto.User);
         if (conta is null) return null;
         var pode = await bd.UserClaims.Where(c => c.UserId == conta.Id && c.ClaimType == Acessos.Claim).Select(c => c.ClaimValue!).ToArrayAsync();
+        // As indicações dos anciãos pedem as duas coisas, um acesso que lide com pessoas e a nomeação na ficha. Uma sem a outra não chega.
+        if ((pode.Contains(Acessos.Pessoas) || pode.Contains(Acessos.Designacoes)) && await EAnciao(bd, conta.CongregacaoId, conta.PessoaId)) pode = [.. pode, Acessos.Anciao];
         return new Eu { Conta = conta, Pode = pode };
     }
 }

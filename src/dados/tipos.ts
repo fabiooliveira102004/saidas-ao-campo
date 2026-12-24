@@ -19,6 +19,8 @@ export interface Nome {
  * Sem nenhum, a pessoa vê os programas publicados e as suas coisas.
  */
 export type Acesso = keyof typeof regras.acessos
+/** Um poder que não se dá. O servidor vê na ficha se a pessoa é anciã. */
+export type Nomeado = keyof typeof regras.nomeados
 
 /** Situação e nomeação só há uma por pessoa. Responsabilidades pode haver várias. */
 export type TipoCargo = 'situacao' | 'nomeacao' | 'funcao'
@@ -52,7 +54,12 @@ export interface Pessoa {
   /** Pode nas saídas dos feriados, mesmo que calhem num dia em que costuma não poder. */
   feriados: boolean
   ausencias: Ausencia[]
+  /** Irmão ou irmã. Nas reuniões há partes só de irmãos, e os pares são do mesmo. */
+  sexo?: Sexo
+  /** O que faz ou não faz nas reuniões, quando não é o que o cargo já diz. */
+  faz?: Record<string, boolean>
 }
+export type Sexo = 'h' | 'm'
 
 /** Aquilo que vale só entre duas datas. Quando muda, a versão de antes acaba e começa outra, e o que passou fica como foi. */
 export interface Datado {
@@ -180,7 +187,7 @@ export interface Tarefa {
   quem?: Nome
 }
 /** Os avisos que a app faz sozinha e que se podem desligar. */
-export type Aviso = 'visitas' | 'territorios' | 'idas'
+export type Aviso = 'visitas' | 'territorios' | 'idas' | 'reunioes'
 
 /**
  * Uma escala que se repete, como o som ou os indicadores. Cada uma é também uma coisa em que as pessoas entram, e só
@@ -196,6 +203,50 @@ export interface Escala {
   reunioes?: boolean
   /** Quem está em cada data, pela ordem dos lugares. */
   feita: Record<string, Nome[]>
+}
+
+/** Uma parte de uma reunião, com quem a faz. O papel diz quem pode ser escolhido, e está em papeis.ts. */
+export interface Designacao {
+  id: string
+  papel: string
+  /** O que está no manual. Sem ele fica o nome do papel. */
+  titulo?: string
+  minutos?: number
+  nota?: string
+  /** O posto, por exemplo Entrada. */
+  onde?: string
+  quem: Nome
+  /** O ajudante ou o leitor, nas partes em que há. */
+  com?: Nome
+  /** Quem entra se alguém disser que não pode, por ordem. Primeiro para quem faz, depois para quem ajuda. */
+  suplentes?: string[][]
+}
+/** O programa de uma reunião. O id é a segunda-feira dessa semana e o tipo, por isso só há um de cada. */
+export interface Encontro {
+  id: string
+  semana: string
+  tipo: TipoReuniao
+  /** A leitura da semana, por exemplo Ezequiel 7 e 8. */
+  leitura?: string
+  /** Números dos cânticos, por ordem. */
+  canticos: string[]
+  partes: Designacao[]
+  evitar?: string[]
+  /** Desde que se publica, cada um vê a sua parte e responde. O dia e a hora são os que lhes foram ditos. */
+  publicado?: { quando: string; data: string; hora: string; local: string }
+}
+/** O que cada um respondeu sobre a sua parte numa reunião. */
+export interface Aceite { id: string; encontro: string; parte: string; /** 0 é quem faz, 1 é quem ajuda. */ lado: number; pessoa: string; pode: boolean; data?: string }
+/** Uma indicação que só os anciãos veem, e que o algoritmo respeita. Vazia de razões, diz só o que evitar. */
+export interface Limite {
+  id: string
+  pessoa: string
+  /** nada = não faz designações. par = não fica com outra pessoa. papeis = não faz estas partes. nota = só para lembrar. */
+  tipo: 'nada' | 'par' | 'papeis' | 'nota'
+  com?: string
+  papeis?: string[]
+  nota?: string
+  ate?: string
 }
 
 /** O que cada um respondeu sobre as suas saídas. */
@@ -264,5 +315,8 @@ export interface Estado {
   pausas: Pausa[]
   eventos: Evento[]
   locais: Local[]
+  encontros: Encontro[]
+  aceites: Aceite[]
+  limites: Limite[]
   ultimaCopia?: string
 }

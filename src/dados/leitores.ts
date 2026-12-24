@@ -2,7 +2,7 @@ import { novoId } from './calendario'
 import { TODOS_ACESSOS } from './cargos'
 import { CORES } from './cores'
 import { SAIDAS } from './participa'
-import type { Ausencia, Cargo, ConfigFolha, Dia, DiaSemana, Escala, Evento, Grupo, Ida, Local, Mes, Nome, Opcoes, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita } from './tipos'
+import type { Aceite, Ausencia, Cargo, ConfigFolha, Designacao, Dia, DiaSemana, Encontro, Escala, Evento, Grupo, Ida, Limite, Local, Mes, Nome, Opcoes, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita } from './tipos'
 
 /*
  * Tudo o que vem de fora passa por aqui, seja de uma cópia, de um PDF ou do servidor. Cada função aceita qualquer coisa e
@@ -60,6 +60,8 @@ export function lerPessoa(x: unknown): Pessoa {
     maxMes: Math.max(0, Math.min(31, Math.trunc(Number(d.maxMes)) || 0)),
     feriados: d.feriados !== false,
     ausencias: semVazios(lista(d.ausencias).map(lerAusencia)),
+    ...((d.sexo === 'h' || d.sexo === 'm') && { sexo: d.sexo }),
+    ...(objeto(d.faz) && Object.keys(d.faz).length && { faz: Object.fromEntries(Object.entries(d.faz).filter(([k, v]) => k.length <= 40 && typeof v === 'boolean').slice(0, 40)) as Record<string, boolean> }),
   }
 }
 
@@ -110,8 +112,41 @@ export function lerResposta(x: unknown): Resposta | undefined {
   const r = objeto(x) ? x : {}
   return texto(r.saida) && texto(r.pessoa) && typeof r.pode === 'boolean' ? { id: id(r.id), mes: texto(r.mes), saida: texto(r.saida), indice: Math.trunc(Number(r.indice)) || 0, pessoa: texto(r.pessoa), pode: r.pode, ...(texto(r.data) && { data: texto(r.data) }), ...(texto(r.hora) && { hora: texto(r.hora) }) } : undefined
 }
+const papelCerto = (x: unknown) => (/^[a-z-]{1,40}$/.test(texto(x)) ? texto(x) : undefined)
+function lerDesignacao(x: unknown): Designacao | undefined {
+  const p = objeto(x) ? x : {}, papel = papelCerto(p.papel), minutos = Math.trunc(Number(p.minutos)) || 0
+  const suplentes = lista(p.suplentes).slice(0, 2).map((l) => lista(l).filter((i) => typeof i === 'string').slice(0, 12) as string[])
+  return papel ? {
+    id: id(p.id), papel, ...(texto(p.titulo).trim() && { titulo: curto(p.titulo, 200) }), ...(minutos > 0 && { minutos: Math.min(minutos, 180) }), ...(texto(p.nota).trim() && { nota: curto(p.nota, 400) }),
+    ...(texto(p.onde).trim() && { onde: curto(p.onde, 60) }), quem: lerNome(p.quem), ...(objeto(p.com) && { com: lerNome(p.com) }), ...(suplentes.some((l) => l.length) && { suplentes }),
+  } : undefined
+}
+export function lerEncontro(x: unknown): Encontro | undefined {
+  const r = objeto(x) ? x : {}, semana = data(r.semana), tipo = r.tipo === 'meio' || r.tipo === 'fim' ? r.tipo : undefined, p = objeto(r.publicado) ? r.publicado : undefined
+  if (!semana || !tipo) return undefined
+  const evitar = [...new Set(lista(r.evitar).filter((i) => typeof i === 'string' && i))].slice(0, 200) as string[]
+  return {
+    id: `${semana}-${tipo}`, semana, tipo, ...(texto(r.leitura).trim() && { leitura: curto(r.leitura) }), canticos: lista(r.canticos).slice(0, 5).map((c) => curto(c, 120)),
+    partes: semVazios(lista(r.partes).slice(0, 60).map(lerDesignacao)), ...(evitar.length && { evitar }),
+    ...(p && data(p.data) && { publicado: { quando: curto(p.quando, 40), data: texto(p.data), hora: HORA.test(texto(p.hora)) ? texto(p.hora) : '', local: curto(p.local) } }),
+  }
+}
+/** O código da resposta diz de quem é e de que lugar. O servidor procura-a por ele, por isso é igual venha ela da pessoa ou do responsável. */
+export const idDoAceite = (a: Pick<Aceite, 'encontro' | 'parte' | 'lado' | 'pessoa'>) => `${a.encontro}-${a.parte}-${a.lado}-${a.pessoa}`
+export function lerAceite(x: unknown): Aceite | undefined {
+  const a = objeto(x) ? x : {}
+  if (!texto(a.encontro) || !texto(a.parte) || !texto(a.pessoa) || typeof a.pode !== 'boolean') return undefined
+  const de = { encontro: texto(a.encontro), parte: texto(a.parte), lado: a.lado === 1 ? 1 : 0, pessoa: texto(a.pessoa) } as const
+  return { id: idDoAceite(de), ...de, pode: a.pode, ...(data(a.data) && { data: texto(a.data) }) }
+}
+export function lerLimite(x: unknown): Limite | undefined {
+  const l = objeto(x) ? x : {}, tipo = (['nada', 'par', 'papeis', 'nota'] as const).find((t) => t === l.tipo)
+  const papeis = [...new Set(semVazios(lista(l.papeis).map(papelCerto)))]
+  if (!tipo || !texto(l.pessoa) || (tipo === 'par' && !texto(l.com))) return undefined
+  return { id: id(l.id), pessoa: texto(l.pessoa), tipo, ...(tipo === 'par' && { com: texto(l.com) }), ...(tipo === 'papeis' && { papeis }), ...(texto(l.nota).trim() && { nota: curto(l.nota, 400) }), ...(data(l.ate) && { ate: texto(l.ate) }) }
+}
 export function lerOpcoes(x: unknown): Opcoes {
-  const f = objeto(x) ? texto(x.feriado) : '', calados = (['visitas', 'territorios', 'idas'] as const).filter((a) => objeto(x) && lista(x.calados).includes(a))
+  const f = objeto(x) ? texto(x.feriado) : '', calados = (['visitas', 'territorios', 'idas', 'reunioes'] as const).filter((a) => objeto(x) && lista(x.calados).includes(a))
   const descanso = objeto(x) && typeof x.descanso === 'number' && [0, 1, 2, 3, 4].includes(x.descanso) ? x.descanso : undefined
   return { ...(/^\d{2}-\d{2}$/.test(f) && { feriado: f }), ...(calados.length && { calados }), ...(descanso !== undefined && { descanso }) }
 }

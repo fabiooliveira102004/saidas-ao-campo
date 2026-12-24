@@ -1,0 +1,85 @@
+import regras from '../../acessos.json'
+import type { Pessoa, TipoReuniao } from './tipos'
+
+export type Seccao = 'abertura' | 'tesouros' | 'ministerio' | 'vida' | 'publico' | 'sentinela' | 'fecho' | 'equipa'
+export const SECCOES: { v: Seccao; t: string; de?: TipoReuniao }[] = [
+  { v: 'abertura', t: '' },
+  { v: 'tesouros', t: 'Tesouros da Palavra de Deus', de: 'meio' },
+  { v: 'ministerio', t: 'Empenhe-se no Ministério', de: 'meio' },
+  { v: 'vida', t: 'Viver como Cristãos', de: 'meio' },
+  { v: 'publico', t: 'Discurso público', de: 'fim' },
+  { v: 'sentinela', t: 'Estudo de A Sentinela', de: 'fim' },
+  { v: 'fecho', t: '' },
+  { v: 'equipa', t: 'Som, vídeo e indicadores' },
+]
+
+/** Quem costuma fazer uma parte. Muda-se pessoa a pessoa, na ficha de cada uma. */
+type Quem = 'anciaos' | 'nomeados' | 'irmaos' | 'todos'
+export interface Papel {
+  v: string
+  t: string
+  seccao: Seccao
+  de?: TipoReuniao
+  quem: Quem
+  /** O segundo nome. Um ajudante é do mesmo sexo, e um leitor é um papel à parte, que está em acessos.json. */
+  par?: string
+  /** Trabalho de equipa. Evita-se juntar com uma parte no palco, mas pode acontecer. */
+  equipa?: true
+  /** A app não escolhe, porque muitas vezes vem alguém de fora. */
+  aMao?: true
+  minutos?: number
+}
+export const PAPEIS: Papel[] = [
+  { v: 'presidente-meio', t: 'Presidente', seccao: 'abertura', de: 'meio', quem: 'anciaos' },
+  { v: 'presidente-fim', t: 'Presidente', seccao: 'abertura', de: 'fim', quem: 'nomeados' },
+  { v: 'oracao-inicial', t: 'Oração inicial', seccao: 'abertura', quem: 'nomeados' },
+  { v: 'tesouros', t: 'Discurso dos Tesouros', seccao: 'tesouros', de: 'meio', quem: 'nomeados', minutos: 10 },
+  { v: 'perolas', t: 'Pérolas espirituais', seccao: 'tesouros', de: 'meio', quem: 'nomeados', minutos: 10 },
+  { v: 'leitura', t: 'Leitura da Bíblia', seccao: 'tesouros', de: 'meio', quem: 'irmaos', minutos: 4 },
+  { v: 'demonstracao', t: 'Demonstração', seccao: 'ministerio', de: 'meio', quem: 'todos', par: 'Ajudante', minutos: 4 },
+  { v: 'discurso-ministerio', t: 'Discurso no Ministério', seccao: 'ministerio', de: 'meio', quem: 'irmaos', minutos: 5 },
+  { v: 'vida', t: 'Parte de Viver como Cristãos', seccao: 'vida', de: 'meio', quem: 'nomeados', minutos: 15 },
+  { v: 'estudo', t: 'Estudo bíblico de congregação', seccao: 'vida', de: 'meio', quem: 'anciaos', par: 'Leitor', minutos: 30 },
+  { v: 'leitor-estudo', t: 'Leitor do estudo bíblico', seccao: 'vida', de: 'meio', quem: 'nomeados' },
+  { v: 'discurso-publico', t: 'Discurso público', seccao: 'publico', de: 'fim', quem: 'nomeados', aMao: true, minutos: 30 },
+  { v: 'sentinela', t: 'Dirigente de A Sentinela', seccao: 'sentinela', de: 'fim', quem: 'anciaos', par: 'Leitor', minutos: 60 },
+  { v: 'leitor-sentinela', t: 'Leitor de A Sentinela', seccao: 'sentinela', de: 'fim', quem: 'nomeados' },
+  { v: 'oracao-final', t: 'Oração final', seccao: 'fecho', quem: 'nomeados' },
+  { v: 'audio', t: 'Áudio', seccao: 'equipa', quem: 'irmaos', equipa: true },
+  { v: 'video', t: 'Vídeo', seccao: 'equipa', quem: 'irmaos', equipa: true },
+  { v: 'palco', t: 'Palco', seccao: 'equipa', quem: 'irmaos', equipa: true },
+  { v: 'microfone', t: 'Microfones', seccao: 'equipa', quem: 'irmaos', equipa: true },
+  { v: 'indicador', t: 'Indicador', seccao: 'equipa', quem: 'irmaos', equipa: true },
+]
+const POR_ID = new Map(PAPEIS.map((p) => [p.v, p]))
+export const papelDe = (v: string): Papel => POR_ID.get(v) ?? { v, t: 'Outra parte', seccao: 'vida', quem: 'nomeados' }
+const SEGUNDOS: Record<string, string | undefined> = regras.partes.segundos
+/** O papel de cada lado de uma parte. O ajudante conta como a própria parte, o leitor não. */
+export const papelDoLado = (papel: string, lado: number) => (lado === 1 && SEGUNDOS[papel]) || papel
+/** Só há ajudante, do mesmo sexo, nas demonstrações. */
+export const eAjudante = (papel: string, lado: number) => lado === 1 && !SEGUNDOS[papel]
+/** Pode juntar-se a outra parte na mesma reunião. O servidor usa a mesma lista. */
+export const junta = (papel: string) => regras.partes.juntam.includes(papel)
+
+const ANCIAO = 'anciao', SERVO = 'servo', NAO_BATIZADO = 'nao-batizado', DIRIGENTE = 'sentinela'
+export const eIrmao = (p: Pessoa) => p.sexo === 'h' || p.cargos.includes(ANCIAO) || p.cargos.includes(SERVO)
+/** Irmão ou irmã, se já se sabe. Quem é ancião ou servo não precisa de o dizer. */
+export const sexoDe = (p: Pessoa) => (eIrmao(p) ? 'h' as const : p.sexo)
+
+/** Pelo cargo, sem contar com o que está escrito na ficha. `haDirigente` diz se há quem tenha a responsabilidade de A Sentinela. */
+export function costumaFazer(p: Pessoa, papel: string, haDirigente = false): boolean {
+  if (papel === 'sentinela' && haDirigente) return p.cargos.includes(DIRIGENTE)
+  const { quem, equipa } = papelDe(papel), anciao = p.cargos.includes(ANCIAO)
+  if (quem === 'anciaos') return anciao
+  if (quem === 'nomeados') return anciao || p.cargos.includes(SERVO)
+  if (quem === 'todos') return !!sexoDe(p)
+  return eIrmao(p) && !(equipa && p.cargos.includes(NAO_BATIZADO))
+}
+export const podeFazer = (p: Pessoa, papel: string, haDirigente = false) => p.faz?.[papel] ?? costumaFazer(p, papel, haDirigente)
+export const haDirigente = (pessoas: Pessoa[]) => pessoas.some((p) => p.ativo && p.cargos.includes(DIRIGENTE))
+/** Liga ou desliga uma parte. Só se guarda o que é diferente do que o cargo já diz. */
+export function porFaz(p: Pessoa, papel: string, sim: boolean, dirigente = false) {
+  const { [papel]: _, ...resto } = p.faz ?? {}
+  p.faz = sim === costumaFazer(p, papel, dirigente) ? resto : { ...resto, [papel]: sim }
+  if (!Object.keys(p.faz).length) delete p.faz
+}

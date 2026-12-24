@@ -11,16 +11,23 @@ namespace Saidas.Api.Contas;
 public static class Acessos
 {
     public const string Claim = "pode";
-    public const string Programa = "programa", Pessoas = "pessoas", Contas = "contas";
+    public const string Programa = "programa", Pessoas = "pessoas", Designacoes = "designacoes", Contas = "contas";
+    /// <summary>Não é uma claim e ninguém o pode dar a uma conta. Vem da nomeação que está na ficha da pessoa.</summary>
+    public const string Anciao = "anciao";
 
     /// <summary>SoNome é de quem precisa de saber que a pessoa existe e mais nada.</summary>
     private sealed record Regra(string[] Ler, string[] Escrever, string[]? SoNome);
-    private sealed record Ficheiro(int Formato, Dictionary<string, JsonElement> Acessos, Dictionary<string, Regra> Registos);
+    private sealed record Partes(string[] Juntam, Dictionary<string, string> Segundos);
+    private sealed record Ficheiro(int Formato, Dictionary<string, JsonElement> Acessos, Dictionary<string, JsonElement> Nomeados, Partes Partes, Dictionary<string, Regra> Registos);
 
     private static readonly Ficheiro Lido = Ler();
     public static string[] Todos { get; } = [.. Lido.Acessos.Keys];
     /// <summary>Sobe quando os registos ganham campos ou tipos. Uma app de antes não os conhece, e ao gravar deitava-os fora.</summary>
     public static int Formato => Lido.Formato;
+    /// <summary>Uma oração ou um lugar de indicador pode ficar com quem já tem outra parte na reunião.</summary>
+    public static bool Junta(string papel) => Lido.Partes.Juntam.Contains(papel);
+    /// <summary>O leitor de um estudo é um papel à parte. O ajudante de uma demonstração não.</summary>
+    public static string PapelDoLado(string papel, int lado) => lado == 1 && Lido.Partes.Segundos.TryGetValue(papel, out var leitor) ? leitor : papel;
 
     private static Ficheiro Ler()
     {
@@ -28,7 +35,7 @@ public static class Acessos
         var lido = JsonSerializer.Deserialize<Ficheiro>(f, JsonSerializerOptions.Web)!;
         // Um nome mal escrito fechava ou abria uma porta sem ninguém dar por isso. Assim o servidor nem arranca.
         foreach (var (tipo, r) in lido.Registos)
-            if (tipo.Length > 20 || r.Escrever.Length == 0 || r.Ler.Concat(r.Escrever).Concat(r.SoNome ?? []).Any(a => !lido.Acessos.ContainsKey(a)) || r.Escrever.Except(r.Ler).Any())
+            if (tipo.Length > 20 || r.Escrever.Length == 0 || r.Ler.Concat(r.Escrever).Concat(r.SoNome ?? []).Any(a => !lido.Acessos.ContainsKey(a) && !lido.Nomeados.ContainsKey(a)) || r.Escrever.Except(r.Ler).Any())
                 throw new InvalidOperationException($"O registo {tipo} está mal no acessos.json.");
         return lido;
     }

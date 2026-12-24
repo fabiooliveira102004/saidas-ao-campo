@@ -21,7 +21,7 @@ export const cargosPadrao = (): Cargo[] => [
   ...lista('funcao',
     ['superintendente-servico', 'Superintendente de serviço', TODOS_ACESSOS], ['coordenador', 'Coordenador do corpo de anciãos'], ['secretario', 'Secretário'],
     ['superintendente-grupo', 'Superintendente de grupo'], ['ajudante-grupo', 'Ajudante de grupo'],
-    ['vida-ministerio', 'Superintendente da reunião Vida e Ministério'], ['sentinela', 'Dirigente do estudo de A Sentinela'],
+    ['vida-ministerio', 'Superintendente da reunião Vida e Ministério', ['designacoes']], ['designacoes', 'Responsável pelas designações', ['designacoes']], ['sentinela', 'Dirigente do estudo de A Sentinela'],
     ['territorios', 'Encarregado dos territórios', ['territorios']], ['testemunho-publico', 'Encarregado do testemunho público', ['servico']],
     ['publicacoes', 'Encarregado das publicações'], ['contas', 'Servo das contas'], ['som', 'Som e vídeo'], ['indicador', 'Indicador']),
 ].map((c, i) => ({ ...c, ordem: i }))
@@ -37,7 +37,7 @@ export const corDoCargo = (c: Cargo): Cor => c.cor ?? COR_DE_COSTUME[c.id] ?? co
 const ASSUNTOS: { t: string; ids: string[] }[] = [
   { t: 'Corpo de anciãos', ids: ['coordenador', 'secretario', 'superintendente-servico'] },
   { t: 'Grupos de serviço', ids: ['superintendente-grupo', 'ajudante-grupo'] },
-  { t: 'Reuniões', ids: ['vida-ministerio', 'sentinela', 'som', 'indicador'] },
+  { t: 'Reuniões', ids: ['vida-ministerio', 'designacoes', 'sentinela', 'som', 'indicador'] },
   { t: 'Territórios e publicações', ids: ['territorios', 'testemunho-publico', 'publicacoes', 'contas'] },
 ]
 export function porAssunto(cargos: Cargo[]): { t: string; cargos: Cargo[] }[] {

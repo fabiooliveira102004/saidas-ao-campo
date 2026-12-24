@@ -127,21 +127,38 @@ internal static partial class Sincronizar
     /// </summary>
     private static async Task<HashSet<string>> QueNaoSePodeTirar(BaseDados bd, Eu eu, Mudanca[] mudancas)
     {
+        var sozinho = await FazSeAnciao(bd, eu, mudancas);
         var apagar = mudancas.Where(m => m.Dados is not { ValueKind: not JsonValueKind.Null }).ToArray();
         var pessoas = apagar.Where(m => m.Tipo == "pessoa").Select(m => m.Id!).ToArray();
-        if (pessoas.Length == 0) return [];
+        if (pessoas.Length == 0) return sozinho;
         var ficam = await bd.Users.Where(u => u.CongregacaoId == eu.Congregacao && pessoas.Contains(u.PessoaId)).Select(u => u.PessoaId).ToListAsync();
-        if (ficam.Count == 0) return [];
-        var r = ficam.Select(p => $"pessoa/{p}").ToHashSet();
-        // As ausências e as respostas que iam com ela também ficam.
-        var ids = apagar.Where(m => m.Tipo is "ausencia" or "resposta").Select(m => m.Id!).ToArray();
-        foreach (var x in await bd.Registos.AsNoTracking().Where(x => x.CongregacaoId == eu.Congregacao && (x.Tipo == "ausencia" || x.Tipo == "resposta") && ids.Contains(x.Id) && x.Dados != null).ToListAsync())
+        if (ficam.Count == 0) return sozinho;
+        var r = ficam.Select(p => $"pessoa/{p}").Concat(sozinho).ToHashSet();
+        // As ausências, as respostas e as indicações que iam com ela também ficam.
+        var ids = apagar.Where(m => DaPessoa.Contains(m.Tipo)).Select(m => m.Id!).ToArray();
+        foreach (var x in await bd.Registos.AsNoTracking().Where(x => x.CongregacaoId == eu.Congregacao && DaPessoa.Contains(x.Tipo) && ids.Contains(x.Id) && x.Dados != null).ToListAsync())
             if ((string?)JsonNode.Parse(x.Dados!)!["pessoa"] is { } dono && ficam.Contains(dono)) r.Add($"{x.Tipo}/{x.Id}");
         return r;
     }
 
+    /// <summary>O que é de uma pessoa e sai com ela.</summary>
+    private static readonly string[] DaPessoa = ["ausencia", "resposta", "aceite", "limite"];
+
     /// <summary>
-    /// Apagar uma pessoa apaga mesmo. Saem as ausências, as respostas e o histórico dela. Onde dirigiu ou teve um território
+    /// Ser ancião abre as indicações que só os anciãos veem. Por isso ninguém se faz ancião a si próprio quando já há outro
+    /// que o pode fazer. Numa congregação que começa agora, o primeiro põe-se a si.
+    /// </summary>
+    private static async Task<HashSet<string>> FazSeAnciao(BaseDados bd, Eu eu, Mudanca[] mudancas)
+    {
+        var minha = mudancas.FirstOrDefault(m => m.Tipo == "pessoa" && m.Id == eu.Conta.PessoaId);
+        if (minha?.Dados is not { ValueKind: JsonValueKind.Object } d || !Eu.Anciao(d.GetRawText())) return [];
+        var fichas = await bd.Registos.AsNoTracking().Where(r => r.CongregacaoId == eu.Congregacao && r.Tipo == "pessoa" && r.Dados != null).Select(r => new { r.Id, r.Dados }).ToListAsync();
+        if (fichas.Any(f => f.Id == minha.Id && Eu.Anciao(f.Dados)) || !fichas.Any(f => f.Id != minha.Id && Eu.Anciao(f.Dados))) return [];
+        return [$"pessoa/{minha.Id}"];
+    }
+
+    /// <summary>
+    /// Apagar uma pessoa apaga mesmo. Saem as ausências, as respostas, as indicações e o histórico dela. Onde dirigiu ou teve um território
     /// fica o nome escrito, para o programa não ficar com buracos. Faz-se aqui porque o aparelho que a tirou pode não ter
     /// acesso aos meses nem aos territórios.
     /// </summary>
@@ -153,7 +170,7 @@ internal static partial class Sincronizar
         {
             if (!ids.Any(i => r.Dados!.Contains(i, StringComparison.Ordinal))) continue;
             var dados = JsonNode.Parse(r.Dados!)!;
-            var dela = r.Tipo is "ausencia" or "resposta" && (string?)dados["pessoa"] is { } p && tirados.ContainsKey(p);
+            var dela = DaPessoa.Contains(r.Tipo) && (((string?)dados["pessoa"] is { } p && tirados.ContainsKey(p)) || (r.Tipo == "limite" && (string?)dados["com"] is { } outra && tirados.ContainsKey(outra)));
             if (!dela && !PorNome(dados, tirados)) continue;
             r.Dados = dela ? null : dados.ToJsonString();
             r.Versao = ++congregacao.Relogio;
@@ -185,8 +202,8 @@ internal static partial class Sincronizar
     /// <summary>O que não faz falta guardar do passado.</summary>
     private static async Task Arrumar(BaseDados bd, Eu eu, Mudanca[] mudancas)
     {
-        var soltas = mudancas.Where(m => m.Tipo is "ausencia" or "resposta" && m.Dados is not { ValueKind: not JsonValueKind.Null }).Select(m => m.Id!).ToArray();
-        if (soltas.Length > 0) await bd.Antigos.Where(a => a.CongregacaoId == eu.Congregacao && (a.Tipo == "ausencia" || a.Tipo == "resposta") && soltas.Contains(a.Id)).ExecuteDeleteAsync();
+        var soltas = mudancas.Where(m => DaPessoa.Contains(m.Tipo) && m.Dados is not { ValueKind: not JsonValueKind.Null }).Select(m => m.Id!).ToArray();
+        if (soltas.Length > 0) await bd.Antigos.Where(a => a.CongregacaoId == eu.Congregacao && DaPessoa.Contains(a.Tipo) && soltas.Contains(a.Id)).ExecuteDeleteAsync();
 
         foreach (var m in mudancas.Where(m => m.Base > 0))
         {

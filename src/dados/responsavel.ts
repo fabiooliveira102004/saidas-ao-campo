@@ -5,7 +5,7 @@ import type { Cargo, Estado, Pessoa, Tarefa } from './tipos'
  * assim passa sozinha para quem a tiver a seguir. Também pode ser de uma pessoa certa.
  */
 
-export const DO_SERVICO = 'superintendente-servico', DOS_TERRITORIOS = 'territorios'
+export const DO_SERVICO = 'superintendente-servico', DOS_TERRITORIOS = 'territorios', DAS_DESIGNACOES = 'designacoes'
 
 export interface Dono { /** Pode haver mais do que um com a mesma responsabilidade. Vazio quando a pessoa já saiu da lista. */ pessoas: Pessoa[]; nome: string; cargo?: Cargo }
 

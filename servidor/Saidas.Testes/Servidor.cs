@@ -18,7 +18,12 @@ public sealed class Servidor : WebApplicationFactory<Saidas.Api.Dados.BaseDados>
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18.6-alpine").Build();
 
-    public async ValueTask InitializeAsync() => await _postgres.StartAsync();
+    public async ValueTask InitializeAsync()
+    {
+        await _postgres.StartAsync();
+        // Arranca já. Se cada grupo de testes o fizesse ao mesmo tempo, dois preparavam a base de dados um por cima do outro.
+        _ = Server;
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -96,7 +101,7 @@ public sealed class Aparelho(HttpClient c)
     }
 
     public object Pedido(params (string Tipo, string Id, long Base, object? Dados)[] mudancas) =>
-        new { desde = Ate, acessos = Acessos, formato = 8, mudancas = mudancas.Select(m => new { tipo = m.Tipo, id = m.Id, @base = m.Base, dados = m.Dados }) };
+        new { desde = Ate, acessos = Acessos, formato = 9, mudancas = mudancas.Select(m => new { tipo = m.Tipo, id = m.Id, @base = m.Base, dados = m.Dados }) };
 
     /// <summary>Junta um email a uma pessoa e entra com ela noutro aparelho.</summary>
     public async Task<Aparelho> ComConta(Servidor s, string pessoa, params string[] pode)

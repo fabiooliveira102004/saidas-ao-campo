@@ -10,6 +10,8 @@ Muita coisa nova não precisa de código.
 | Uma escala nova, por exemplo estacionamento | Escalas, "Criar escala". Passa logo a haver essa marca em "Entra em", na ficha de cada pessoa |
 | Algo que se repete todos os meses | Lembretes |
 | Um evento que não é de nenhum dos tipos | Eventos, "Outro evento". Para ser um tipo de sempre, com o que costuma mudar, junta-se uma linha a `TIPOS_EVENTO`, em `src/dados/eventos.ts` |
+| Uma parte nova numa reunião, só desta vez | Reuniões, "Juntar uma parte" |
+| Mudar quem pode fazer uma parte | A ficha da pessoa, em "Nas reuniões" |
 | Dar uma parte da app a outra pessoa | A ficha dela, em Pessoas. Juntas o email e escolhes os acessos |
 
 ## As três ideias
@@ -89,6 +91,8 @@ Se faltar o ecrã ou o campo, o TypeScript diz qual. Se faltar a regra de acesso
 ## Uma nova escolha automática
 
 `src/dados/escalas.ts` tem a versão mais curta da distribuição justa. Conta os últimos seis meses, passa à frente quem fez menos e há mais tempo, e respeita ausências. Para outra área, copia-se `paraEscala` e muda-se o que pesa. Uma marca nova em "Entra em" junta-se em `src/dados/participa.ts`.
+
+Uma parte de reunião que passe a haver sempre junta-se a `PAPEIS`, em `src/dados/papeis.ts`, com a secção, os minutos e quem a costuma fazer. O que pesa na escolha está todo em `avaliar`, em `src/dados/designar.ts`. Se a parte se puder juntar a outra na mesma reunião, ou tiver um leitor, escreve-se também em `partes`, no `acessos.json`, que o servidor lê quando alguém recusa.
 
 ## Regras da casa
 

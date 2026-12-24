@@ -1,30 +1,39 @@
 {
-  "formato": 8,
+  "formato": 9,
   "acessos": {
     "programa": { "nome": "Fazer o programa", "ajuda": "Meses, horário, eventos, aspeto da folha e ausências" },
     "pessoas": { "nome": "Tratar das pessoas", "ajuda": "Criar e mudar pessoas, cargos e grupos" },
     "territorios": { "nome": "Tratar dos territórios", "ajuda": "Entregar e receber territórios" },
     "servico": { "nome": "Organizar o serviço", "ajuda": "Visitas aos grupos, testemunho público e lembretes" },
+    "designacoes": { "nome": "Fazer as designações", "ajuda": "O programa das reuniões e quem faz cada parte" },
     "escalas": { "nome": "Fazer as escalas", "ajuda": "Som, indicadores, limpeza e outras que criem" },
     "contas": { "nome": "Administrar as contas", "ajuda": "Dar e tirar acessos. Sem mais nada ligado só vê os nomes" }
   },
+  "nomeados": { "anciao": "Só quem é ancião. Não se dá a uma conta, vem da ficha da pessoa" },
+  "partes": {
+    "juntam": ["oracao-inicial", "oracao-final", "indicador"],
+    "segundos": { "estudo": "leitor-estudo", "sentinela": "leitor-sentinela" }
+  },
   "registos": {
-    "pessoa": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "soNome": ["contas"], "escrever": ["pessoas"] },
-    "cargo": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["pessoas"] },
-    "grupo": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["pessoas", "servico"] },
-    "geral": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
-    "ausencia": { "ler": ["programa", "pessoas", "escalas"], "escrever": ["programa", "pessoas"] },
+    "pessoa": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas", "designacoes"], "soNome": ["contas"], "escrever": ["pessoas"] },
+    "cargo": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas", "designacoes"], "escrever": ["pessoas"] },
+    "grupo": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas", "designacoes"], "escrever": ["pessoas", "servico"] },
+    "geral": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas", "designacoes"], "escrever": ["programa"] },
+    "ausencia": { "ler": ["programa", "pessoas", "escalas", "designacoes"], "escrever": ["programa", "pessoas"] },
     "resposta": { "ler": ["programa"], "escrever": ["programa"] },
-    "reuniao": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
-    "feriado": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
-    "pausa": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
-    "evento": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
-    "local": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas"], "escrever": ["programa"] },
+    "reuniao": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas", "designacoes"], "escrever": ["programa"] },
+    "feriado": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas", "designacoes"], "escrever": ["programa"] },
+    "pausa": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas", "designacoes"], "escrever": ["programa"] },
+    "evento": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas", "designacoes"], "escrever": ["programa"] },
+    "local": { "ler": ["programa", "pessoas", "territorios", "servico", "escalas", "designacoes"], "escrever": ["programa"] },
     "mes": { "ler": ["programa"], "escrever": ["programa"] },
     "visita": { "ler": ["servico"], "escrever": ["servico"] },
     "turno": { "ler": ["servico"], "escrever": ["servico"] },
     "tarefa": { "ler": ["servico"], "escrever": ["servico"] },
     "territorio": { "ler": ["territorios"], "escrever": ["territorios"] },
-    "escala": { "ler": ["escalas", "pessoas"], "escrever": ["escalas"] }
+    "escala": { "ler": ["escalas", "pessoas"], "escrever": ["escalas"] },
+    "encontro": { "ler": ["designacoes"], "escrever": ["designacoes"] },
+    "aceite": { "ler": ["designacoes"], "escrever": ["designacoes"] },
+    "limite": { "ler": ["anciao"], "escrever": ["anciao"] }
   }
 }
