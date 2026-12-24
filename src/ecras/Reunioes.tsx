@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { deIso, DIAS_CURTOS, juntarPalavras, maiuscula, paraIso, somarDias } from '../dados/calendario'
-import { cargosPadrao, terCargo } from '../dados/cargos'
+import { terCargo } from '../dados/cargos'
 import { acertarDiscurso, discursoDe } from '../dados/oradores'
 import { largarPropostos, porSuplentes, verificarReuniao } from '../dados/designar'
 import { textoNome, vazio } from '../dados/distribuir'
@@ -228,7 +228,8 @@ function Fazer() {
 
 const SemSexo = ({ n, abrir }: { n: number; abrir: () => void }) => <section className="faixa falta"><Icone n="pessoas" t={22} /><span>{n === 1 ? 'Falta dizer se 1 pessoa é irmão ou irmã.' : `Falta dizer se ${n} pessoas são irmãos ou irmãs.`} Até lá não entram nas propostas.</span><Botao onClick={abrir}>Dizer agora</Botao></section>
 
-const SemEquipa = ({ quais, abrir }: { quais: string[]; abrir: () => void }) => <section className="faixa falta"><Icone n="escala" t={22} /><span>Ainda não disseste quem faz {juntarPalavras(quais.map((c) => cargosPadrao().find((y) => y.id === c)!.nome.toLocaleLowerCase('pt')))}. Esses lugares ficam vazios até lá.</span><Botao onClick={abrir}>Dizer quem</Botao></section>
+const ONDE: Record<string, string> = { som: 'no som e no vídeo', palco: 'no palco', microfones: 'nos microfones', indicador: 'como indicador' }
+const SemEquipa = ({ quais, abrir }: { quais: string[]; abrir: () => void }) => <section className="faixa falta"><Icone n="escala" t={22} /><span>Ainda não disseste quem fica {juntarPalavras(quais.map((c) => ONDE[c]))}. Esses lugares ficam vazios até lá.</span><Botao onClick={abrir}>Dizer quem</Botao></section>
 function OQueEsta({ titulo, children }: { titulo: string; children: ReactNode }) {
   const [aberto, setAberto] = useState(false)
   return <section className="a-parte"><button type="button" className="quem-esta" aria-expanded={aberto} onClick={() => setAberto(!aberto)}><span><small>Esta parte</small><strong>{titulo}</strong></span><Icone n="baixo" t={20} /></button><Abre aberto={aberto}>{children}</Abre></section>

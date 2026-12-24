@@ -2,7 +2,7 @@ import { novoId } from './calendario'
 import { TODOS_ACESSOS } from './cargos'
 import { CORES } from './cores'
 import { SAIDAS } from './participa'
-import type { Aceite, Ausencia, Cargo, ConfigFolha, Designacao, Dia, DiaSemana, Discurso, Encontro, Escala, Evento, Grupo, Ida, Limite, Local, Mes, Nome, Opcoes, Orador, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita } from './tipos'
+import type { Aceite, Ausencia, Cargo, ConfigFolha, Designacao, Dia, DiaSemana, Discurso, Encontro, Escala, Evento, Grupo, Ida, Limite, Local, Mes, Nome, Opcoes, Orador, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita, Tema } from './tipos'
 
 /*
  * Tudo o que vem de fora passa por aqui, seja de uma cópia, de um PDF ou do servidor. Cada função aceita qualquer coisa e
@@ -152,6 +152,10 @@ export function lerOrador(x: unknown): Orador {
     id: id(o.id), nome: curto(o.nome), ...(texto(o.congregacao).trim() && { congregacao: curto(o.congregacao) }), ...(telefone && { telefone }), temas: linhas(o.temas, 200),
     semanas: [1, 2, 3, 4, 5].filter((n) => lista(o.semanas).includes(n)), fora: semVazios(lista(o.fora).map(lerAusencia)).slice(0, 60), ...(data(o.veio) && { veio: texto(o.veio) }), ...(texto(o.nota).trim() && { nota: curto(o.nota, 400) }),
   }
+}
+export function lerTema(x: unknown): Tema | undefined {
+  const t = objeto(x) ? x : {}, n = texto(t.id), titulo = curto(t.titulo, 200).trim()
+  return /^[1-9]\d{0,2}$/.test(n) && titulo ? { id: n, titulo, ...(data(t.feito) && { feito: texto(t.feito) }) } : undefined
 }
 export function lerDiscurso(x: unknown): Discurso | undefined {
   const d = objeto(x) ? x : {}, semana = data(d.id), quem = lerNome(d.quem)

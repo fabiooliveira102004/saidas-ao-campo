@@ -11,6 +11,7 @@ import { Icone } from '../ui/Icone'
 import { mesCurto } from './Eventos'
 import { FichaOrador } from './FichaOrador'
 import { QuemDiscursa } from './QuemDiscursa'
+import { Temas, TrazerTemas } from './Temas'
 
 let pedida: string | undefined
 /** Abre os oradores já no fim de semana que se quer tratar. */
@@ -21,7 +22,7 @@ const POUCAS = 8
 /** Quem convidar para o discurso público, e quando vem cada um. */
 export function Oradores() {
   const e = useEstado(), hoje = paraIso(new Date())
-  const [semana, setSemana] = useState(pedida), [ficha, setFicha] = useState<string>(), [novo, setNovo] = useState(''), [procura, setProcura] = useState(''), [mais, setMais] = useState(false)
+  const [semana, setSemana] = useState(pedida), [ficha, setFicha] = useState<string>(), [novo, setNovo] = useState(''), [procura, setProcura] = useState(''), [mais, setMais] = useState(false), [temas, setTemas] = useState(false)
   useEffect(() => { pedida = undefined }, [])
   const vem = useMemo(() => proximosDiscursos(e, hoje, mais ? SEMANAS * 2 : SEMANAS), [e, hoje, mais]), avista = mais ? vem : vem.slice(0, POUCAS), faltam = vem.slice(0, POUCAS).filter((m) => !m.nome && !m.naoHa && !m.evento).length
   const lista = useMemo(() => [...e.oradores].filter((o) => simples(`${o.nome} ${o.congregacao ?? ''}`).includes(simples(procura))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), [e.oradores, procura])
@@ -36,7 +37,8 @@ export function Oradores() {
   }
   return (
     <div className="pagina">
-      <header className="cabeca-pagina"><h1>Oradores</h1><p>Quem convidar para o discurso público, quando pode e quando vem.</p></header>
+      <header className="cabeca-pagina com-acao"><div><h1>Oradores</h1><p>Quem convidar para o discurso público, quando pode e quando vem.</p></div>{e.temas.length > 0 && <Botao icone="texto" onClick={() => setTemas(true)}>Temas</Botao>}</header>
+      {!e.temas.length && <div className="faixa aviso-leve"><Icone n="texto" t={22} /><span>Traz os temas do ficheiro S-34, dos esboços de discursos. Depois escolhes cada um só pelo número.</span><TrazerTemas>Escolher o ficheiro</TrazerTemas></div>}
       <div className="duas oradores">
         <section>
           <div className="titulo-com-botao"><h2>Próximos discursos</h2>{faltam > 0 && <span className="marca-falta">{faltam === 1 ? 'Falta convidar 1' : `Falta convidar ${faltam}`}</span>}</div>
@@ -56,6 +58,7 @@ export function Oradores() {
         </section>
       </div>
       {semana && <QuemDiscursa key={semana} semana={semana} fechar={() => setSemana(undefined)} />}
+      {temas && <Temas fechar={() => setTemas(false)} />}
       {ficha && <FichaOrador key={ficha} id={ficha} fechar={() => setFicha(undefined)} />}
     </div>
   )
@@ -64,7 +67,7 @@ export function Oradores() {
 /** Quando vem a seguir, ou quando veio pela última vez. */
 function Vezes({ o }: { o: Orador }) {
   const e = useEstado(), hoje = paraIso(new Date()), datas = [...visitasDe(e, o.id).map((v) => v.data), ...(o.veio ? [o.veio] : [])].sort(), vem = datas.find((d) => d >= hoje), veio = datas.filter((d) => d < hoje).at(-1)
-  return <small className={vem ? 'vem' : ''}>{vem ? `Vem a ${diaEMes(vem, hoje)}` : veio ? `Veio a ${diaEMes(veio, hoje)}` : 'Ainda não veio'}</small>
+  return <small className={vem ? 'vem' : ''}>{vem ? `Vem a ${diaEMes(vem, hoje)}` : veio ? `Veio a ${diaEMes(veio, hoje)}` : 'Sem registo'}</small>
 }
 
 function Discurso({ m, abrir }: { m: Marcado; abrir: () => void }) {
@@ -75,8 +78,8 @@ function Discurso({ m, abrir }: { m: Marcado; abrir: () => void }) {
   return (
     <li><button type="button" aria-label={`${maiuscula(diaDaReuniao(m.data))}, ${m.nome || 'por convidar'}`} onClick={abrir}>
       {data}
-      <span><strong className={m.nome ? '' : 'por-convidar'}>{m.nome || (m.evento ? m.evento : 'Por convidar')}</strong>{(de || m.tema) && <small>{[de, m.tema].filter(Boolean).join(', ')}</small>}{!m.nome && m.evento && <small>O discurso costuma ser dele</small>}</span>
-      {m.nome && <small className={`resposta ${estado}`}><Icone n={m.confirmado ? 'certo' : 'espera'} t={18} />{m.confirmado ? 'Confirmou' : 'Falta confirmar'}</small>}
+      <span><strong className={m.nome ? '' : 'por-convidar'}>{m.nome || (m.evento ? m.evento : 'Por convidar')}</strong>{de && <small>{de}</small>}{m.tema && <small className="o-que-vem">{m.tema}</small>}{!m.nome && m.evento && <small>O discurso costuma ser dele</small>}
+      {m.nome && <small className={`resposta ${estado}`}><Icone n={m.confirmado ? 'certo' : 'espera'} t={18} />{m.confirmado ? 'Confirmou' : 'Falta confirmar'}</small>}</span>
       <Icone n="direita" t={18} />
     </button></li>
   )

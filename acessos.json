@@ -36,6 +36,7 @@
     "aceite": { "ler": ["designacoes"], "escrever": ["designacoes"] },
     "limite": { "ler": ["anciao"], "escrever": ["anciao"] },
     "orador": { "ler": ["designacoes"], "escrever": ["designacoes"] },
-    "discurso": { "ler": ["designacoes"], "escrever": ["designacoes"] }
+    "discurso": { "ler": ["designacoes"], "escrever": ["designacoes"] },
+    "tema": { "ler": ["designacoes"], "escrever": ["designacoes"] }
   }
 }

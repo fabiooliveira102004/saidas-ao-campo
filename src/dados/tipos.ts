@@ -266,6 +266,13 @@ export interface Discurso {
   tema?: string
   confirmado: boolean
 }
+/** Um dos discursos públicos que existem. O id é o número dele. */
+export interface Tema {
+  id: string
+  titulo: string
+  /** A última vez que se ouviu, se foi antes de se marcar aqui. */
+  feito?: string
+}
 /** Uma indicação que só veem os anciãos e quem administra a app, e que o algoritmo respeita. Vazia de razões, diz só o que evitar. */
 export interface Limite {
   id: string
@@ -349,5 +356,6 @@ export interface Estado {
   limites: Limite[]
   oradores: Orador[]
   discursos: Discurso[]
+  temas: Tema[]
   ultimaCopia?: string
 }

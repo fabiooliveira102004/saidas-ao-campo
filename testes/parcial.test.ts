@@ -256,6 +256,7 @@ describe('o que a revisão encontrou', () => {
           "resposta",
           "reuniao",
           "tarefa",
+          "tema",
           "territorio",
           "turno",
           "visita",

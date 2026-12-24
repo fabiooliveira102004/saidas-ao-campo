@@ -42,10 +42,10 @@ export const podeVer = (r: Rota, n: Nuvem) => {
   if (n.ligacao !== 'dentro' || !r.precisa) return true
   return r.precisa.some((a) => n.sessao?.eu?.pode.includes(a))
 }
-/** No telemóvel cabem cinco em baixo. Se houver mais, vai primeiro o Serviço para dentro de Mais, e depois as Pessoas. */
+/** No telemóvel cabem cinco em baixo. Se houver mais, vai primeiro o Serviço para dentro de Mais, e depois os que podem sair, pela ordem em que estão. */
 export function emBaixo(n: Nuvem, fone: boolean) {
   const l = ROTAS.filter((r) => podeVer(r, n)), topo = l.filter((r) => r.zona === 'topo'), servico = l.some((r) => r.zona === 'servico')
-  const aMais = fone ? topo.length + Number(servico) + 1 - 5 : 0, sai = aMais > 0 && servico, saem = topo.filter((r) => r.podeSair && aMais > Number(sai))
+  const aMais = fone ? topo.length + Number(servico) + 1 - 5 : 0, sai = aMais > 0 && servico, saem = topo.filter((r) => r.podeSair).slice(0, Math.max(0, aMais - Number(sai)))
   return { topo: topo.filter((r) => !saem.includes(r)), saem, servicoSai: sai }
 }
 export const usePode = (a: Acesso) => { const n = useNuvem(); return n.ligacao !== 'dentro' || !!n.sessao?.eu?.pode.includes(a) }

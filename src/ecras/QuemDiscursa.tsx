@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { maiuscula, novoId, paraIso } from '../dados/calendario'
+import { maiuscula, minuscula, novoId, paraIso } from '../dados/calendario'
 import { acompanhar, anotarResposta, contexto, porSuplentes, possiveis, razoes } from '../dados/designar'
 import { textoNome } from '../dados/distribuir'
 import { comIndicacoes, perguntasDe, useIndicacoes, useSaber } from '../dados/indicacoes'
@@ -10,11 +10,12 @@ import { diaDaReuniao } from '../dados/recados'
 import { DISCURSO, encontroDe, encontroNovo } from '../dados/reunioes'
 import { paraWhatsApp, temWhatsApp } from '../dados/telefone'
 import type { Encontro, Estado, Nome } from '../dados/tipos'
-import { Botao, Campo, dizer, Janela, useLargo } from '../ui/base'
+import { Botao, dizer, Janela, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { copiar } from './AvisarReuniao'
 import { FichaOrador } from './FichaOrador'
 import { Opcao, useExperimentar } from './Opcao'
+import { CampoTema } from './Temas'
 
 const SUGESTOES = 4, TEMAS = 6
 
@@ -65,7 +66,7 @@ export function QuemDiscursa({ semana, ver, mudou, fechar, children }: { semana:
   }
   const linha = (q: Convidavel, comRazoes: boolean) => {
     const nome = nomeDoOrador(q.orador), [primeira, ...mais] = q.razoes, de = q.orador.congregacao
-    return <Opcao key={q.orador.id} nome={nome} sub={[de, q.impedido ?? primeira].filter(Boolean).join(', ')} mais={comRazoes ? mais : undefined} contra={!q.impedido && q.reparo ? [q.reparo] : undefined} fraco={!!q.impedido} atual={q.orador.id === m.orador?.id} acao="Pôr" fazer={() => por({ orador: q.orador.id }, nome)} {...aVer(q.orador.id, nome)} />
+    return <Opcao key={q.orador.id} nome={nome} sub={[de, de ? minuscula(q.impedido ?? primeira) : q.impedido ?? primeira].filter(Boolean).join(', ')} mais={comRazoes ? mais : undefined} contra={!q.impedido && q.reparo ? [q.reparo] : undefined} fraco={!!q.impedido} atual={q.orador.id === m.orador?.id} acao="Pôr" fazer={() => por({ orador: q.orador.id }, nome)} {...aVer(q.orador.id, nome)} />
   }
   return (
     <Janela titulo="Discurso público" sub={maiuscula(diaDaReuniao(m.data))} fechar={fechar} rodape={m.nome && <Botao tipo="leve" onClick={() => por(undefined)}>Deixar por convidar</Botao>}>
@@ -106,10 +107,10 @@ function Convidar({ m }: { m: Marcado }) {
 }
 
 function Tema({ m, mudar: por }: { m: Marcado; mudar: (v: string) => void }) {
-  const e = useEstado(), temas = m.orador?.temas ?? [], [todos, setTodos] = useState(false), repetido = temaRepetido(e, m.tema ?? '', m.semana), hoje = paraIso(new Date())
+  const e = useEstado(), tem = m.orador?.temas ?? [], temas = [...tem.filter((t) => !temaRepetido(e, t, m.semana)), ...tem.filter((t) => temaRepetido(e, t, m.semana))], [todos, setTodos] = useState(false), repetido = temaRepetido(e, m.tema ?? '', m.semana), hoje = paraIso(new Date())
   return (
     <div className="o-tema">
-      <Campo rotulo="Tema"><input type="text" value={m.tema ?? ''} maxLength={200} placeholder="Número ou título do discurso" onChange={(ev) => por(ev.target.value)} /></Campo>
+      <CampoTema valor={m.tema ?? ''} mudar={por} />
       {repetido && <p className="contra"><Icone n="aviso" t={18} />{repetido < m.data ? 'Este discurso já foi feito' : 'Este discurso está marcado'} a {diaEMes(repetido, hoje)}.</p>}
       {temas.length > 0 && <div className="opcoes miudas temas" role="group" aria-label="Discursos que tem">{(todos ? temas : temas.slice(0, TEMAS)).map((t) => { const feito = temaRepetido(e, t, m.semana); return <button type="button" key={t} aria-pressed={t === m.tema} onClick={() => por(t === m.tema ? '' : t)}><span>{t}{feito && <small>{`Ouvido a ${diaEMes(feito, hoje)}`}</small>}</span></button> })}{!todos && temas.length > TEMAS && <button type="button" className="outro" onClick={() => setTodos(true)}>Mais {temas.length - TEMAS}</button>}</div>}
     </div>

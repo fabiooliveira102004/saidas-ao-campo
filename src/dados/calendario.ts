@@ -19,6 +19,7 @@ export const idsLivres = (d: Dia, ha: Dia[]): Dia => {
   return { ...d, id: livre(d.id), saidas: d.saidas.map((s) => ({ ...s, id: livre(s.id) })) }
 }
 export const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+export const minuscula = (t: string) => t.charAt(0).toLocaleLowerCase('pt') + t.slice(1)
 /** Junta o que tem a mesma chave, pela ordem em que aparece. O Map.groupBy ainda não existe nos telemóveis mais antigos. */
 export function agrupar<T>(lista: T[], chave: (x: T) => string): [string, T[]][] {
   const m = new Map<string, T[]>()

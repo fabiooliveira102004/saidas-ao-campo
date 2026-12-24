@@ -118,15 +118,18 @@ export function aConvidar(e: Estado, semana: string): Convidavel[] {
 }
 
 /** Um discurso conhece-se pelo número. Sem número, pelo título. */
-const qualTema = (t: string) => /^\D{0,4}(\d{1,3})\b/.exec(t.trim())?.[1] ?? simples(t)
+export const numeroDoTema = (t: string | undefined) => { const n = /^(?:n[.r]?\s*[ºo°]?\.?\s*|#\s*)?(\d{1,3})\b/i.exec((t ?? '').trim())?.[1]; return n && String(Number(n)) }
+const qualTema = (t: string) => numeroDoTema(t) ?? simples(t)
+/** Todos os discursos com tema escrito, já feitos ou por fazer. */
+export const discursosFeitos = (e: Estado): { semana: string; data: string; tema: string }[] => [
+  ...e.discursos.map((d) => ({ semana: d.id, tema: d.tema })),
+  ...e.encontros.filter((x) => x.tipo === 'fim' && !discursoDe(e, x.semana)).map((x) => ({ semana: x.semana, tema: parteDe(x)?.titulo })),
+].flatMap((f) => (f.tema ? [{ semana: f.semana, tema: f.tema, data: diaDe(e, f.semana) }] : []))
 /** O mesmo discurso no último ano, para não se ouvir duas vezes seguidas. */
 export function temaRepetido(e: Estado, tema: string, semana: string): string | undefined {
   if (!tema.trim()) return undefined
-  const data = diaDe(e, semana), qual = qualTema(tema), feitos = [
-    ...e.discursos.map((d) => ({ semana: d.id, tema: d.tema })),
-    ...e.encontros.filter((x) => x.tipo === 'fim' && !discursoDe(e, x.semana)).map((x) => ({ semana: x.semana, tema: parteDe(x)?.titulo })),
-  ]
-  return feitos.filter((f) => f.tema && f.semana !== semana && qualTema(f.tema) === qual).map((f) => diaDe(e, f.semana)).filter((d) => Math.abs(diasEntre(d, data)) <= 365).sort().at(-1)
+  const data = diaDe(e, semana), qual = qualTema(tema), antes = e.temas.find((t) => t.id === qual)?.feito
+  return [...discursosFeitos(e).filter((f) => f.semana !== semana && qualTema(f.tema) === qual).map((f) => f.data), ...(antes ? [antes] : [])].filter((d) => Math.abs(diasEntre(d, data)) <= 365).sort().at(-1)
 }
 
 /** O convite, para enviar a quem vem. */
