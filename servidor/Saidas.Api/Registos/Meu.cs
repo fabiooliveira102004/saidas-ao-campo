@@ -168,7 +168,9 @@ internal static partial class Meu
                     if (E(l[i], porGrupos ? grupo! : pessoa)) yield return new(data, Texto(escala["nome"]) ?? "", string.Join(", ", new[] { Texto(lugares[i]), porGrupos ? "com o teu grupo" : null }.Where(t => !string.IsNullOrEmpty(t))));
     }
 
-    private sealed record ALimpeza(string Como, JsonNode? Fazer, string[] Grupos, int? Meu, Dictionary<string, int?[]> Semanas, IEnumerable<AGeral> Gerais);
+    private sealed record ALimpeza(string Como, JsonNode? Fazer, string[] Grupos, int? Meu, Dictionary<string, int?[]> Semanas, IEnumerable<AGeral> Gerais, AManutencao? Manutencao);
+    private sealed record UmMes(string? Semana, bool Nao, int? Dia, string? Hora, bool Todos, int[] Grupos, string? Nota);
+    private sealed record AManutencao(int Semana, int? Dia, string? Hora, bool Todos, int[] Grupos, string? Nota, Dictionary<string, UmMes> Meses);
     private sealed record AGeral(string Id, string Data, string? Hora, string? Nota, int[] Grupos);
     /// <summary>
     /// A limpeza do salão é de todos, por isso toda a gente vê que grupo limpa em cada semana. Vão os nomes dos grupos e
@@ -180,7 +182,12 @@ internal static partial class Meu
         var semana = DateOnly.ParseExact(desde, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(-6).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         return new(Texto(limpeza["como"]) ?? "semana", limpeza["fazer"]?.DeepClone(), [.. grupos.Select(g => Texto(g.Dados["nome"]) ?? "")], meu < 0 ? null : meu,
             (limpeza["semanas"] as JsonObject ?? []).Where(x => string.CompareOrdinal(x.Key, semana) >= 0 && x.Value is JsonArray).ToDictionary(x => x.Key, x => x.Value!.AsArray().Select(n => Lugar(n is JsonObject o ? Texto(o["d"]) : null)).ToArray()),
-            (limpeza["gerais"] as JsonArray ?? []).OfType<JsonObject>().Where(g => string.CompareOrdinal(Texto(g["data"]) ?? "", desde) >= 0).Select(g => new AGeral(Texto(g["id"]) ?? "", Texto(g["data"])!, Texto(g["hora"]), Texto(g["nota"]), [.. (g["grupos"] as JsonArray ?? []).Select(x => Lugar(Texto(x))).OfType<int>()])));
+            (limpeza["gerais"] as JsonArray ?? []).OfType<JsonObject>().Where(g => string.CompareOrdinal(Texto(g["data"]) ?? "", desde) >= 0).Select(g => new AGeral(Texto(g["id"]) ?? "", Texto(g["data"])!, Texto(g["hora"]), Texto(g["nota"]), Lugares(g))), Manutencao());
+        int[] Lugares(JsonNode x) => [.. (x["grupos"] as JsonArray ?? []).Select(y => Lugar(Texto(y))).OfType<int>()];
+        // A regra vai inteira, e dos meses que são diferentes só os que ainda não passaram.
+        AManutencao? Manutencao() => limpeza["manutencao"] is not JsonObject m ? null : new(Numero(m["semana"]), Inteiro(m["dia"]), Texto(m["hora"]), Sim(m["todos"]), Lugares(m), Texto(m["nota"]),
+            (m["meses"] as JsonObject ?? []).Where(x => string.CompareOrdinal(x.Key, semana[..7]) >= 0 && x.Value is JsonObject)
+                .ToDictionary(x => x.Key, x => new UmMes(Texto(x.Value!["semana"]), Sim(x.Value["nao"]), Inteiro(x.Value["dia"]), Texto(x.Value["hora"]), Sim(x.Value["todos"]), Lugares(x.Value), Texto(x.Value["nota"]))));
     }
 
     private static IEnumerable<Marcada> DoTurno(JsonNode turno, string pessoa)
@@ -196,6 +203,8 @@ internal static partial class Meu
 
     private static string Nome(JsonNode? n) => (Texto(n) ?? "").Trim().ToLowerInvariant();
     private static string? Texto(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var t) ? t : null;
+    private static int? Inteiro(JsonNode? n) => n is JsonValue v && v.TryGetValue<int>(out var i) ? i : null;
+    private static bool Sim(JsonNode? n) => n is JsonValue v && v.TryGetValue<bool>(out var b) && b;
     private static int Numero(JsonNode? n) => n is JsonValue v && v.TryGetValue<int>(out var i) ? i : 0;
     private static IEnumerable<JsonNode> Saidas(JsonNode dias) => dias.AsArray().OfType<JsonObject>().SelectMany(d => (d["saidas"] as JsonArray)?.OfType<JsonObject>() ?? []);
     private static IEnumerable<JsonNode> Nomes(JsonNode dias) => Saidas(dias).SelectMany(s => (s["nomes"] as JsonArray)?.OfType<JsonObject>() ?? []);

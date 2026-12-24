@@ -1,8 +1,8 @@
-import { novoId } from './calendario'
+import { inicioSemana, novoId } from './calendario'
 import { TODOS_ACESSOS } from './cargos'
 import { CORES } from './cores'
 import { SAIDAS } from './participa'
-import type { Aceite, Ausencia, Cargo, ConfigFolha, Designacao, Dia, DiaSemana, Discurso, Encontro, Escala, Evento, Grupo, Ida, Indicador, Limite, Limpeza, Local, Mes, Nome, Opcoes, Orador, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita, Tema } from './tipos'
+import type { Aceite, Ausencia, Cargo, ConfigFolha, Designacao, DadosManutencao, Dia, DiaSemana, Discurso, Encontro, Escala, Evento, Grupo, Ida, Indicador, Limite, Limpeza, Local, Manutencao, Mes, Nome, Opcoes, Orador, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita, Tema } from './tipos'
 
 /*
  * Tudo o que vem de fora passa por aqui, seja de uma cópia, de um PDF ou do servidor. Cada função aceita qualquer coisa e
@@ -108,10 +108,22 @@ export function lerEscala(x: unknown): Escala {
     feita: objeto(s.feita) ? Object.fromEntries(Object.entries(s.feita).filter(([d]) => DATA.test(d)).map(([d, n]) => [d, lista(n).slice(0, 12).map(lerNome)])) : {},
   }
 }
-export function lerLimpeza(x: unknown): Limpeza {
-  const s = objeto(x) ? x : {}
+const lerDadosManutencao = (y: Record<string, unknown>): DadosManutencao => ({
+  ...(Number.isInteger(y.dia) && (y.dia as number) >= 0 && (y.dia as number) <= 6 && { dia: y.dia as DiaSemana, ...(HORA.test(texto(y.hora)) && { hora: texto(y.hora) }) }),
+  ...(y.todos === true && { todos: true }), grupos: lista(y.grupos).filter((v): v is string => typeof v === 'string').slice(0, 60), ...(texto(y.nota).trim() && { nota: curto(y.nota, 200) }),
+})
+export function lerManutencao(x: unknown): Manutencao | undefined {
+  if (!objeto(x)) return undefined
+  const semana = Number(x.semana)
   return {
-    id: id(s.id), como: s.como === 'mes' || s.como === 'reuniao' ? s.como : 'semana', fazer: linhas(s.fazer, 30),
+    semana: (Number.isInteger(semana) && semana >= 1 && semana <= 5 ? semana : 2) as Manutencao['semana'], ...lerDadosManutencao(x),
+    meses: objeto(x.meses) ? Object.fromEntries(Object.entries(x.meses).filter(([m, v]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m) && objeto(v)).map(([m, v]) => { const y = v as Record<string, unknown>, s = data(y.semana); return [m, y.nao === true ? { nao: true, grupos: [] } : { ...(s && { semana: inicioSemana(s) }), ...lerDadosManutencao(y) }] })) : {},
+  }
+}
+export function lerLimpeza(x: unknown): Limpeza {
+  const s = objeto(x) ? x : {}, manutencao = lerManutencao(s.manutencao)
+  return {
+    ...(manutencao && { manutencao }), id: id(s.id), como: s.como === 'mes' || s.como === 'reuniao' ? s.como : 'semana', fazer: linhas(s.fazer, 30),
     semanas: objeto(s.semanas) ? Object.fromEntries(Object.entries(s.semanas).filter(([d]) => DATA.test(d)).map(([d, n]) => [d, lista(n).slice(0, 2).map(lerNome)])) : {},
     gerais: lista(s.gerais).flatMap((y) => { const g = objeto(y) ? y : {}, d = data(g.data); return d ? [{ id: id(g.id), data: d, grupos: lista(g.grupos).filter((v): v is string => typeof v === 'string'), ...(HORA.test(texto(g.hora)) && { hora: texto(g.hora) }), ...(texto(g.nota).trim() && { nota: curto(g.nota, 200) }) }] : [] }).slice(0, 60),
   }

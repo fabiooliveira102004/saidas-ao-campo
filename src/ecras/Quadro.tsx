@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { deIso, MESES, paraIso } from '../dados/calendario'
 import { limpezaDaReuniao } from '../dados/limpeza'
+import { manutencaoNaSemana, quandoNaSemana, quemNaManutencao } from '../dados/manutencao'
 import { useEstado } from '../dados/loja'
 import { useNuvem } from '../dados/nuvem'
 import { semanasSeguintes } from '../dados/semanas'
@@ -17,7 +18,8 @@ export const useCongregacao = () => { const n = useNuvem(); return n.ligacao ===
 export function Quadro({ fechar }: { fechar: () => void }) {
   const e = useEstado(), congregacao = useCongregacao()
   const [n, setN] = useState(4), [equipa, setEquipa] = useState(true)
-  const reunioes = useMemo(() => semanasSeguintes(e, paraIso(new Date()), n).flatMap((s) => s.reunioes).flatMap((r) => (r.encontro ? [{ x: r.encontro, ...r.quando, limpeza: limpezaDaReuniao(e, r.encontro.semana, r.encontro.tipo)?.nome }] : [])), [e, n])
+  const aManutencao = (semana: string) => { const v = manutencaoNaSemana(e, semana), quem = v && quemNaManutencao(e, v); return v && `${quandoNaSemana(v)}${quem ? `, ${quem === 'Todos' ? 'todos' : quem}` : ''}` }
+  const reunioes = useMemo(() => semanasSeguintes(e, paraIso(new Date()), n).flatMap((s) => s.reunioes).flatMap((r) => (r.encontro ? [{ x: r.encontro, ...r.quando, limpeza: limpezaDaReuniao(e, r.encontro.semana, r.encontro.tipo)?.nome, manutencao: aManutencao(r.encontro.semana) }] : [])), [e, n])
   const porPublicar = reunioes.filter((r) => !r.x.publicado).length, opcoes = useMemo(() => ({ titulo: 'Programa das reuniões', congregacao, equipa }), [congregacao, equipa])
   const paginas = useMemo(() => (reunioes.length ? paginasDoQuadro(e, reunioes, opcoes) : []), [e, reunioes, opcoes])
   const fazer = useCallback(() => pdfDoQuadro(e, reunioes, opcoes, `Reuniões - ${meses(reunioes.map((r) => r.data))}`), [e, reunioes, opcoes])

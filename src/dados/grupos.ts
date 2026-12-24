@@ -1,6 +1,7 @@
 import { paraIso, somarDias } from './calendario'
 import { alternarCargo } from './cargos'
 import { corNumero, type Cor } from './cores'
+import { tirarGrupo } from './manutencao'
 import type { Cargo, Estado, Grupo, Pessoa } from './tipos'
 
 /** Quem cuida do grupo. O superintendente do grupo é quem o preside e o ajudante é quem o substitui, se houver. */
@@ -89,6 +90,7 @@ export function acabarGrupo(e: Estado, id: string, para?: string, fichas = true,
   if (escalas) for (const l of e.limpezas) {
     for (const [d, nomes] of Object.entries(l.semanas)) l.semanas[d] = nomes.map((n) => (n.d !== id ? n : somarDias(d, 6) < hoje ? { t: g.nome } : {}))
     for (const x of l.gerais) x.grupos = x.grupos.filter((y) => y !== id)
+    if (l.manutencao) tirarGrupo(l.manutencao, id)
   }
   if (!fichas) return
   for (const p of gente) p.grupo = para

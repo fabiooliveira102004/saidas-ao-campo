@@ -10,6 +10,8 @@ import { paginasDaLimpeza, partilharTexto, pdfDaLimpeza, podePartilharTexto } fr
 import { ir, usePode } from '../rotas'
 import { Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Janela, Opcoes } from '../ui/base'
 import { Icone } from '../ui/Icone'
+import { manutencoesPorVir, dizerManutencao, quemNaManutencao } from '../dados/manutencao'
+import { SeccaoManutencao } from './Manutencao'
 import { useCongregacao } from './Quadro'
 import { Papel } from './Papel'
 import { Responsavel } from './Responsavel'
@@ -35,12 +37,12 @@ export function PaginaLimpeza() {
 
   const cabeca = (
     <header className="cabeca-pagina com-acao">
-      <div><h1>Limpeza do salão</h1><p>Que grupo limpa e quando. Todos na congregação veem, e cada um vê a vez do seu.</p></div>
-      {comecada && l && <Botao tipo="forte" icone="enviar" onClick={() => { const t = textoLimpeza(e, l, vezes.slice(0, 14), hoje); if (podePartilharTexto()) void partilharTexto(t); else navigator.clipboard.writeText(t).then(() => dizer('Texto copiado. É só colar no grupo.'), () => dizer('Não deu para copiar.')) }}>Enviar</Botao>}
+      <div><h1>Limpeza e manutenção</h1><p>Que grupo limpa o salão, e quando é a manutenção de cada mês. Todos na congregação veem, e cada um vê a vez do seu grupo.</p></div>
+      {l && (comecada || l.manutencao) && <Botao tipo="forte" icone="enviar" onClick={() => { const t = textoLimpeza(e, l, vezes.slice(0, 14), hoje); if (podePartilharTexto()) void partilharTexto(t); else navigator.clipboard.writeText(t).then(() => dizer('Texto copiado. É só colar no grupo.'), () => dizer('Não deu para copiar.')) }}>Enviar</Botao>}
     </header>
   )
-  if (!e.grupos.length) return <div className="pagina limpeza">{cabeca}<div className="sem-reuniao"><Icone n="grupos" t={44} /><h2>Primeiro os grupos</h2><p>A limpeza reparte-se pelos grupos de serviço de campo, e ainda não há nenhum.</p>{veGrupos && <Botao tipo="forte" onClick={() => ir('grupos')}>Criar os grupos</Botao>}</div></div>
-  if (!l || !comecada) return <div className="pagina limpeza">{cabeca}<Comecar /></div>
+  if (!e.grupos.length) return <div className="pagina limpeza">{cabeca}<div className="sem-reuniao"><Icone n="grupos" t={44} /><h2>Primeiro os grupos</h2><p>A limpeza reparte-se pelos grupos de serviço de campo, e ainda não há nenhum.</p>{veGrupos && <Botao tipo="forte" onClick={() => ir('grupos')}>Criar os grupos</Botao>}</div><div className="resumo-reuniao a-parte"><SeccaoManutencao /></div></div>
+  if (!l || !comecada) return <div className="pagina limpeza">{cabeca}<div className="duas-limpeza"><Comecar /><div className="resumo-reuniao"><SeccaoManutencao /></div></div></div>
 
   const esta = vezes.filter((v) => !v.sem && v.de <= hoje && v.ate >= hoje), destaque = esta.length ? esta : vezes.filter((v) => !v.sem).slice(0, 1), agora = esta.length > 0
   const outras = vezes.filter((v) => !destaque.includes(v)), faltam = porRepartir(e, l, vezes, hoje), novos = semVez(e, l, vezes), ver = todas ? outras : outras.slice(0, A_VISTA)
@@ -79,6 +81,7 @@ export function PaginaLimpeza() {
           {antigas && <ul className="vezes passadas">{passadas.map((v) => { const n = quemLimpa(l, v); return <li key={v.chave} data-cor={n.d ? corDoGrupo(e, n.d) : 'cinza'}><span>{maiuscula(dizerVez(v, l.como))}</span><strong><i className="pinta" />{nomeDoGrupo(e, n)}</strong></li> })}</ul>}
         </div>
         <div className="resumo-reuniao">
+          <SeccaoManutencao />
           <section>
             <h3>Limpezas gerais</h3>
             {gerais.length > 0 && <ul className="acoes-lista">{gerais.map((g) => <li key={g.id}><button type="button" onClick={() => setGeral(g.id)}><Icone n="semana" /><span>{dizerGeral(g)}<small>{[quemNaGeral(e, g), g.nota].filter(Boolean).join('. ')}</small></span></button></li>)}</ul>}
@@ -219,7 +222,8 @@ function FolhaDaLimpeza({ l, vezes, fechar }: { l: Limpeza; vezes: Vez[]; fechar
   const [n, setN] = useState(Math.min(3, Math.max(1, tem)))
   const folha = useMemo(() => {
     const meses = agrupar(vezes, mesDaVez).slice(0, n).map(([m, lista]) => ({ t: tituloMes(m), linhas: lista.map((v) => { const q = quemLimpa(l, v); return { quando: l.como === 'mes' ? 'O mês todo' : maiuscula(dizerVez(v, l.como)), grupo: nomeDoGrupo(e, q), cor: q.d ? corDoGrupo(e, q.d) : undefined, sem: v.sem } }) }))
-    return { titulo: 'Limpeza do salão', congregacao, meses, gerais: geraisPorVir(l, hoje).map((g) => ({ quando: dizerGeral(g), quem: quemNaGeral(e, g), nota: g.nota })), fazer: l.fazer }
+    const ate = agrupar(vezes, mesDaVez)[n - 1]?.[0] ?? '9999-12', manutencao = l.manutencao ? manutencoesPorVir(e, l.manutencao, hoje, n).filter((v) => v.mes <= ate).map((v) => ({ quando: dizerManutencao(v), quem: quemNaManutencao(e, v), nota: v.nota })) : []
+    return { titulo: 'Limpeza do salão', congregacao, meses, manutencao, gerais: geraisPorVir(l, hoje).map((g) => ({ quando: dizerGeral(g), quem: quemNaGeral(e, g), nota: g.nota })), fazer: l.fazer }
   }, [e, l, vezes, n, congregacao, hoje])
   const paginas = useMemo(() => paginasDaLimpeza(folha), [folha]), fazer = useCallback(() => pdfDaLimpeza(folha), [folha])
   return (

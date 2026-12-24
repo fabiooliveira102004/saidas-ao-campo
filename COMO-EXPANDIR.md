@@ -91,7 +91,7 @@ Se faltar o ecrã ou o campo, o TypeScript diz qual. Se faltar a regra de acesso
 
 ## Uma nova escolha automática
 
-`src/dados/escalas.ts` tem a versão mais curta da distribuição justa. Conta os últimos seis meses, passa à frente quem fez menos e há mais tempo, e respeita ausências. Para outra área, copia-se `paraEscala` e muda-se o que pesa. Quando a vez é de um grupo inteiro e não de uma pessoa, o exemplo é `src/dados/limpeza.ts`. Uma marca nova em "Entra em" junta-se em `src/dados/participa.ts`.
+`src/dados/escalas.ts` tem a versão mais curta da distribuição justa. Conta os últimos seis meses, passa à frente quem fez menos e há mais tempo, e respeita ausências. Para outra área, copia-se `paraEscala` e muda-se o que pesa. Quando a vez é de um grupo inteiro e não de uma pessoa, o exemplo é `src/dados/limpeza.ts`. Para o que acontece uma vez por mês, com uma regra e meses que fogem dela, o exemplo é `src/dados/manutencao.ts`, que guarda só a regra e as exceções. Uma marca nova em "Entra em" junta-se em `src/dados/participa.ts`.
 
 Uma parte de reunião que passe a haver sempre junta-se a `PAPEIS`, em `src/dados/papeis.ts`, com a secção, os minutos e quem a costuma fazer. O que pesa na escolha está todo em `avaliar`, em `src/dados/designar.ts`. Se a parte se puder juntar a outra na mesma reunião, ou tiver um leitor, escreve-se também em `partes`, no `acessos.json`, que o servidor lê quando alguém recusa.
 

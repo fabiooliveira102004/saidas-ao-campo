@@ -213,6 +213,12 @@ export interface Escala {
 export type ComoLimpa = 'semana' | 'mes' | 'reuniao'
 /** Uma limpeza maior, num dia marcado, por exemplo antes da Celebração. */
 export interface LimpezaGeral { id: string; data: string; hora?: string; /** Vazio é de todos. */ grupos: string[]; nota?: string }
+/** Quem vai à manutenção, a que horas e o que mais se diz. Sem dia só se sabe a semana. */
+export interface DadosManutencao { dia?: DiaSemana; hora?: string; todos?: boolean; /** Vazio e sem `todos` é porque não se disse quem vai. */ grupos: string[]; nota?: string }
+/** Um mês em que a manutenção não é como de costume. A semana é a segunda-feira. */
+export interface MesManutencao extends DadosManutencao { semana?: string; nao?: boolean }
+/** A manutenção do salão, uma vez por mês. O 5 é a última semana. Em `meses`, por AAAA-MM, só os que são diferentes. */
+export interface Manutencao extends DadosManutencao { semana: 1 | 2 | 3 | 4 | 5; meses: Record<string, MesManutencao> }
 /** A limpeza do salão. Só há um registo, que diz como se reparte, o que há para fazer e de quem é cada semana. */
 export interface Limpeza {
   id: string
@@ -222,6 +228,7 @@ export interface Limpeza {
   /** Pela segunda-feira. O `d` é o do grupo. Quando cada reunião tem o seu grupo são dois, o do meio da semana e o do fim. */
   semanas: Record<string, Nome[]>
   gerais: LimpezaGeral[]
+  manutencao?: Manutencao
 }
 
 /** Uma parte de uma reunião, com quem a faz. O papel diz quem pode ser escolhido, e está em papeis.ts. */

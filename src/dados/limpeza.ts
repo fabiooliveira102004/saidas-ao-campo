@@ -4,7 +4,8 @@ import type { OMeu } from './api'
 import { gruposPorOrdem } from './grupos'
 import { diaDaReuniao } from './recados'
 import { dizerSemana, porqueNaoReune, quandoReune, type Quando } from './reunioes'
-import { lerEvento } from './leitores'
+import { lerEvento, lerManutencao } from './leitores'
+import { dizerManutencao, manutencaoDoMeu, manutencoesPorVir, quemNaManutencao, vaiNaManutencao } from './manutencao'
 import type { ComoLimpa, Estado, Evento, Limpeza, LimpezaGeral, Nome, TipoReuniao } from './tipos'
 
 /*
@@ -52,7 +53,7 @@ export interface Vez {
 
 const TIPOS: TipoReuniao[] = ['meio', 'fim']
 /** O mês a que pertence uma semana é o da quinta-feira, que é onde fica a maior parte dela. */
-const mesDaSemana = (semana: string) => somarDias(semana, 3).slice(0, 7)
+export const mesDaSemana = (semana: string) => somarDias(semana, 3).slice(0, 7)
 /** Porque é que não há esta reunião. Sem horário só se sabe o que os eventos tiram. */
 const falta = (e: ComHorario, semana: string, tipo: TipoReuniao) => porqueNaoReune(e, semana, tipo) ?? (e.reunioes.length && !quandoReune(e, semana, tipo) ? 'Não há reunião' : undefined)
 
@@ -206,7 +207,7 @@ export function limpezaDoMeu(meu: OMeu): { l: Limpeza; grupos: Estado['grupos'];
   return {
     grupos: x.grupos.map((nome, i) => ({ id: id(i), nome })), meu: typeof x.meu === 'number' ? id(x.meu) : undefined, eventos: (meu.eventos ?? []).flatMap((v) => lerEvento(v) ?? []),
     l: {
-      id: SALAO, como: x.como, fazer: x.fazer ?? [], semanas: Object.fromEntries(Object.entries(x.semanas).map(([s, n]) => [s, n.map((i) => (i === null ? {} : { d: id(i) }))])),
+      manutencao: lerManutencao(manutencaoDoMeu(x.manutencao, id)), id: SALAO, como: x.como, fazer: x.fazer ?? [], semanas: Object.fromEntries(Object.entries(x.semanas).map(([s, n]) => [s, n.map((i) => (i === null ? {} : { d: id(i) }))])),
       gerais: x.gerais.map((g) => ({ id: g.id, data: g.data, hora: g.hora ?? undefined, nota: g.nota ?? undefined, grupos: g.grupos.map(id) })),
     },
   }
@@ -214,11 +215,13 @@ export function limpezaDoMeu(meu: OMeu): { l: Limpeza; grupos: Estado['grupos'];
 /** As próximas vezes do grupo de quem está a ver, e as limpezas gerais em que ele entra. */
 export function asMinhasLimpezas(meu: OMeu, hoje: string): { data: string; nome: string; quando: string }[] {
   const x = limpezaDoMeu(meu)
-  if (!x?.meu) return []
+  if (!x) return []
+  const eventos = { eventos: x.eventos }, manutencao = x.l.manutencao ? manutencoesPorVir(eventos, x.l.manutencao, hoje, 2).filter((v) => vaiNaManutencao(v, x.meu)) : []
   const vezes = todasAsVezes({ reunioes: [], eventos: x.eventos }, x.l).filter((v) => v.ate >= hoje)
   return [
     ...vezesDoGrupo(x.l, vezes, x.meu).slice(0, 2).map((v) => ({ data: v.de, nome: 'Limpeza do salão, com o teu grupo', quando: v.de <= hoje && x.l.como !== 'mes' ? 'Esta semana' : maiuscula(dizerNaVez(v, x.l.como)) })),
-    ...geraisPorVir(x.l, hoje).filter((g) => doGrupo(g, x.meu)).map((g) => ({ data: g.data, nome: `Limpeza geral do salão, ${g.grupos.length ? 'com o teu grupo' : 'com todos'}`, quando: dizerGeral(g) })),
+    ...manutencao.map((v) => ({ data: v.data ?? (v.semana < hoje ? hoje : v.semana), nome: `Manutenção do salão, ${v.todos ? 'com todos' : 'com o teu grupo'}`, quando: dizerManutencao(v) })),
+    ...geraisPorVir(x.l, hoje).filter((g) => x.meu && doGrupo(g, x.meu)).map((g) => ({ data: g.data, nome: `Limpeza geral do salão, ${g.grupos.length ? 'com o teu grupo' : 'com todos'}`, quando: dizerGeral(g) })),
   ].sort((a, b) => a.data.localeCompare(b.data))
 }
 
@@ -226,5 +229,6 @@ export function asMinhasLimpezas(meu: OMeu, hoje: string): { data: string; nome:
 export function textoLimpeza(e: ComGrupos & ComHorario, l: Limpeza, vezes: Vez[], hoje: string): string {
   const linhas = vezes.filter((v) => v.ate >= hoje && !vazio(quemLimpa(l, v)) && !v.sem).map((v) => `${maiuscula(dizerVez(v, l.como))}\n*${nomeDoGrupo(e, quemLimpa(l, v))}*`)
   const gerais = geraisPorVir(l, hoje).map((g) => `*Limpeza geral*\n${[dizerGeral(g), quemNaGeral(e, g), g.nota].filter(Boolean).join('\n')}`)
-  return ['*Limpeza do salão*', ...linhas, ...gerais].join('\n\n')
+  const manutencao = l.manutencao ? manutencoesPorVir(e, l.manutencao, hoje, 3).map((v) => [dizerManutencao(v), quemNaManutencao(e, v), v.nota].filter(Boolean).join('\n')) : []
+  return [...(linhas.length ? ['*Limpeza do salão*'] : []), ...linhas, ...gerais, ...(manutencao.length ? ['*Manutenção do salão*', ...manutencao] : [])].join('\n\n')
 }

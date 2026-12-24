@@ -11,7 +11,7 @@ import { PAPEL, type Composicao, type Elemento, type Medir } from './compor'
  * de fora, porque a folha está à vista de quem entra.
  */
 
-export interface ReuniaoNaFolha { x: Encontro; data: string; hora: string; local: string; /** O grupo que limpa o salão. */ limpeza?: string }
+export interface ReuniaoNaFolha { x: Encontro; data: string; hora: string; local: string; /** O grupo que limpa o salão. */ limpeza?: string; /** Quando é a manutenção, se for nesta semana. */ manutencao?: string }
 export interface OpcoesQuadro { titulo: string; congregacao?: string; /** O som, os microfones e os indicadores. */ equipa: boolean }
 
 /** As mesmas cores do ecrã. O fundo claro gasta pouca tinta. */
@@ -54,6 +54,7 @@ export function comporReunioes(reunioes: ReuniaoNaFolha[], pessoas: Pessoa[], o:
     const g = new Map<string, string[]>()
     for (const p of l) { const t = p.onde ? `${tituloDaParte(p)}, ${p.onde}` : tituloDaParte(p); g.set(t, [...(g.get(t) ?? []), nome(p)].filter(Boolean)) }
     if (r.limpeza) g.set('Limpeza', [r.limpeza])
+    if (r.manutencao) g.set('Manutenção', [r.manutencao])
     return [...g]
   }
   const desenhar = (r: ReuniaoNaFolha) => {

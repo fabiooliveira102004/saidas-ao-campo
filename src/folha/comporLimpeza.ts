@@ -4,7 +4,7 @@ import { PAPEL, type Composicao, type Elemento, type Medir } from './compor'
 /* A folha da limpeza para o quadro. Diz que grupo limpa em cada semana e o que há para fazer. Só leva nomes de grupos. */
 
 export interface LinhaLimpeza { quando: string; /** Vazio quando ainda não há grupo. */ grupo: string; cor?: Cor; /** Porque é que não se limpa. */ sem?: string }
-export interface LimpezaNaFolha { titulo: string; congregacao?: string; meses: { t: string; linhas: LinhaLimpeza[] }[]; gerais: { quando: string; quem: string; nota?: string }[]; fazer: string[] }
+export interface LimpezaNaFolha { titulo: string; congregacao?: string; meses: { t: string; linhas: LinhaLimpeza[] }[]; gerais: { quando: string; quem: string; nota?: string }[]; /** A de cada mês. */ manutencao?: { quando: string; quem: string; nota?: string }[]; fazer: string[] }
 
 /** O tom escuro de cada cor, o mesmo do ecrã. */
 const FORTE: Record<Cor, string> = { azul: '#1f5c9e', verde: '#17694a', laranja: '#a2420b', roxo: '#6a3ba8', turquesa: '#0b6470', rosa: '#a02468', amarelo: '#7a5200', indigo: '#3f47b5', vermelho: '#b0281f', cinza: '#485666' }
@@ -46,8 +46,8 @@ export function comporLimpeza(o: LimpezaNaFolha, medir: Medir): Composicao[] {
     if (l.sem) escrever(l.sem, W - M - 6, base, 10.5, L * .44, { cor: TINTA2, direita: true })
     else { if (l.grupo) ret(M + L * .62, y + 5, 9, 9, FORTE[l.cor ?? 'cinza']); escrever(l.grupo || 'Por escolher', M + L * .62 + 16, base, 11.5, L * .36, { negrito: !!l.grupo, cor: l.grupo ? TINTA : TINTA2 }) }
   })
-  if (o.gerais.length) seccao(o.gerais.length === 1 ? 'Limpeza geral' : 'Limpezas gerais', o.gerais.length, (i) => {
-    const g = o.gerais[i]
+  for (const [t, l] of [['Manutenção do salão', o.manutencao ?? []], [o.gerais.length === 1 ? 'Limpeza geral' : 'Limpezas gerais', o.gerais]] as const) if (l.length) seccao(t, l.length, (i) => {
+    const g = l[i]
     escrever(g.quando, M + 10, y + 13.4, 11, L * .5)
     escrever([g.quem, g.nota].filter(Boolean).join('. '), W - M - 6, y + 13.4, 11, L * .44, { negrito: true, direita: true })
   })

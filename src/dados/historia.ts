@@ -1,5 +1,6 @@
 import { grupoDe } from './grupos'
 import { idaDe, quemFoi } from './idas'
+import { dizerManutencao, manutencoesPorVir, vaiNaManutencao } from './manutencao'
 import { dizerNaVez, doGrupo, limpezaDe, todasAsVezes, vezesDoGrupo } from './limpeza'
 import { dataDe, dizerLado, postosDe, respostaEm, type Estado3 } from './reunioes'
 import { respostaDe } from './respostas'
@@ -33,6 +34,8 @@ export function historiaDe(e: Estado, p: Pessoa, hoje: string): Historia {
     for (const v of vezesDoGrupo(limpeza, todasAsVezes(e, limpeza), grupo)) l.push({ k: `limpeza ${v.chave}`, data: v.de < hoje && v.ate >= hoje ? hoje : v.de, texto: 'Limpeza do salão', sub: `com o grupo, ${dizerNaVez(v, limpeza.como)}` })
     for (const g of limpeza.gerais) if (doGrupo(g, grupo)) l.push({ k: `geral ${g.id}`, data: g.data, texto: 'Limpeza geral do salão', sub: [g.hora, g.grupos.length ? 'com o grupo' : 'com todos'].filter(Boolean).join(', ') })
   }
+  // Só as próximas. As que passaram saem da regra, que pode ter mudado entretanto.
+  if (limpeza?.manutencao) for (const v of manutencoesPorVir(e, limpeza.manutencao, hoje, 2)) if (vaiNaManutencao(v, grupo)) l.push({ k: `manutencao ${v.mes}`, data: v.data ?? (v.semana < hoje ? hoje : v.semana), texto: 'Manutenção do salão', sub: [v.data ? v.hora : dizerManutencao(v), v.todos ? 'com todos' : 'com o grupo'].filter(Boolean).join(', ') })
   for (const t of e.turnos) if (t.nomes.some((n) => n.d === p.id)) l.push({ k: t.id, data: t.data, texto: 'Testemunho público', sub: [`das ${t.de} às ${t.ate}`, t.local].filter(Boolean).join(', ') })
   const cresce = (a: Passo, b: Passo) => a.data.localeCompare(b.data)
   return { vem: l.filter((x) => x.data >= hoje).sort(cresce), foi: l.filter((x) => x.data < hoje).sort((a, b) => cresce(b, a)) }

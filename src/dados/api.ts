@@ -40,6 +40,8 @@ export interface Sessao {
 }
 export interface Conta { pessoa: string; email: string; pode: Acesso[]; convite: boolean; ultimaEntrada: string | null }
 export interface OMeuGrupo { nome: string; ordem: number; superintendente?: string | null; ajudante?: string | null; sou: boolean; /** Só para quem cuida do grupo e para os anciãos. */ pessoas?: string[] | null }
+/** Quem vai à manutenção do salão. Um grupo diz-se pelo lugar que tem na lista. */
+interface ManutencaoDoMeu { semana?: string | number | null; nao?: boolean | null; dia?: number | null; hora?: string | null; todos?: boolean | null; grupos: number[]; nota?: string | null }
 export interface OMeu {
   pessoa: string
   folha?: unknown
@@ -70,7 +72,7 @@ export interface OMeu {
   /** O que a congregação tem marcado. É de todos, por isso toda a gente vê. */
   eventos?: unknown[]
   /** Que grupo limpa o salão em cada semana. Um grupo diz-se pelo lugar que tem na lista. */
-  limpeza?: { como: ComoLimpa; fazer?: string[] | null; grupos: string[]; meu?: number | null; semanas: Record<string, (number | null)[]>; gerais: { id: string; data: string; hora?: string | null; nota?: string | null; grupos: number[] }[] } | null
+  limpeza?: { como: ComoLimpa; fazer?: string[] | null; grupos: string[]; meu?: number | null; semanas: Record<string, (number | null)[]>; gerais: { id: string; data: string; hora?: string | null; nota?: string | null; grupos: number[] }[]; manutencao?: (ManutencaoDoMeu & { meses: Record<string, ManutencaoDoMeu> }) | null } | null
   /** O feriado do concelho, MM-DD. */
   concelho?: string | null
 }

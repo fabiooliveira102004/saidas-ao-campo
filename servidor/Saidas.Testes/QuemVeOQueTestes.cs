@@ -124,6 +124,7 @@ public class QuemVeOQueTestes(Servidor s)
             como = "semana", fazer = new[] { "Aspirar" },
             semanas = new Dictionary<string, object[]> { [Segunda(-3)] = [new { d = "g2" }], [Segunda(0)] = [new { d = "g1" }], [Segunda(1)] = [new { d = "g2", a = 1 }], [Segunda(2)] = [new { d = "nao-existe" }] },
             gerais = new object[] { new { id = "velha", data = Dia(-9), grupos = Array.Empty<string>() }, new { id = "nova", data = Dia(20), hora = "09:30", nota = "Trazer luvas", grupos = new[] { "g2", "ja-acabou" } } },
+            manutencao = new { semana = 2, dia = 6, hora = "09:30", grupos = new[] { "g1" }, segredo = "segredo", meses = new Dictionary<string, object> { ["2020-01"] = new { nao = true }, [Segunda(9)[..7]] = new { semana = Segunda(9), todos = true, grupos = Array.Empty<string>(), nota = "Pintar" } } },
         }));
         var ana = await pai.ComConta(s, "ana");
         await Ficha(pai, "ana", new { nome = "Ana Um", grupo = "g1" });
@@ -137,6 +138,11 @@ public class QuemVeOQueTestes(Servidor s)
         Assert.Equal([0, 1, null], semanas.Select(x => (int?)x.Value!.AsArray().Single()));
         var g = l["gerais"]!.AsArray().Single()!;
         Assert.Equal(("nova", "09:30", "Trazer luvas", 1), ((string)g["id"]!, (string)g["hora"]!, (string)g["nota"]!, (int)g["grupos"]!.AsArray().Single()!));
+        var m = l["manutencao"]!;
+        Assert.Equal((2, 6, "09:30", 0), ((int)m["semana"]!, (int)m["dia"]!, (string)m["hora"]!, (int)m["grupos"]!.AsArray().Single()!));
+        var (mes, diferente) = m["meses"]!.AsObject().Single();
+        Assert.Equal((Segunda(9)[..7], Segunda(9), true, "Pintar"), (mes, (string)diferente!["semana"]!, (bool)diferente["todos"]!, (string)diferente["nota"]!));
+        Assert.DoesNotContain("segredo", r.ToJsonString());
         Assert.Contains(r["falar"]!.AsArray(), x => (string)x!["sobre"]! == "limpeza" && (string)x["nomes"]!.AsArray().Single()! == "Rui Limpa");
         Assert.DoesNotContain("um número", r.ToJsonString());
         // Quem não está em nenhum grupo vê na mesma, sem nenhuma vez que seja sua.

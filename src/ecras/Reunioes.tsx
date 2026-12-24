@@ -34,6 +34,8 @@ import { Quadro } from './Quadro'
 import { Responsavel } from './Responsavel'
 import { QuemDiscursa } from './QuemDiscursa'
 import { VariasSemanas } from './VariasSemanas'
+import { manutencaoNaSemana, quemNaManutencao } from '../dados/manutencao'
+import { ManutencaoNaReuniao } from './Manutencao'
 import { LimpaNaReuniao } from './VerLimpeza'
 import { SaidasDaSemana, VerReunioes } from './VerReunioes'
 
@@ -95,7 +97,8 @@ function Fazer() {
   const [lugar, setLugar] = useState<Lugar>(), [aberta, setAberta] = useState<Aberta | undefined>(() => (pedida?.varias ? 'varias' : undefined)), [cantico, setCantico] = useState<number>(), [previa, setPrevia] = useState<Lugar & { nome: string }>()
   const [piscar, setPiscar] = useState<string[]>([]), [lado, setLado] = useState<HTMLElement | null>(null)
   const [aPropor, setAPropor] = useState(false), largo = useLargo(1100), { porVir, comecar, saltar, aEscolher } = useEscolhas()
-  const tipo: TipoReuniao = aba === 'fim' ? 'fim' : 'meio', x = aba === 'saidas' ? undefined : encontroDe(e, semana, tipo), q = quandoReune(e, semana, tipo), limpa = limpezaDaReuniao(e, semana, tipo)
+  const tipo: TipoReuniao = aba === 'fim' ? 'fim' : 'meio', x = aba === 'saidas' ? undefined : encontroDe(e, semana, tipo), q = quandoReune(e, semana, tipo), limpa = limpezaDaReuniao(e, semana, tipo), manutencao = manutencaoNaSemana(e, semana)
+  const noSalao = <>{limpa && q && <LimpaNaReuniao nome={limpa.nome} cor={limpa.grupo ? corDoGrupo(e, limpa.grupo) : 'cinza'} />}{manutencao && <ManutencaoNaReuniao v={manutencao} quem={quemNaManutencao(e, manutencao)} />}</>
   useSaber(e, x, x ? perguntasDaReuniao(x) : [])
   const quando = x?.publicado ?? q, link = n.ligacao === 'dentro' ? `${location.origin}${location.pathname}#designacoes` : undefined
   const semanas = useMemo(() => { const esta = semanaDe(paraIso(new Date())); return Array.from({ length: PARA_TRAS + PARA_A_FRENTE }, (_, i) => { const v = somarDias(esta, (i - PARA_TRAS) * 7); const t = estadoDaSemana(e, v); return { v, t: v < esta && t !== 'publicada' ? '' : t } }) }, [e])
@@ -230,7 +233,7 @@ function Fazer() {
                 <CabecaReuniao leitura={x.leitura} />
                 {!largo && <div className="resumo-reuniao no-topo">{aTratar}</div>}
                 <ProgramaReuniao x={x} nome={(v) => textoNome(v, e.pessoas)} estado={(p, l) => (p.papel === DISCURSO && !l && p.quem.t ? discurso && (discurso.confirmado ? 'aceitou' : 'espera') : respostaEm(e.aceites, x, p.id, l, (l ? p.com : p.quem)?.d))} cantar={(i) => { saltar(); setLugar(undefined); setCantico(i) }} aCantar={cantico} tocar={(l) => { saltar(); setCantico(undefined); setLugar(l) }} aberto={lugar} previa={previa} piscar={piscar} porVir={(l) => (porVir(`${l.parte} ${l.lado}`) ? <Roda nomes={nomes} /> : undefined)} />
-                {limpa && <LimpaNaReuniao nome={limpa.nome} cor={limpa.grupo ? corDoGrupo(e, limpa.grupo) : 'cinza'} />}
+                {noSalao}
                 {!largo && <div className="resumo-reuniao no-fim">{opcoes}</div>}
               </div>
             ) : q ? (
@@ -242,6 +245,7 @@ function Fazer() {
                 {!largo && <div className="resumo-reuniao">{aTratar}{opcoes}</div>}
               </div>
             ) : <div className="sem-reuniao"><Icone n="evento" t={44} /><h2>Nesta semana não há</h2><p>{porqueNaoReune(e, semana, tipo) ?? 'O horário não tem esta reunião nesta semana.'}</p>{!e.reunioes.length && <Botao onClick={() => ir('semana')}>Pôr o horário das reuniões</Botao>}</div>}
+          {!x && aba !== 'saidas' && <div className="no-salao">{noSalao}</div>}
         </div>
         {largo && aba !== 'saidas' && <aside className="lado-resumo"><div className="resumo-reuniao">{aTratar}{opcoes}</div><div className="painel-zona" ref={setLado} /></aside>}
       </div>

@@ -21,7 +21,7 @@ const TODAS = [
   { v: 'reunioes', t: 'Reuniões', i: 'reuniao', zona: 'programas', baixo: 3, ajuda: 'O programa de cada semana e quem faz cada parte', muda: ['designacoes'] },
   { v: 'oradores', t: 'Oradores convidados', curto: 'Oradores', i: 'orador', zona: 'programas', baixo: 6, ajuda: 'Quem vem fazer o discurso público, e quando', precisa: ['designacoes'] },
   { v: 'publico', t: 'Testemunho público', i: 'turno', zona: 'programas', ajuda: 'Turnos com o expositor', precisa: ['servico'] },
-  { v: 'limpeza', t: 'Limpeza do salão', curto: 'Limpeza', i: 'limpeza', zona: 'programas', ajuda: 'Que grupo limpa e quando, e as limpezas gerais', precisa: ['escalas'] },
+  { v: 'limpeza', t: 'Limpeza e manutenção', curto: 'Limpeza', i: 'limpeza', zona: 'programas', ajuda: 'Que grupo limpa o salão, e a manutenção de cada mês', precisa: ['escalas'] },
   { v: 'escalas', t: 'Outras escalas', i: 'escala', zona: 'programas', ajuda: 'Outra coisa que se reparta por todos, como o jardim', precisa: ['escalas'] },
   { v: 'meses', t: 'Programas antigos', i: 'historico', zona: 'programas', ajuda: 'Os meses que já passaram, e trazer PDFs antigos', precisa: ['programa'] },
   { v: 'pessoas', t: 'Pessoas', i: 'pessoas', zona: 'congregacao', baixo: 5, ajuda: 'Toda a gente, os cargos e quando cada um pode', precisa: ['pessoas', 'programa'] },
