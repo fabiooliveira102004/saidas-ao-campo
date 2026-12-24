@@ -25,6 +25,7 @@ import { distribuir } from './dados/distribuir'
 import { oMeuGrupo } from './dados/grupos'
 import { eExemplo, estadoExemplo, estadoVazio, regrasPadrao, tarefasPadrao } from './dados/inicial'
 import { desfazer, mudar, refazer, useLoja } from './dados/loja'
+import { parado } from './ui/movimento'
 import { editor, podeTudo, sincronizar, soContas, useNuvem, verSessao } from './dados/nuvem'
 import { useVerComo } from './dados/ver-como'
 import { emBaixo, ir, podeVer, ROTAS, useEcra, ZONAS, type Ecra, type Rota } from './rotas'
@@ -116,6 +117,14 @@ function Trabalho() {
   }
   useLayoutEffect(marcar)
   useEffect(() => { const r = new ResizeObserver(marcar); if (menu.current) r.observe(menu.current); return () => r.disconnect() }, [])
+  // Se o menu não couber todo, corre até ao ecrã onde se está, sem ficar tapado pelo que está preso em baixo.
+  useEffect(() => {
+    const m = menu.current, a = [...(m?.querySelectorAll<HTMLElement>('a[aria-current]') ?? [])].find((x) => x.offsetParent)
+    if (!m || !a || m.scrollHeight <= m.clientHeight) return
+    const baixo = m.scrollTop + m.clientHeight - (m.querySelector<HTMLElement>('.voltas')?.offsetHeight ?? 0) - 24, fim = a.offsetTop + a.offsetHeight
+    if (a.offsetTop < m.scrollTop) m.scrollTo({ top: a.offsetTop - 60, behavior: parado() ? 'auto' : 'smooth' })
+    else if (fim > baixo) m.scrollTo({ top: m.scrollTop + fim - baixo, behavior: parado() ? 'auto' : 'smooth' })
+  }, [ecra])
   const [verDefinicoes, setVerDefinicoes] = useState(false)
   const virgem = pode('programa') && !e.regras.length && !Object.keys(e.meses).length && e.pessoas.length <= (ligada ? 1 : 0)
 

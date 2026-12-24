@@ -15,7 +15,7 @@ function Lista({ titulo, l }: { titulo: string; l: Passo[] }) {
   return l.length ? (
     <section>
       <h3>{titulo}</h3>
-      <ul className="passos">{(todas ? l : l.slice(0, PRIMEIRAS)).map((x) => <li key={x.k}><span><strong>{x.texto}</strong><small>{[quando(x.data), x.sub].filter(Boolean).join(', ')}</small></span>{x.como && <em data-como={x.como}>{COMO[x.como]}</em>}</li>)}</ul>
+      <ul className="historico">{(todas ? l : l.slice(0, PRIMEIRAS)).map((x) => <li key={x.k}><span><strong>{x.texto}</strong><small>{[quando(x.data), x.sub].filter(Boolean).join(', ')}</small></span>{x.como && <em data-como={x.como}>{COMO[x.como]}</em>}</li>)}</ul>
       {!todas && l.length > PRIMEIRAS && <Botao tipo="leve" onClick={() => setTodas(true)}>Ver mais {l.length - PRIMEIRAS}</Botao>}
     </section>
   ) : null
@@ -34,7 +34,7 @@ export function Historia({ pessoa }: { pessoa: Pessoa }) {
       <div className="historia">
         <Lista titulo="Marcadas" l={vem} />
         <Lista titulo="Já feitas" l={foi} />
-        {tem.length > 0 && <section><h3>{tem.length === 1 ? 'Território que tem' : 'Territórios que tem'}</h3><ul className="passos">{tem.map((t) => <li key={t.id}><span><strong>{[t.numero, t.nome].filter(Boolean).join(', ')}</strong><small>Desde {quando(situacaoTerritorio(t).entrega!.saiu).toLocaleLowerCase('pt')}</small></span></li>)}</ul></section>}
+        {tem.length > 0 && <section><h3>{tem.length === 1 ? 'Território que tem' : 'Territórios que tem'}</h3><ul className="historico">{tem.map((t) => <li key={t.id}><span><strong>{[t.numero, t.nome].filter(Boolean).join(', ')}</strong><small>Desde {quando(situacaoTerritorio(t).entrega!.saiu).toLocaleLowerCase('pt')}</small></span></li>)}</ul></section>}
       </div>
     </Secao>
   )
