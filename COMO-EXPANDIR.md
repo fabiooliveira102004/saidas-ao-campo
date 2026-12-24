@@ -11,7 +11,8 @@ Muita coisa nova não precisa de código.
 | Algo que se repete todos os meses | Lembretes |
 | Um evento que não é de nenhum dos tipos | Eventos, "Outro evento". Para ser um tipo de sempre, com o que costuma mudar, junta-se uma linha a `TIPOS_EVENTO`, em `src/dados/eventos.ts` |
 | Uma parte nova numa reunião, só desta vez | Reuniões, "Juntar uma parte" |
-| Mudar quem pode fazer uma parte | A ficha da pessoa, em "Nas reuniões" |
+| Mudar quem pode fazer uma parte | A ficha da pessoa, em "Partes nas reuniões" |
+| Mudar quem faz o som, o palco, os microfones ou a porta | A ficha da pessoa, em "Som, vídeo e indicadores", ou a janela com o mesmo nome em Reuniões. Mexem as duas no mesmo (`postos.ts`) |
 | Dar uma parte da app a outra pessoa | A ficha dela, em Pessoas. Juntas o email e escolhes os acessos |
 
 ## As três ideias

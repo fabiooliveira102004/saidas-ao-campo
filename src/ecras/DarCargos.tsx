@@ -4,7 +4,9 @@ import type { Cor } from '../dados/cores'
 import { trocarCargo } from '../dados/grupos'
 import { mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
+import { DA_EQUIPA } from '../dados/papeis'
 import { alternarEntra, participacoes } from '../dados/participa'
+import { comPostos, porPostos, postosDoCargo } from '../dados/postos'
 import type { Pessoa } from '../dados/tipos'
 import { Botao, Grupo, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
@@ -43,14 +45,14 @@ export function TocarEmQuem({ titulo, cor, tem, tocar, info, so }: { titulo: str
 /** Escolhe-se um cargo e toca-se em todas as pessoas que o têm. É mais rápido do que abrir a ficha de cada uma. */
 export function DarCargos({ fechar, lista }: { fechar: () => void; lista: () => void }) {
   const e = useEstado()
-  const cargos = ordenarCargos(e.cargos), entradas = participacoes(e)
+  const cargos = ordenarCargos(comPostos(e.cargos)), entradas = participacoes(e)
   const [marca, setMarca] = useState<Marca>({ t: 'cargo', id: cargos[0]?.id ?? '' })
   const [mais, setMais] = useState(false)
   const cargo = marca.t === 'cargo' ? cargos.find((c) => c.id === marca.id) : undefined
   const nome = cargo?.nome ?? entradas.find((x) => x.id === marca.id)?.nome ?? ''
   const tem = (id: string, m: Marca) => { const p = e.pessoas.find((x) => x.id === id)!; return (m.t === 'cargo' ? p.cargos : p.entra).includes(m.id) }
   const quantos = (m: Marca) => e.pessoas.filter((p) => tem(p.id, m)).length
-  const tocar = (id: string) => mudar((x) => { if (marca.t === 'entra') alternarEntra(x.pessoas.find((y) => y.id === id)!, marca.id); else if (cargo) trocarCargo(x, id, cargo) })
+  const tocar = (id: string) => mudar((x) => { if (marca.t === 'entra') alternarEntra(x.pessoas.find((y) => y.id === id)!, marca.id); else if (cargo && DA_EQUIPA.includes(cargo.id)) porPostos(x, id, postosDoCargo(cargo.id), !x.pessoas.find((y) => y.id === id)!.cargos.includes(cargo.id)); else if (cargo) trocarCargo(x, id, cargo) })
   const cor = (m: Marca): Cor => { const c = m.t === 'cargo' && cargos.find((x) => x.id === m.id); return c ? corDoCargo(c) : 'azul' }
   const chip = (m: Marca, t: string) => { const n = quantos(m); return <button type="button" key={m.id} data-cor={cor(m)} aria-pressed={marca.t === m.t && marca.id === m.id} onClick={() => { setMarca(m); setMais(false) }}>{t}{n > 0 && <small>{n}</small>}</button> }
   // Uma escolha feita nos outros cargos continua à vista depois de a lista se fechar.

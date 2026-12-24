@@ -10,6 +10,7 @@ import { usos } from '../dados/distribuir'
 import { estadoAtual, mudar, semVolta, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
 import { juntarPessoas, mesmoNome, novaPessoa, parecida, quantosPorVir, tirarPessoa } from '../dados/pessoas'
+import { DA_EQUIPA } from '../dados/papeis'
 import { alternarEntra, entra, participacoes, SAIDAS } from '../dados/participa'
 import type { Cargo, Pessoa, TipoCargo } from '../dados/tipos'
 import { Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Interruptor, Janela, Opcoes, Secao, useLargo } from '../ui/base'
@@ -193,12 +194,13 @@ function LinhaCargo({ nome, cor, tem, tocar }: { nome: string; cor: Cor; tem: bo
   return <li><button type="button" className="linha-cargo" data-cor={cor} aria-pressed={tem} onClick={tocar}><span className="marca-cargo"><Icone n="certo" t={18} /></span>{nome}</button></li>
 }
 
+/** O som, o palco, os microfones e os indicadores não estão aqui. Têm o seu sítio na ficha, logo a seguir. */
 function EscolherCargos({ pessoa }: { pessoa: Pessoa }) {
   const e = useEstado()
   const [novo, setNovo] = useState<{ tipo: TipoCargo; nome: string }>()
   const [juntar, setJuntar] = useState(false)
   const cargos = ordenarCargos(e.cargos), tem = (c: Cargo) => pessoa.cargos.includes(c.id), trocar = (c: Cargo) => mudar((x) => trocarCargo(x, pessoa.id, c))
-  const nomeacoes = cargos.filter((c) => c.tipo === 'nomeacao'), nomeado = nomeacoes.find(tem), funcoes = cargos.filter((c) => c.tipo === 'funcao'), minhas = funcoes.filter(tem)
+  const nomeacoes = cargos.filter((c) => c.tipo === 'nomeacao'), nomeado = nomeacoes.find(tem), funcoes = cargos.filter((c) => c.tipo === 'funcao' && !DA_EQUIPA.includes(c.id)), minhas = funcoes.filter(tem)
   const criar = () => {
     const nome = novo!.nome.trim()
     if (!nome) { setNovo(undefined); return }

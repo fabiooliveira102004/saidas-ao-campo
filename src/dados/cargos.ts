@@ -38,6 +38,7 @@ export function terCargo(e: Estado, id: string): Cargo {
 const COR_DE_COSTUME: Record<string, Cor> = {
   anciao: 'roxo', servo: 'azul', publicador: 'verde', 'nao-batizado': 'amarelo', 'pioneiro-auxiliar': 'turquesa', 'pioneiro-regular': 'laranja', 'pioneiro-especial': 'vermelho',
   'superintendente-servico': 'indigo', coordenador: 'roxo', secretario: 'rosa', 'superintendente-grupo': 'laranja', 'ajudante-grupo': 'amarelo',
+  som: 'indigo', palco: 'roxo', microfones: 'turquesa', indicador: 'laranja',
 }
 /** A cor escolhida, a de costume, ou uma ao calhas mas sempre a mesma. */
 export const corDoCargo = (c: Cargo): Cor => c.cor ?? COR_DE_COSTUME[c.id] ?? corNumero(c.ordem)
