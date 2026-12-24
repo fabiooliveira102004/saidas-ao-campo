@@ -7,7 +7,7 @@ import { explicar } from '../dados/porque'
 import type { Estado, Mes, Pessoa } from '../dados/tipos'
 import { Botao, Grupo, Janela, Opcoes } from '../ui/base'
 import { Icone } from '../ui/Icone'
-import type { Lugar } from './EscolherNome'
+import type { Lugar } from '../dados/previa'
 
 const parados = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const diaMes = (iso: string) => `${deIso(iso).getDate()} de ${MESES[deIso(iso).getMonth()]}`
@@ -45,7 +45,7 @@ export function QuemEvitar({ chave, valor, botao, aceitar, fechar }: { chave: st
 }
 
 /** A proposta explicada. O que contou para todos, quem não foi e porquê, e depois nome a nome. */
-export function PorqueProposta({ chave, abrir, fechar }: { chave: string; abrir: (l: Lugar) => void; fechar: () => void }) {
+export function PorqueProposta({ chave, abrir, apontar, fechar }: { chave: string; abrir: (l: Lugar) => void; /** Mostra na folha o nome por onde se passa. */ apontar?: (l?: Lugar) => void; fechar: () => void }) {
   const e = useEstado()
   const x = useMemo(() => explicar(e, chave), [e, chave])
   return (
@@ -56,7 +56,7 @@ export function PorqueProposta({ chave, abrir, fechar }: { chave: string; abrir:
         <h3>Nome a nome</h3>
         <ul>
           {x.nomes.map((n) => (
-            <li key={n.saidaId + n.indice}>
+            <li key={n.saidaId + n.indice} onMouseEnter={() => apontar?.({ diaId: n.diaId, saidaId: n.saidaId, indice: n.indice })} onMouseLeave={() => apontar?.(undefined)}>
               <button type="button" onClick={() => abrir({ diaId: n.diaId, saidaId: n.saidaId, indice: n.indice })} aria-label={`${n.pessoa.nome}, dia ${numeroDia(n.data)} às ${n.hora}. Mudar`}>
                 <span className="quando" aria-hidden="true">{numeroDia(n.data)}<small>{DIAS[deIso(n.data).getDay()].slice(0, 3)}</small></span>
                 <span><strong>{n.pessoa.nome}</strong><small>{[n.hora, n.local].filter(Boolean).join(', ')}</small><span className="razoes">{n.daApp ? <Razoes l={n.razoes} /> : 'Foi posto à mão'}</span></span>

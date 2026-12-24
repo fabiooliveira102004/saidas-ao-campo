@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { podeTudo, useNuvem, type Nuvem } from './dados/nuvem'
 import type { Acesso } from './dados/tipos'
 import type { NomeIcone } from './ui/Icone'
+import { transicao } from './ui/movimento'
 
 type Zona = 'topo' | 'programa' | 'servico' | 'app'
 interface Entrada { v: string; t: string; i: NomeIcone; zona: Zona; ajuda: string; /** Basta ter um destes acessos. Vêm de acessos.json. */ precisa?: Acesso[]; /** Mexe em todas as listas ao mesmo tempo. */ precisaTudo?: boolean; soComConta?: boolean }
@@ -45,7 +46,7 @@ export const ir = (e: Ecra) => { location.hash = e }
 export function useEcra(): Ecra {
   const [e, setE] = useState(doEndereco)
   useEffect(() => {
-    const f = () => { setE(doEndereco()); window.scrollTo({ top: 0 }) }
+    const f = () => transicao(() => { setE(doEndereco()); window.scrollTo({ top: 0 }) })
     window.addEventListener('hashchange', f)
     return () => window.removeEventListener('hashchange', f)
   }, [])

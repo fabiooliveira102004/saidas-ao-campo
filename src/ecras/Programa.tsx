@@ -2,20 +2,22 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { entra, SAIDAS } from '../dados/participa'
 import { respostaDe } from '../dados/respostas'
 import { esquecerAusencias } from '../dados/servico'
-import { chaveMes, criarMes, deIso, DIAS, diasNoMes, dizerFeriado, feriado, inicioSemana, maiuscula, MESES, mesDe, nomeMes, novoId, numeroDia, ordenar, paraIso, parteDoDia, porSemanas, regerarMes, semRepetir, somarDias, somarMeses, tituloMes } from '../dados/calendario'
+import { chaveMes, criarMes, deIso, DIAS, diasNoMes, dizerFeriado, feriado, inicioSemana, juntarPalavras, maiuscula, MESES, mesDe, nomeMes, novoId, numeroDia, ordenar, paraIso, parteDoDia, porSemanas, regerarMes, semRepetir, somarDias, somarMeses, tituloMes } from '../dados/calendario'
 import { distribuir, dizSemanas, largarDaApp, semanasDescanso, textoNome, vazio, verificar, type Aviso } from '../dados/distribuir'
 import { costumeDe, eventosDoMes, eventosEm, linhaDoEvento } from '../dados/eventos'
 import { pausaEm, tirarPausa } from '../dados/horario'
 import { agoraMesmo, aindaSePergunta, idaDe, jaFoi, type Momento } from '../dados/idas'
 import { desfazer, mudar, useEstado, useLoja } from '../dados/loja'
-import type { Dia, Mes } from '../dados/tipos'
+import { comPrevia, outrasVezes, type Lugar, type Previa } from '../dados/previa'
+import type { Dia, Estado, Mes } from '../dados/tipos'
 import { tomDaHora } from '../folha/compor'
 import { Folha } from '../folha/Folha'
-import { Botao, BotaoIcone, dizer, Interruptor, Janela, useLargo } from '../ui/base'
+import { Abre, AoLado, Botao, BotaoIcone, dizer, Interruptor, Janela, largarPaineis, useHaPainel, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
+import { transicao } from '../ui/movimento'
 import { EditarDia } from './EditarDia'
 import { EditarEvento } from './Eventos'
-import { EscolherNome, type Lugar } from './EscolherNome'
+import { EscolherNome } from './EscolherNome'
 import { diferencas, publicar, situacao, voltarAoPublicado } from '../dados/publicar'
 import { useNuvem } from '../dados/nuvem'
 import { ir, usePode } from '../rotas'
@@ -29,9 +31,9 @@ type Aberto = { t: 'nome'; lugar: Lugar } | { t: 'foi'; lugar: Lugar } | { t: 'i
 export function MudarMes({ chave, setChave }: { chave: string; setChave: (c: string) => void }) {
   return (
     <div className="mudar-mes">
-      <BotaoIcone icone="esquerda" rotulo="Mês anterior" onClick={() => setChave(somarMeses(chave, -1))} />
+      <BotaoIcone icone="esquerda" rotulo="Mês anterior" onClick={() => transicao(() => setChave(somarMeses(chave, -1)), 'tras')} />
       <h1 key={chave} aria-live="polite">{maiuscula(nomeMes(chave))} <span>{chave.slice(0, 4)}</span></h1>
-      <BotaoIcone icone="direita" rotulo="Mês seguinte" onClick={() => setChave(somarMeses(chave, 1))} />
+      <BotaoIcone icone="direita" rotulo="Mês seguinte" onClick={() => transicao(() => setChave(somarMeses(chave, 1)), 'frente')} />
     </div>
   )
 }
@@ -49,7 +51,13 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
   const [aberto, setAberto] = useState<Aberto>(null)
   const [destaque, setDestaque] = useState<string>()
   const [verAvisos, setVerAvisos] = useState(false)
-  const [piscar, setPiscar] = useState<string>()
+  const [piscar, setPiscar] = useState<string[]>([])
+  /** O que se está a experimentar, ainda sem mudar nada. */
+  const [previa, setPrevia] = useState<Previa>()
+  /** Para onde se está a apontar numa lista, para se ver logo na folha. */
+  const [apontado, setApontado] = useState<Lugar>()
+  const [lado, setLado] = useState<HTMLElement | null>(null)
+  const haPainel = useHaPainel()
   const raiz = useRef<HTMLDivElement>(null)
   const avisos = useMemo(() => verificar(e, chave), [e, chave])
   const faltas = avisos.filter((a) => a.nivel === 'falta')
@@ -98,12 +106,12 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
     comecar(criar ? undefined : mes, r.mes, () => dizer(r.porResolver ? `${nomes}. Faltam ${r.porResolver} sem ninguém livre.` : `${nomes}.`, true))
   }
 
-  const irPara = (a: Aviso) => {
-    setVista('dias')
-    setPiscar(undefined)
+  /** Mostra os dias em que se mexeu, ou aquele de que fala um aviso. */
+  const irPara = (dias: string[], bloco: ScrollLogicalPosition = 'center') => {
+    setPiscar([])
     requestAnimationFrame(() => {
-      setPiscar(a.diaId)
-      raiz.current?.querySelector(`[data-dia="${a.diaId}"]`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+      setPiscar(dias)
+      raiz.current?.querySelector(`[data-dia="${dias[0]}"]`)?.scrollIntoView({ block: bloco, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
     })
   }
 
@@ -126,14 +134,19 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
     const d = mes.dias.find((x) => x.id === lugar.diaId), s = d?.saidas.find((x) => x.id === lugar.saidaId)
     setAberto({ t: d && s && !d.anulado && !vazio(s.nomes[lugar.indice]) && jaFoi(d.data, s.hora, agora) ? 'foi' : 'nome', lugar })
   }
+  const doLugar = aberto?.t === 'nome' || aberto?.t === 'foi' ? aberto.lugar : apontado, mostrado = comPrevia(mes, previa)
+  const deQuem = previa ? [previa.nome.d, previa.volta?.d] : [doLugar && mes.dias.find((d) => d.id === doLugar.diaId)?.saidas.find((s) => s.id === doLugar.saidaId)?.nomes[doLugar.indice]?.d]
+  const outras = doLugar ? deQuem.flatMap((q) => outrasVezes(mostrado, q, [doLugar, previa?.la])) : []
   const folha = (
-    <Folha concelho={e.opcoes.feriado} eventos={e.eventos} mes={sorteio ? sorteio.mes(mes) : mes} pessoas={e.pessoas} cfg={e.folha} destaque={destaque}
-      tocar={(z) => { saltar(); if (z.saidaId) abrirNome({ diaId: z.diaId, saidaId: z.saidaId, indice: z.indice! }); else setAberto({ t: 'dia', id: z.diaId }) }} />
+    <Folha concelho={e.opcoes.feriado} eventos={e.eventos} mes={sorteio ? sorteio.mes(mes) : mostrado} pessoas={e.pessoas} cfg={e.folha} destaque={aberto?.t === 'dia' ? aberto.id : destaque}
+      marcas={doLugar && { aqui: doLugar, la: previa?.la, outras, previsto: !!previa }}
+      tocar={(z) => { saltar(); void largarPaineis().then((pode) => { if (!pode) return; if (z.saidaId) abrirNome({ diaId: z.diaId, saidaId: z.saidaId, indice: z.indice! }); else setAberto({ t: 'dia', id: z.diaId }) }) }} />
   )
 
   return (
+    <AoLado.Provider value={largo ? lado : null}>
     <div className="com-folha" ref={raiz}>
-      <div className="lado-lista">
+      <div className="lado-lista" inert={largo && haPainel}>
         <header className="cabeca">
           <MudarMes chave={chave} setChave={setChave} />
           <div className="acoes">
@@ -145,8 +158,8 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
         </header>
         {!largo && (
           <div className="opcoes vista" role="group" aria-label="Como ver o mês">
-            <button type="button" aria-pressed={vista === 'dias'} onClick={() => setVista('dias')}>Dias</button>
-            <button type="button" aria-pressed={vista === 'folha'} onClick={() => setVista('folha')}>Folha</button>
+            <button type="button" aria-pressed={vista === 'dias'} onClick={() => transicao(() => setVista('dias'))}>Dias</button>
+            <button type="button" aria-pressed={vista === 'folha'} onClick={() => transicao(() => setVista('folha'))}>Folha</button>
           </div>
         )}
         {sorteio ? (
@@ -174,9 +187,9 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
           )}
         </div>}
         <EventosDoMes chave={chave} />
-        {verAvisos && !sorteio && alertas.length > 0 && (
-          <ul className="avisos">{alertas.map((a, i) => <li key={i}><button type="button" className={a.nivel} onClick={() => irPara(a)}>{a.texto}<Icone n="direita" t={18} /></button></li>)}</ul>
-        )}
+        <Abre aberto={verAvisos && !sorteio && alertas.length > 0}>
+          <ul className="avisos" onMouseLeave={() => setApontado(undefined)}>{alertas.map((a, i) => <li key={i} onMouseEnter={() => setApontado(a.saidaId ? { diaId: a.diaId, saidaId: a.saidaId, indice: a.indice ?? 0 } : undefined)}><button type="button" className={a.nivel} onClick={() => { setVista('dias'); irPara([a.diaId]) }}>{a.texto}<Icone n="direita" t={18} /></button></li>)}</ul>
+        </Abre>
         {(largo || vista === 'dias') && (
           <div className="semanas" key={chave}>
             {semanas.map((s) => {
@@ -185,27 +198,28 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
                 <section key={seg}>
                   <h2>{intervalo(seg, dom)}</h2>
                   {s.map((d) => (
-                    <LinhaDia key={d.id} dia={d} chave={chave} avisos={sorteio ? [] : alertas} sorteio={sorteio} dirigem={dirigem} piscar={piscar === d.id} destacar={setDestaque}
+                    <LinhaDia key={d.id} dia={d} chave={chave} avisos={sorteio ? [] : alertas} sorteio={sorteio} dirigem={dirigem} piscar={piscar.includes(d.id)} destacar={setDestaque}
                       agora={agora} nome={(saidaId, indice) => { saltar(); abrirNome({ diaId: d.id, saidaId, indice }) }} editar={() => setAberto({ t: 'dia', id: d.id })} />
                   ))}
                 </section>
               )
             })}
             {!e.meses[seguinte] && chave >= chaveMes(new Date()) && (
-              <button type="button" className="seguinte" onClick={() => setChave(seguinte)}>Preparar {nomeMes(seguinte)}<Icone n="direita" t={20} /></button>
+              <button type="button" className="seguinte" onClick={() => transicao(() => setChave(seguinte), 'frente')}>Preparar {nomeMes(seguinte)}<Icone n="direita" t={20} /></button>
             )}
           </div>
         )}
         {!largo && vista === 'folha' && <div className="mesa">{folha}<p>Toca num nome para ver sugestões e trocar, ou num dia para o mudar.</p></div>}
       </div>
-      {largo && <aside className="lado-folha">{folha}<p>Carrega num nome para ver sugestões e trocar, ou num dia para o mudar.</p></aside>}
+      {largo && <div className="painel-zona" ref={setLado} />}
+      {largo && <aside className="lado-folha">{folha}<LegendaFolha e={e} mes={mostrado} lugar={doLugar} previa={previa} /></aside>}
 
-      {aberto?.t === 'nome' && <EscolherNome chave={chave} lugar={aberto.lugar} fechar={() => setAberto(null)} />}
+      {aberto?.t === 'nome' && <EscolherNome key={`${aberto.lugar.saidaId} ${aberto.lugar.indice}`} chave={chave} lugar={aberto.lugar} previa={previa} ver={setPrevia} mudou={(dias) => irPara(dias, 'nearest')} fechar={() => setAberto(null)} />}
       {aberto?.t === 'foi' && <QuemFoi chave={chave} lugar={aberto.lugar} fechar={() => setAberto(null)} emendar={() => setAberto({ t: 'nome', lugar: aberto.lugar })} />}
       {aberto?.t === 'idas' && <ConfirmarIdas chave={chave} fechar={() => setAberto(null)} />}
       {aberto?.t === 'dia' && <EditarDia key={aberto.id} chave={chave} diaId={aberto.id} fechar={() => setAberto(null)} />}
       {aberto?.t === 'evitar' && <QuemEvitar chave={chave} valor={evitados} botao={daApp ? 'Refazer a proposta' : 'Fazer a proposta'} aceitar={semEles} fechar={() => setAberto(null)} />}
-      {aberto?.t === 'porque' && <PorqueProposta chave={chave} abrir={(lugar) => setAberto({ t: 'nome', lugar })} fechar={() => setAberto(null)} />}
+      {aberto?.t === 'porque' && <PorqueProposta chave={chave} abrir={(lugar) => { setApontado(undefined); setAberto({ t: 'nome', lugar }) }} apontar={setApontado} fechar={() => { setApontado(undefined); setAberto(null) }} />}
       {aberto?.t === 'partilhar' && <Partilhar chave={chave} fechar={() => setAberto(null)} />}
       {aberto?.t === 'mudancas' && <Mudancas chave={chave} fechar={() => setAberto(null)} publicar={porPublico} />}
       {aberto?.t === 'antigos' && <VersoesAntigas chave={chave} fechar={() => setAberto(null)} />}
@@ -232,6 +246,23 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
         </Janela>
       )}
     </div>
+    </AoLado.Provider>
+  )
+}
+
+/** O que se está a ver na folha, dito por palavras. */
+function LegendaFolha({ e, mes, lugar, previa }: { e: Estado; mes: Mes; lugar?: Lugar; previa?: Previa }) {
+  const oDia = (l?: Lugar) => { const d = l && mes.dias.find((x) => x.id === l.diaId); return d ? numeroDia(d.data) : 0 }
+  if (!lugar) return <p>Carrega num nome para ver sugestões e trocar, ou num dia para o mudar.</p>
+  const agora = mes.dias.find((d) => d.id === lugar.diaId)?.saidas.find((s) => s.id === lugar.saidaId)?.nomes[lugar.indice]
+  const quem = (previa ? [previa.nome, previa.volta] : [agora]).filter((n) => n && !vazio(n)).map((n) => ({ nome: textoNome(n!, e.pessoas), dias: outrasVezes(mes, n!.d, [lugar, previa?.la]).map((v) => numeroDia(v.data)) }))
+  const tambem = quem.filter((q) => q.dias.length).map((q) => `${q.nome} também vai a ${juntarPalavras(q.dias.map(String))}`)
+  const frase = previa ? `${quem[0]?.nome} a ${oDia(previa.aqui)}${quem[1] ? ` e ${quem[1].nome} a ${oDia(previa.la)}` : ''}` : ''
+  return (
+    <p className="legenda-folha" aria-live="polite">
+      {previa && <strong>Ficava assim, {frase}.</strong>}
+      <span>{tambem.length ? `${tambem.join('. ')}, com o fundo azul.` : previa ? 'Nenhum dos nomes se repete neste mês.' : quem.length ? `${quem[0].nome} só vai esta vez em ${nomeMes(mes.chave)}.` : 'Escolhe uma pessoa para a veres aqui.'}</span>
+    </p>
   )
 }
 

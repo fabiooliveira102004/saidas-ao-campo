@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { abrirFicheiro, Copias } from './ecras/Copias'
 import { AspetoFolha } from './ecras/AspetoFolha'
 import { ContaEu } from './ecras/ContaEu'
@@ -93,6 +93,18 @@ function Trabalho() {
   const { meu } = useMeu(soContas(n)), eu = ligada ? e.pessoas.find((p) => p.id === n.sessao?.eu?.pessoa) : undefined
   const quemSou = (classe: string) => eu && <QuemSou classe={classe} nome={eu.nome} grupo={soContas(n) ? grupoDoMeu(meu) : oMeuGrupo(e, eu.id)} abrir={() => ir('conta')} />
   const pode = (v: Ecra) => { const r = ROTAS.find((x) => x.v === v); return !r || podeVer(r, n) }
+  // A marca do menu vai para o ecrã onde se está. Mede-se porque os nomes não têm todos o mesmo tamanho.
+  const menu = useRef<HTMLElement>(null), pilha = useRef<HTMLSpanElement>(null)
+  const marcar = () => {
+    const p = pilha.current, a = [...(menu.current?.querySelectorAll<HTMLElement>('a[aria-current]') ?? [])].find((x) => x.offsetParent)
+    if (!p) return
+    p.classList.toggle('posta', !!a)
+    if (!a) return
+    Object.assign(p.style, { transform: `translate(${a.offsetLeft}px, ${a.offsetTop}px)`, width: `${a.offsetWidth}px`, height: `${a.offsetHeight}px` })
+    if (!p.classList.contains('anda')) requestAnimationFrame(() => p.classList.add('anda'))
+  }
+  useLayoutEffect(marcar)
+  useEffect(() => { const r = new ResizeObserver(marcar); if (menu.current) r.observe(menu.current); return () => r.disconnect() }, [])
   const virgem = pode('programa') && !e.regras.length && !Object.keys(e.meses).length && e.pessoas.length <= (ligada ? 1 : 0)
 
   if (virgem)
@@ -119,7 +131,8 @@ function Trabalho() {
   const item = (v: Ecra, t: string, i: NomeIcone, ativo: boolean, classe = '') => <a key={v} href={`#${v}`} className={classe} aria-current={ativo ? 'page' : undefined}><Icone n={i} /><span>{t}</span></a>
   return (
     <div className="app">
-      <nav aria-label="Principal">
+      <nav aria-label="Principal" ref={menu}>
+        <span className="pilha" aria-hidden="true" ref={pilha} />
         <div className="marca"><Marca /><span>Saídas ao Campo</span></div>
         {quemSou('so-barra')}
         {rotas.filter((r) => r.zona === 'topo').map((r) => item(r.v, r.t, r.i, ve === r.v))}

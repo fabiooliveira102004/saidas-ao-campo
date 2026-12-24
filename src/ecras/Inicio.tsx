@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { agrupar, deIso, DIAS, diasEntre, feriado, maiuscula, MESES, nomeMes, numeroDia, paraIso, quandoE, semRepetir } from '../dados/calendario'
 import { ausenteEm, textoNome, vazio, verificar } from '../dados/distribuir'
 import { aPreparar, daqui, dizerQuando, proximosEventos } from '../dados/eventos'
@@ -10,6 +10,7 @@ import { DO_SERVICO, DOS_TERRITORIOS, donoDaTarefa, donoDoCargo, eMeu, type Dono
 import { dataParaVisita, grupoSeguinte, marcarTarefa, mesATratar, proximaVisita, proximos, situacaoTerritorio, tarefasDoMes } from '../dados/servico'
 import { podeVer, ROTAS, ir, usePode, type Ecra } from '../rotas'
 import { Botao, BotaoIcone, dizer } from '../ui/base'
+import { parado, useDeslizar } from '../ui/movimento'
 import { Icone } from '../ui/Icone'
 import { EditarLembrete } from './EditarLembrete'
 import { EditarEvento, LinhaEvento } from './Eventos'
@@ -40,6 +41,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   ]) : []), [e, chave, hoje, n])
   const eu = n.sessao?.eu?.pessoa
   const [lembrete, setLembrete] = useState<string>(), [evento, setEvento] = useState<string>(), [quemFoi, setQuemFoi] = useState<PorConfirmar | 'todas'>()
+  const aTratar = useDeslizar<HTMLUListElement>()
   // No mesmo dia pode haver saídas de sítios diferentes. O dia escreve-se uma vez só.
   const dias = agrupar(semRepetir(proximos(e.meses, hoje, 8)), (d) => d.data).slice(0, 4)
   const eventos = proximosEventos(e.eventos, hoje, 120).slice(0, 4), chegam = ve('programa') ? aPreparar(e.eventos, hoje) : []
@@ -122,29 +124,27 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
         )}
         {(ve('programa') || ve('lembretes') || ve('territorios')) && <section>
           <div className="titulo-com-botao"><h2>A tratar</h2>{ve('lembretes') && <Botao icone="mais" onClick={() => setLembrete('')}>Lembrete</Botao>}</div>
-          <ul className="tratar">
+          <ul className="tratar" ref={aTratar}>
             {minhas.map((t) => (
-              <li key={t.tarefa.id}>
-                <label><input type="checkbox" checked={false} onChange={() => { mudar((x) => marcarTarefa(x.tarefas.find((y) => y.id === t.tarefa.id)!, hoje.slice(0, 7), true)); dizer('Feito.', true) }} /><span>{t.tarefa.titulo}<small>{t.quando}</small></span></label>
+              <PorFazer key={t.tarefa.id} id={t.tarefa.id} titulo={t.tarefa.titulo} ajuda={t.quando} fazer={() => { mudar((x) => marcarTarefa(x.tarefas.find((y) => y.id === t.tarefa.id)!, hoje.slice(0, 7), true)); dizer('Feito.', true) }}>
                 <BotaoIcone icone="editar" rotulo={`Mudar ${t.tarefa.titulo}`} onClick={() => setLembrete(t.tarefa.id)} />
-              </li>
+              </PorFazer>
             ))}
             {servicoMeu && idas.length <= 2 && idas.map((x) => <LinhaIda key={x.saida.id + x.indice} x={x} comDia perguntar={setQuemFoi} />)}
-            {servicoMeu && idas.length > 2 && <li><button type="button" className="do-evento" onClick={() => setQuemFoi('todas')}><span>Dizer quem foi às saídas<small>{textoIdas}, das últimas quatro semanas</small></span><Icone n="direita" t={18} /></button><BotaoIcone icone="fechar" rotulo="Não perguntar quem foi às saídas" onClick={() => calar('idas')} /></li>}
+            {servicoMeu && idas.length > 2 && <li data-linha="idas"><button type="button" className="do-evento" onClick={() => setQuemFoi('todas')}><span>Dizer quem foi às saídas<small>{textoIdas}, das últimas quatro semanas</small></span><Icone n="direita" t={18} /></button><BotaoIcone icone="fechar" rotulo="Não perguntar quem foi às saídas" onClick={() => calar('idas')} /></li>}
             {servicoMeu && chegam.map((v) => (
-              <li key={v.id}>
-                <label><input type="checkbox" checked={false} onChange={() => { mudar((x) => { x.eventos.find((y) => y.id === v.id)!.pronto = true }); dizer('Já está preparado.', true) }} /><span>Preparar, {v.nome}<small>{daqui(v, hoje)}, {dizerQuando(v)}</small></span></label>
+              <PorFazer key={v.id} id={v.id} titulo={`Preparar, ${v.nome}`} ajuda={`${daqui(v, hoje)}, ${dizerQuando(v)}`} fazer={() => { mudar((x) => { x.eventos.find((y) => y.id === v.id)!.pronto = true }); dizer('Já está preparado.', true) }}>
                 <BotaoIcone icone="direita" rotulo={`Ver ${v.nome}`} onClick={() => setEvento(v.id)} />
-              </li>
+              </PorFazer>
             ))}
-            {servicoMeu && visita && <li><a href="#grupos"><span>{nomeVisita}<small>{quandoVisita}</small></span><Icone n="direita" t={18} /></a></li>}
+            {servicoMeu && visita && <li data-linha="visita"><a href="#grupos"><span>{nomeVisita}<small>{quandoVisita}</small></span><Icone n="direita" t={18} /></a></li>}
             {servicoMeu && semVisita && (
-              <li><span>Marcar a visita ao {semVisita.nome}<small>É o que espera há mais tempo</small></span>
+              <li data-linha="marcar"><span>Marcar a visita ao {semVisita.nome}<small>É o que espera há mais tempo</small></span>
                 <Botao onClick={() => { const este = hoje.slice(0, 7), data = dataParaVisita(e, este); mudar((x) => { x.visitas.push({ id: novoId(), grupo: semVisita.id, data, feita: false }); const t = x.tarefas.find((y) => y.id === 'visitar-grupo'); if (t) marcarTarefa(t, este, true) }); dizer(`Visita marcada para ${quandoE(data).toLowerCase()}.`, true) }}>Marcar</Botao>
                 {ve('programa') && <BotaoIcone icone="fechar" rotulo="Não avisar das visitas" onClick={() => calar('visitas')} />}</li>
             )}
-            {territoriosMeus && parados.length > 0 && <li><a href="#territorios"><span>{textoParados}<small>Há mais de quatro meses com a mesma pessoa</small></span><Icone n="direita" t={18} /></a>{ve('programa') && <BotaoIcone icone="fechar" rotulo="Não avisar dos territórios parados" onClick={() => calar('territorios')} />}</li>}
-            {nadaMeu && <li className="nada">{deles.length ? 'Nada à tua espera.' : 'Nada por tratar esta semana.'}</li>}
+            {territoriosMeus && parados.length > 0 && <li data-linha="parados"><a href="#territorios"><span>{textoParados}<small>Há mais de quatro meses com a mesma pessoa</small></span><Icone n="direita" t={18} /></a>{ve('programa') && <BotaoIcone icone="fechar" rotulo="Não avisar dos territórios parados" onClick={() => calar('territorios')} />}</li>}
+            {nadaMeu && <li className="nada" data-linha="nada">{deles.length ? 'Nada à tua espera.' : 'Nada por tratar esta semana.'}</li>}
           </ul>
           {deles.length > 0 && <div className="com-outros">
             <h2>Com outras pessoas</h2>
@@ -163,6 +163,24 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
       {evento && <EditarEvento key={evento} id={evento} fechar={() => setEvento(undefined)} />}
       {n.ligacao === 'dentro' && eu && <NoInicio veOPrograma={ve('programa')} veOsLembretes={servico} />}
     </div>
+  )
+}
+
+/** Uma coisa para fazer. Primeiro vê-se o visto, e só depois é que a linha sai. */
+function PorFazer({ id, titulo, ajuda, fazer, children }: { id: string; titulo: string; ajuda: string; fazer: () => void; children: ReactNode }) {
+  const [feito, setFeito] = useState(false), falta = useRef<() => void>(undefined)
+  useEffect(() => {
+    if (!feito) return
+    falta.current = fazer
+    const acabar = () => { const f = falta.current; falta.current = undefined; f?.() }, t = setTimeout(acabar, parado() ? 0 : 420)
+    // Se a pessoa sair do ecrã antes disso, fica feito na mesma.
+    return () => { clearTimeout(t); acabar() }
+  }, [feito]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <li data-linha={id} className={feito ? 'ja-feito' : ''}>
+      <label><input type="checkbox" checked={feito} onChange={() => setFeito(!feito)} /><span>{titulo}<small>{ajuda}</small></span></label>
+      {children}
+    </li>
   )
 }
 

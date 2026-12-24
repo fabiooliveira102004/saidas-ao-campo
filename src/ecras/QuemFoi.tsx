@@ -9,7 +9,7 @@ import { entra, SAIDAS } from '../dados/participa'
 import type { Estado, Ida, Nome } from '../dados/tipos'
 import { Botao, dizer, Janela, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
-import type { Lugar } from './EscolherNome'
+import type { Lugar } from '../dados/previa'
 
 /** O que se sabe desta saída, em poucas palavras. Nada se ainda ninguém disse. */
 export const dizIda = (x: Ida | undefined, e: Pick<Estado, 'pessoas'>) => (!x ? '' : x.foi ? 'Foi' : x.quem ? `Não foi, foi ${textoNome(x.quem, e.pessoas)}` : x.ninguem ? 'Não foi ninguém' : 'Não foi. Falta dizer quem foi')
@@ -78,7 +78,7 @@ export function QuemFoi({ chave, lugar, fechar, emendar, naoFoi }: { chave: stri
 export function LinhaIda({ x, comDia, perguntar }: { x: PorConfirmar; comDia?: boolean; perguntar: (x: PorConfirmar) => void }) {
   const e = useEstado(), quem = textoNome(x.nome, e.pessoas), local = x.dia.locais[x.indice], l = oLugar(x), falta = x.ida && !x.ida.foi
   return (
-    <li className="ida">
+    <li className="ida" data-linha={l.saidaId + l.indice}>
       <span><b className={falta ? 'faltou' : ''}>{quem}</b><small>{[comDia && quandoE(x.dia.data), `às ${x.saida.hora}`, local].filter(Boolean).join(', ')}</small>{falta && <small className="no-lugar-de">{dizIda(x.ida, e).replace('Não foi, foi', 'Foi').replace('Não foi. ', '')}</small>}</span>
       <FoiOuNao quem={quem} ida={x.ida} foi={() => { gravar(x.chave, l, { foi: true }); if (comDia) dizer(`${quem} foi, no dia ${dizDia(x.dia.data)}.`, true) }} naoFoi={() => { if (!falta) gravar(x.chave, l, { foi: false }); perguntar(x) }} tirar={() => gravar(x.chave, l)} />
     </li>

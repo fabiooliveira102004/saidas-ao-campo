@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { aoMudar, desfazer } from '../dados/loja'
 import { Icone, type NomeIcone } from './Icone'
+import { parado, SUAVE } from './movimento'
 
 export function Botao({ icone, children, tipo = 'normal', ...r }: { icone?: NomeIcone; tipo?: 'forte' | 'normal' | 'leve' | 'perigo' } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
@@ -25,48 +26,124 @@ let janelas: HTMLDialogElement[] = []
 const aoAbrir = new Set<() => void>()
 const porJanelas = (l: HTMLDialogElement[]) => { janelas = l; aoAbrir.forEach((f) => f()) }
 
-/** Janela. No telemóvel sobe de baixo, no computador aparece ao centro. */
 /** Abre por cima de tudo. O foco fica na janela e não no X, que no iPhone aparecia com uma moldura, como se estivesse escolhido. */
 export function abrirPorCima(d: HTMLDialogElement) { if (!d.open) d.showModal(); d.focus() }
 
-export function Janela({ titulo, sub, fechar, children, rodape, larga, fim, antes }: { titulo: string; sub?: string; fechar: () => void; children: ReactNode; rodape?: ReactNode; larga?: boolean; /** null tira o botão Concluído. */ fim?: null; /** Corre antes de fechar. Se devolver false a janela fica aberta. */ antes?: () => Promise<boolean> | boolean }) {
-  const ref = useRef<HTMLDialogElement>(null)
+/** Onde se abrem as janelas quando há espaço ao lado do que se está a ver. Sem isto abrem por cima. */
+export const AoLado = createContext<HTMLElement | null>(null)
+interface Painel { el: HTMLElement; /** Falso se a pessoa ainda tem de responder a alguma coisa. */ sair: (logo?: boolean) => Promise<boolean> }
+let paineis: Painel[] = []
+const aoMudarPaineis = new Set<() => void>()
+const porPaineis = (l: Painel[]) => { paineis = l; aoMudarPaineis.forEach((f) => f()) }
+export const useHaPainel = () => useSyncExternalStore((f) => { aoMudarPaineis.add(f); return () => aoMudarPaineis.delete(f) }, () => paineis.length > 0)
+/** Fecha o que está aberto ao lado, para se abrir outra coisa no lugar. Guarda primeiro o que houver por guardar. */
+export async function largarPaineis() {
+  for (const p of [...paineis].reverse()) if (!(await p.sair(true))) return false
+  return true
+}
+
+/** Quando se fechou a última. Uma janela que vem logo a seguir a outra toma o lugar dela, sem o fundo piscar. */
+let fechou = 0
+const noTelemovel = () => matchMedia('(max-width: 719px)').matches
+
+/** Janela. No telemóvel sobe de baixo, no computador aparece ao centro ou, no programa, ao lado da folha. */
+export function Janela({ titulo, sub, fechar, children, rodape, larga, fim, antes, vista }: { titulo: string; sub?: string; fechar: () => void; children: ReactNode; rodape?: ReactNode; larga?: boolean; /** null tira o botão Concluído. */ fim?: null; /** Corre antes de fechar. Se devolver false a janela fica aberta. */ antes?: () => Promise<boolean> | boolean; /** O que fica sempre à vista enquanto se percorre o resto. */ vista?: ReactNode }) {
+  const lado = useContext(AoLado)
+  const ref = useRef<HTMLElement>(null)
   const premiuFora = useRef(false)
-  useEffect(() => {
-    const d = ref.current!
-    abrirPorCima(d)
-    porJanelas([...janelas, d])
-    return () => porJanelas(janelas.filter((x) => x !== d))
-  }, [])
-  const sair = async () => {
+  const sair = async (logo = false) => {
     // Há campos que só gravam quando se sai deles. Com a tecla Escape a janela fechava antes disso.
     if (ref.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
-    if (antes && !(await antes())) return
+    if (antes && !(await antes())) { if (ref.current) ref.current.style.transform = ''; return false }
     const d = ref.current
-    if (!d || matchMedia('(prefers-reduced-motion: reduce)').matches) return fechar()
+    if (!d || logo || parado()) { fechar(); return true }
     d.classList.add('a-sair')
-    setTimeout(fechar, 150)
+    d.style.transform = ''
+    setTimeout(fechar, !lado && noTelemovel() ? 210 : 150)
+    return true
   }
+  const agora = useRef(sair)
+  agora.current = sair
+  useEffect(() => {
+    const d = ref.current!, veio = document.activeElement
+    d.classList.toggle('seguida', performance.now() - fechou < 80)
+    const tecla = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape' || ev.defaultPrevented || paineis.at(-1)?.el !== d || document.querySelector('dialog[open]')) return
+      if (ev.target instanceof HTMLInputElement && ev.target.type === 'search' && ev.target.value) return
+      ev.preventDefault()
+      void agora.current()
+    }
+    if (d instanceof HTMLDialogElement) { abrirPorCima(d); porJanelas([...janelas, d]) }
+    else { d.focus({ preventScroll: true }); porPaineis([...paineis, { el: d, sair: (logo) => agora.current(logo) }]); document.addEventListener('keydown', tecla) }
+    return () => {
+      fechou = performance.now()
+      if (d instanceof HTMLDialogElement) porJanelas(janelas.filter((x) => x !== d))
+      else { porPaineis(paineis.filter((x) => x.el !== d)); document.removeEventListener('keydown', tecla) }
+      // Volta-se ao botão de onde se veio, para quem usa o teclado não recomeçar do princípio da página.
+      if (veio instanceof HTMLElement && veio.isConnected && veio.matches('button, a') && (!document.activeElement || document.activeElement === document.body)) veio.focus({ preventScroll: true })
+    }
+  }, [lado])
+  /** No telemóvel puxa-se a janela para baixo pelo topo, como nas outras apps. */
+  const puxar = (ev: React.PointerEvent) => {
+    const d = ref.current
+    if (!d || lado || ev.pointerType === 'mouse' || !noTelemovel() || (ev.target as Element).closest('button')) return
+    const y0 = ev.clientY, t0 = ev.timeStamp
+    let y = 0
+    const mover = (m: PointerEvent) => { y = Math.max(0, m.clientY - y0); d.style.transition = 'none'; d.style.transform = `translateY(${y}px)` }
+    const largar = (m: PointerEvent) => {
+      removeEventListener('pointermove', mover); removeEventListener('pointerup', largar); removeEventListener('pointercancel', largar)
+      d.style.transition = ''
+      if (m.type === 'pointerup' && (y > 120 || (y > 30 && y / (m.timeStamp - t0) > .55))) void sair()
+      else d.style.transform = ''
+    }
+    addEventListener('pointermove', mover); addEventListener('pointerup', largar); addEventListener('pointercancel', largar)
+  }
+  const dentro = (
+    <div className="janela-dentro">
+      <header onPointerDown={puxar}>
+        <div>
+          <h2>{titulo}</h2>
+          {sub && <p>{sub}</p>}
+        </div>
+        <BotaoIcone icone="fechar" rotulo="Fechar" onClick={() => void sair()} />
+      </header>
+      {vista}
+      <div className="janela-corpo">{children}</div>
+      {(rodape || fim !== null) && <footer>{rodape}{fim !== null && <Botao tipo="forte" onClick={() => void sair()}>Concluído</Botao>}</footer>}
+    </div>
+  )
+  if (lado) return createPortal(<section ref={ref} role="dialog" className="painel" aria-label={titulo} tabIndex={-1}>{dentro}</section>, lado)
   return (
     <dialog
-      ref={ref} className={`janela ${larga ? 'larga' : ''}`} aria-label={titulo} tabIndex={-1}
+      ref={ref as React.RefObject<HTMLDialogElement>} className={`janela ${larga ? 'larga' : ''} ${vista ? 'com-vista' : ''}`} aria-label={titulo} tabIndex={-1}
       onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); void sair() }}
       onPointerDown={(e) => { premiuFora.current = e.target === e.currentTarget }}
       onClick={(e) => { if (e.target === e.currentTarget && premiuFora.current) void sair() }}
     >
-      <div className="janela-dentro">
-        <header>
-          <div>
-            <h2>{titulo}</h2>
-            {sub && <p>{sub}</p>}
-          </div>
-          <BotaoIcone icone="fechar" rotulo="Fechar" onClick={() => void sair()} />
-        </header>
-        <div className="janela-corpo">{children}</div>
-        {(rodape || fim !== null) && <footer>{rodape}{fim !== null && <Botao tipo="forte" onClick={() => void sair()}>Concluído</Botao>}</footer>}
-      </div>
+      {dentro}
     </dialog>
   )
+}
+
+/** Abre e fecha com a altura a acompanhar. O que está por baixo desce e sobe devagar, em vez de saltar. */
+export function Abre({ aberto, className, children }: { aberto: boolean; className?: string; children: ReactNode }) {
+  const [fica, setFica] = useState(aberto)
+  const ref = useRef<HTMLDivElement>(null), era = useRef(aberto), anima = useRef<Animation>(undefined), ultimo = useRef(children)
+  if (aberto) ultimo.current = children
+  if (aberto && !fica) setFica(true)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (era.current === aberto || !el) return
+    era.current = aberto
+    const de = anima.current ? el.getBoundingClientRect().height : aberto ? 0 : el.offsetHeight
+    anima.current?.cancel()
+    anima.current = undefined
+    if (parado()) { setFica(aberto); return }
+    const a = el.animate([{ height: `${de}px`, opacity: aberto ? 0 : 1, overflow: 'clip' }, { height: `${aberto ? el.offsetHeight : 0}px`, opacity: aberto ? 1 : 0, overflow: 'clip' }], { duration: aberto ? 260 : 200, easing: SUAVE, fill: aberto ? 'none' : 'forwards' })
+    anima.current = a
+    a.onfinish = () => { anima.current = undefined; if (!aberto) setFica(false) }
+  }, [aberto, fica])
+  return fica || aberto ? <div ref={ref} className={className} inert={!aberto}>{ultimo.current}</div> : null
 }
 
 export function Campo({ rotulo, ajuda, children }: { rotulo: string; ajuda?: string; children: ReactNode }) {
@@ -94,7 +171,7 @@ export function Secao({ titulo, resumo, aberta, alternar, children }: { titulo: 
   return (
     <div className={`secao ${aberta ? 'aberta' : ''}`}>
       <button type="button" aria-expanded={aberta} onClick={alternar}><span><strong>{titulo}</strong>{!aberta && resumo && <small>{resumo}</small>}</span><Icone n="baixo" t={20} /></button>
-      {aberta && <div className="secao-dentro">{children}</div>}
+      <Abre aberto={aberta}><div className="secao-dentro">{children}</div></Abre>
     </div>
   )
 }
@@ -119,20 +196,28 @@ export function Opcoes<T extends string | number>({ opcoes, ativas, escolher, ro
   )
 }
 
-interface Mensagem { id: number; texto: string; desfaz: boolean }
-let mensagem: Mensagem | null = null
+interface Mensagem { id: number; texto: string; desfaz: boolean; aSair?: boolean }
+let mensagem: Mensagem | null = null, numero = 0
 let relogio: ReturnType<typeof setTimeout>
 const ouvintes = new Set<() => void>()
 const avisarTodos = () => ouvintes.forEach((f) => f())
+/** Desaparece devagar. Se entretanto chegar outra mensagem, é essa que fica. */
+function tirarRecado() {
+  if (!mensagem || mensagem.aSair) return
+  const { id } = mensagem
+  mensagem = { ...mensagem, aSair: true }
+  avisarTodos()
+  setTimeout(() => { if (mensagem?.id === id) { mensagem = null; avisarTodos() } }, 180)
+}
 export function dizer(texto: string, desfaz = false) {
-  mensagem = { id: Date.now(), texto, desfaz }
+  mensagem = { id: ++numero, texto, desfaz }
   clearTimeout(relogio)
-  relogio = setTimeout(() => { mensagem = null; avisarTodos() }, desfaz ? 7000 : 4000)
+  relogio = setTimeout(tirarRecado, desfaz ? 7000 : 4000)
   avisarTodos()
 }
 
 // O Desfazer do aviso é para aquilo que ele diz. Se entretanto se mudou outra coisa, o aviso sai.
-aoMudar(() => { if (mensagem?.desfaz) { mensagem = null; avisarTodos() } })
+aoMudar(() => { if (mensagem?.desfaz) tirarRecado() })
 
 export function Recado() {
   const m = useSyncExternalStore((f) => { ouvintes.add(f); return () => ouvintes.delete(f) }, () => mensagem)
@@ -140,9 +225,9 @@ export function Recado() {
   const zona = (
     <div className={`recado-zona ${dentro ? 'em-janela' : ''}`} role="status" aria-live="polite">
       {m && (
-        <div className="recado" key={m.id}>
+        <div className={`recado ${m.aSair ? 'a-sair' : ''}`} key={m.id}>
           <span>{m.texto}</span>
-          {m.desfaz && <button type="button" onClick={() => { desfazer(); mensagem = null; avisarTodos() }}>Desfazer</button>}
+          {m.desfaz && <button type="button" disabled={m.aSair} onClick={() => { desfazer(); tirarRecado() }}>Desfazer</button>}
         </div>
       )}
     </div>
