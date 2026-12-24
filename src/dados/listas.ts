@@ -1,4 +1,4 @@
-import { lerAceite, lerCargo, lerEncontro, lerEscala, lerEvento, lerGrupo, lerLimite, lerLocal, lerPausa, lerResposta, lerReuniao, lerSaidaFeriados, lerTarefa, lerTerritorio, lerTurno, lerVisita } from './leitores'
+import { lerAceite, lerCargo, lerDiscurso, lerEncontro, lerEscala, lerEvento, lerGrupo, lerLimite, lerLocal, lerOrador, lerPausa, lerResposta, lerReuniao, lerSaidaFeriados, lerTarefa, lerTerritorio, lerTurno, lerVisita } from './leitores'
 
 /**
  * As listas do estado. Cada linha diz o nome do registo no servidor, o campo do Estado onde vive e a função que lê um
@@ -22,5 +22,7 @@ export const LISTAS = {
   encontro: { campo: 'encontros', ler: lerEncontro },
   aceite: { campo: 'aceites', ler: lerAceite },
   limite: { campo: 'limites', ler: lerLimite },
+  orador: { campo: 'oradores', ler: lerOrador },
+  discurso: { campo: 'discursos', ler: lerDiscurso },
 } as const
 export type Campo = (typeof LISTAS)[keyof typeof LISTAS]['campo']

@@ -228,7 +228,7 @@ export interface Encontro {
   tipo: TipoReuniao
   /** A leitura da semana, por exemplo Ezequiel 7 e 8. */
   leitura?: string
-  /** Números dos cânticos, por ordem. */
+  /** O do princípio, o do meio e o do fim. Um que ainda não se saiba fica vazio no seu lugar. */
   canticos: string[]
   partes: Designacao[]
   evitar?: string[]
@@ -237,6 +237,35 @@ export interface Encontro {
 }
 /** O que cada um respondeu sobre a sua parte numa reunião. */
 export interface Aceite { id: string; encontro: string; parte: string; /** 0 é quem faz, 1 é quem ajuda. */ lado: number; pessoa: string; pode: boolean; data?: string }
+/** Alguém de outra congregação que se pode convidar para o discurso público. */
+export interface Orador {
+  id: string
+  nome: string
+  congregacao?: string
+  /** Nunca chega a quem só vê o programa. */
+  telefone?: string
+  /** Os discursos que tem preparados, como quem os escreveu quis. */
+  temas: string[]
+  /** Em que fins de semana do mês costuma poder, de 1 a 5. Vazio é qualquer um. */
+  semanas: number[]
+  /** Quando não pode. */
+  fora: Ausencia[]
+  /** A última vez que veio, se foi antes de se marcar aqui. */
+  veio?: string
+  nota?: string
+}
+/**
+ * Quem faz o discurso público num fim de semana. O id é a segunda-feira, por isso só há um. Marca-se com meses de avanço,
+ * antes de haver o programa dessa reunião, e ele acompanha o que estiver aqui.
+ */
+export interface Discurso {
+  id: string
+  orador?: string
+  /** Quando é alguém da congregação, ou um nome escrito só desta vez. */
+  quem?: Nome
+  tema?: string
+  confirmado: boolean
+}
 /** Uma indicação que só veem os anciãos e quem administra a app, e que o algoritmo respeita. Vazia de razões, diz só o que evitar. */
 export interface Limite {
   id: string
@@ -318,5 +347,7 @@ export interface Estado {
   encontros: Encontro[]
   aceites: Aceite[]
   limites: Limite[]
+  oradores: Orador[]
+  discursos: Discurso[]
   ultimaCopia?: string
 }

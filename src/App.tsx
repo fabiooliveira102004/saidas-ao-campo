@@ -12,6 +12,7 @@ import { Inicio, Porta } from './ecras/Inicio'
 import { Lembretes } from './ecras/Lembretes'
 import { Meses } from './ecras/Meses'
 import { AsMinhas, grupoDoMeu, Meu, useMeu } from './ecras/Meu'
+import { Oradores } from './ecras/Oradores'
 import { Pessoas } from './ecras/Pessoas'
 import { Programa } from './ecras/Programa'
 import { Publico } from './ecras/Publico'
@@ -35,6 +36,7 @@ const ECRAS: Record<Ecra, ComponentType<DoEcra>> = {
   inicio: Inicio, programa: Programa, pessoas: Pessoas, semana: Horario, eventos: Eventos, folha: AspetoFolha, grupos: Grupos, territorios: Territorios, publico: Publico, lembretes: Lembretes, escalas: Escalas,
   reunioes: () => <Reunioes />,
   designacoes: () => <AsMinhas />,
+  oradores: () => <Oradores />,
   conta: () => <ContaEu />,
   contas: () => <PaginaContas />,
   meses: ({ abrirMes }) => <Meses abrir={abrirMes} />,

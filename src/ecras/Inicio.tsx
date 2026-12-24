@@ -7,7 +7,8 @@ import { entra, SAIDAS } from '../dados/participa'
 import { useNuvem } from '../dados/nuvem'
 import { diferencas, situacao } from '../dados/publicar'
 import { DAS_DESIGNACOES, DO_SERVICO, DOS_TERRITORIOS, donoDaTarefa, donoDoCargo, eMeu, type Dono } from '../dados/responsavel'
-import { reunioesPorTratar } from '../dados/reunioes'
+import { discursosPorTratar } from '../dados/oradores'
+import { reunioesPorTratar, type PorTratar } from '../dados/reunioes'
 import { dataParaVisita, grupoSeguinte, marcarTarefa, mesATratar, proximaVisita, proximos, situacaoTerritorio, tarefasDoMes } from '../dados/servico'
 import { emBaixo, podeVer, ROTAS, ir, usePode, type Ecra } from '../rotas'
 import { Botao, BotaoIcone, dizer, useLargo } from '../ui/base'
@@ -17,6 +18,7 @@ import { EditarLembrete } from './EditarLembrete'
 import { EditarEvento, LinhaEvento } from './Eventos'
 import { NoInicio } from './Meu'
 import { QuemDirige } from './QuemDirige'
+import { abrirDiscurso } from './Oradores'
 import { abrirReuniao } from './Reunioes'
 import { ConfirmarIdas, LinhaIda, porDizer, QuemFoi } from './QuemFoi'
 import { novoId } from '../dados/calendario'
@@ -51,7 +53,8 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   const doServico = donoDoCargo(e, DO_SERVICO), dosTerritorios = donoDoCargo(e, DOS_TERRITORIOS)
   const servicoMeu = eMeu(doServico, eu), territoriosMeus = eMeu(dosTerritorios, eu)
   const fazReunioes = usePode('designacoes'), dasReunioes = donoDoCargo(e, DAS_DESIGNACOES), reunioesMinhas = eMeu(dasReunioes, eu)
-  const reunioes = useMemo(() => (fazReunioes ? reunioesPorTratar(e, hoje) : []), [e, hoje, fazReunioes])
+  const reunioes = useMemo(() => (fazReunioes ? [...reunioesPorTratar(e, hoje), ...discursosPorTratar(e, hoje)] : []), [e, hoje, fazReunioes])
+  const abrirPorTratar = (r: PorTratar) => (r.discurso ? abrirDiscurso(r.semana) : abrirReuniao(r.semana, r.tipo))
 
   const passos: { feito: boolean; texto: string; mau?: boolean }[] = [
     { feito: !!mes, texto: mes ? `${mes.dias.length} dias criados pelo horário` : 'Criar os dias pelo horário' },
@@ -83,7 +86,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   }
   const textoIdas = idas.length === 1 ? '1 saída por confirmar' : `${idas.length} saídas por confirmar`
   if (!servicoMeu && idas.length) deles.push({ dono: doServico!, texto: 'Dizer quem foi às saídas', ajuda: textoIdas, abrir: () => setQuemFoi('todas') })
-  if (reunioes.length && !calado('reunioes') && !reunioesMinhas) for (const r of reunioes) deles.push({ dono: dasReunioes!, texto: r.texto, ajuda: r.ajuda, mau: r.mau, abrir: () => abrirReuniao(r.semana, r.tipo) })
+  if (reunioes.length && !calado('reunioes') && !reunioesMinhas) for (const r of reunioes) deles.push({ dono: dasReunioes!, texto: r.texto, ajuda: r.ajuda, mau: r.mau, abrir: () => abrirPorTratar(r) })
   if (!servicoMeu) for (const v of chegam) deles.push({ dono: doServico!, texto: `Preparar, ${v.nome}`, ajuda: `${daqui(v, hoje)}, ${dizerQuando(v)}`, abrir: () => setEvento(v.id) })
   for (const x of tarefas) if (!eMeu(x.dono, eu)) deles.push({ dono: x.dono!, texto: x.tarefa.titulo, ajuda: x.quando, abrir: () => setLembrete(x.tarefa.id) })
   if (parados.length && !territoriosMeus) deles.push({ dono: dosTerritorios!, texto: textoParados, ajuda: 'Há mais de quatro meses com a mesma pessoa', abrir: () => ir('territorios') })
@@ -130,7 +133,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
         {(ve('programa') || ve('lembretes') || ve('territorios') || fazReunioes) && <section>
           <div className="titulo-com-botao"><h2>A tratar</h2>{ve('lembretes') && <Botao icone="mais" onClick={() => setLembrete('')}>Lembrete</Botao>}</div>
           <ul className="tratar" ref={aTratar}>
-            {asReunioes.map((r) => <li key={r.semana + r.tipo} data-linha={r.semana + r.tipo}><button type="button" className="do-evento" onClick={() => abrirReuniao(r.semana, r.tipo)}><span>{r.texto}<small className={r.mau ? 'a-mal' : ''}>{r.ajuda}</small></span><Icone n="direita" t={18} /></button></li>)}
+            {asReunioes.map((r) => <li key={r.semana + r.tipo + (r.discurso ?? '')} data-linha={r.semana + r.tipo + (r.discurso ?? '')}><button type="button" className="do-evento" onClick={() => abrirPorTratar(r)}><span>{r.texto}<small className={r.mau ? 'a-mal' : ''}>{r.ajuda}</small></span><Icone n="direita" t={18} /></button></li>)}
             {minhas.map((t) => (
               <PorFazer key={t.tarefa.id} id={t.tarefa.id} titulo={t.tarefa.titulo} ajuda={t.quando} fazer={() => { mudar((x) => marcarTarefa(x.tarefas.find((y) => y.id === t.tarefa.id)!, hoje.slice(0, 7), true)); dizer('Feito.', true) }}>
                 <BotaoIcone icone="editar" rotulo={`Mudar ${t.tarefa.titulo}`} onClick={() => setLembrete(t.tarefa.id)} />

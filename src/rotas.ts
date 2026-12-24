@@ -15,6 +15,7 @@ const TODAS = [
   { v: 'programa', t: 'Saídas', i: 'programa', zona: 'topo', ajuda: 'Quem dirige em cada dia do mês', precisa: ['programa'] },
   { v: 'reunioes', t: 'Reuniões', i: 'reuniao', zona: 'topo', ajuda: 'O programa de cada semana e quem faz cada parte' },
   { v: 'designacoes', t: 'Designações', i: 'designacao', zona: 'topo', ajuda: 'As tuas, para aceitar ou recusar', soComConta: true },
+  { v: 'oradores', t: 'Oradores', i: 'orador', zona: 'topo', podeSair: true, ajuda: 'Quem convidar para os discursos e quando vem', precisa: ['designacoes'] },
   { v: 'pessoas', t: 'Pessoas', i: 'pessoas', zona: 'topo', podeSair: true, ajuda: 'Lista, cargos e quando podem', precisa: ['pessoas', 'programa'] },
   { v: 'grupos', t: 'Grupos', i: 'grupos', zona: 'servico', ajuda: 'Quem está em cada um, e as visitas', precisa: ['pessoas', 'servico'] },
   { v: 'territorios', t: 'Territórios', i: 'territorio', zona: 'servico', ajuda: 'Quem tem cada um e há quanto tempo', precisa: ['territorios'] },

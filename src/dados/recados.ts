@@ -1,7 +1,7 @@
 import { deIso, DIAS, MESES } from './calendario'
 import { textoNome, vazio } from './distribuir'
 import { papelDe } from './papeis'
-import { dizerLado, porSeccao, postosDe, respostaEm, tituloDaParte, type Estado3 } from './reunioes'
+import { canticoEm, dizerLado, linhasDe, postosDe, respostaEm, tituloDaParte, type Estado3 } from './reunioes'
 import { temWhatsApp } from './telefone'
 import type { Encontro, Estado } from './tipos'
 
@@ -31,10 +31,10 @@ export function recadosDaReuniao(e: Estado, x: Encontro, link?: string): Recado[
 export function textoDaReuniao(e: Pick<Estado, 'pessoas'>, x: Encontro, quando: { data: string; hora: string; local: string }): string {
   const nome = (n: { d?: string; t?: string }) => (vazio(n) ? 'Por escolher' : textoNome(n, e.pessoas))
   const l = [`*Reunião de ${diaDaReuniao(quando.data)}*`, [quando.hora && `Às ${quando.hora}`, quando.local].filter(Boolean).join(', '), x.leitura && `Leitura da semana, ${x.leitura}`].filter(Boolean) as string[]
-  for (const s of porSeccao(x)) {
+  for (const s of linhasDe(x)) {
     l.push('')
     if (s.t) l.push(`*${s.t}*`)
-    for (const p of s.partes) l.push(`${tituloDaParte(p)}${p.onde ? `, ${p.onde}` : ''} - ${[nome(p.quem), p.com && !(papelDe(p.papel).par === 'Ajudante' && vazio(p.com)) ? nome(p.com) : ''].filter(Boolean).join(' e ')}`)
+    for (const { parte: p, cantico } of s.linhas) l.push(p === undefined ? `Cântico ${canticoEm(x, cantico!)}` : `${tituloDaParte(p)}${p.onde ? `, ${p.onde}` : ''} - ${[nome(p.quem), p.com && !(papelDe(p.papel).par === 'Ajudante' && vazio(p.com)) ? nome(p.com) : ''].filter(Boolean).join(' e ')}`)
   }
   return l.join('\n')
 }

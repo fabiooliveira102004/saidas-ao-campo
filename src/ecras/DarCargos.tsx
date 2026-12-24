@@ -23,10 +23,10 @@ export function EtiquetasCargos({ pessoa, sem }: { pessoa: Pessoa; /** O que já
 }
 
 /** Toda a gente à vista, para marcar uma atrás da outra. */
-export function TocarEmQuem({ titulo, cor, tem, tocar, info }: { titulo: string; cor: Cor; tem: (p: Pessoa) => boolean; tocar: (id: string) => void; info: (p: Pessoa) => ReactNode }) {
+export function TocarEmQuem({ titulo, cor, tem, tocar, info, so }: { titulo: string; cor: Cor; /** Só estas pessoas. */ so?: (p: Pessoa) => boolean; tem: (p: Pessoa) => boolean; tocar: (id: string) => void; info: (p: Pessoa) => ReactNode }) {
   const e = useEstado()
   const [procura, setProcura] = useState('')
-  const gente = [...e.pessoas].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), n = gente.filter(tem).length
+  const gente = e.pessoas.filter((p) => !so || so(p)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), n = gente.filter(tem).length
   return (
     <div className="dar-a" data-cor={cor}>
       <h3 aria-live="polite">{titulo}<small>{n === 1 ? '1 pessoa' : `${n} pessoas`}</small></h3>

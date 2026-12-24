@@ -2,7 +2,7 @@ import { deIso, DIAS, inicioSemana, MESES, novoId, somarDias } from './calendari
 import { textoNome, vazio } from './distribuir'
 import { eventoNaReuniao, reunioesEm } from './horario'
 import { papelDe, SECCOES, type Seccao } from './papeis'
-import type { Aceite, Designacao, Encontro, Estado, Nome, Reuniao, TipoReuniao } from './tipos'
+import type { Aceite, Designacao, Discurso, Encontro, Estado, Nome, Orador, Reuniao, TipoReuniao } from './tipos'
 
 /*
  * O programa das reuniões. Cada semana tem uma reunião do meio e uma do fim, e o dia e a hora vêm do horário da
@@ -50,11 +50,35 @@ const PARTES: Record<TipoReuniao, () => Designacao[]> = {
 const soLugar = (d: Designacao): Designacao => ({ ...parte(d.papel), ...(d.onde && { onde: d.onde }), ...(!d.com && { com: undefined }) })
 const semVazias = (d: Designacao): Designacao => { if (!d.com) delete d.com; return d }
 
+export const DISCURSO = 'discurso-publico'
+/** Escreve no programa quem está marcado para o discurso público, com o tema e a congregação de onde vem. */
+export function escreverDiscurso(p: Designacao, d: Discurso | undefined, oradores: Orador[]) {
+  const o = oradores.find((x) => x.id === d?.orador)
+  p.quem = o ? { t: o.nome } : { ...d?.quem }
+  if (d?.tema) p.titulo = d.tema; else delete p.titulo
+  // Uma nota escrita à mão fica. A que veio de um orador sai com ele.
+  if (o?.congregacao) p.nota = o.congregacao; else if (o || oradores.some((y) => y.congregacao === p.nota)) delete p.nota
+}
+
 /** As partes de uma reunião nova. A equipa é a da última vez, porque cada congregação tem os seus postos. */
-export function encontroNovo(e: Pick<Estado, 'encontros'>, semana: string, tipo: TipoReuniao): Encontro {
+export function encontroNovo(e: Pick<Estado, 'encontros' | 'discursos' | 'oradores'>, semana: string, tipo: TipoReuniao): Encontro {
   const antes = e.encontros.filter((x) => x.semana <= semana && x.partes.some((p) => papelDe(p.papel).equipa)).sort((a, b) => b.semana.localeCompare(a.semana) || Number(b.tipo === tipo) - Number(a.tipo === tipo))[0]
   const equipa = antes ? antes.partes.filter((p) => papelDe(p.papel).equipa).map(soLugar) : [...EQUIPA.map((p) => parte(p)), parte('indicador', { onde: 'Entrada' }), parte('indicador', { onde: 'Auditório' })]
-  return { id: idEncontro(semana, tipo), semana, tipo, canticos: [], partes: [...PARTES[tipo](), ...equipa].map(semVazias) }
+  const x: Encontro = { id: idEncontro(semana, tipo), semana, tipo, canticos: [], partes: [...PARTES[tipo](), ...equipa].map(semVazias) }
+  const d = tipo === 'fim' && e.discursos.find((y) => y.id === semana), p = d && x.partes.find((y) => y.papel === DISCURSO)
+  if (d && p) escreverDiscurso(p, d, e.oradores)
+  return x
+}
+
+/** Os três cânticos de cada reunião, e a secção onde se canta cada um. */
+export const CANTICOS: Record<TipoReuniao, { t: string; curto: string; seccao: Seccao }[]> = {
+  meio: [{ t: 'Cântico inicial', curto: 'Início', seccao: 'abertura' }, { t: 'Cântico do meio', curto: 'Meio', seccao: 'vida' }, { t: 'Cântico final', curto: 'Fim', seccao: 'fecho' }],
+  fim: [{ t: 'Cântico inicial', curto: 'Início', seccao: 'abertura' }, { t: 'Cântico antes do estudo', curto: 'Antes do estudo', seccao: 'sentinela' }, { t: 'Cântico final', curto: 'Fim', seccao: 'fecho' }],
+}
+export const canticoEm = (x: Pick<Encontro, 'canticos'>, i: number) => x.canticos[i]?.trim() ?? ''
+export function porCantico(x: Encontro, i: number, v: string) {
+  const l = CANTICOS[x.tipo].map((_, j) => (j === i ? v.trim() : (x.canticos[j] ?? '')))
+  x.canticos = l.some(Boolean) ? l : []
 }
 
 export const tituloDaParte = (d: Designacao) => d.titulo ?? papelDe(d.papel).t
@@ -64,6 +88,18 @@ export const dizerLado = (d: Designacao, lado: number) => (lado === 1 ? `${papel
 /** As partes pela ordem em que acontecem, arrumadas por secção. As da equipa ficam no fim. */
 export function porSeccao(x: Encontro): { v: Seccao; t: string; partes: Designacao[] }[] {
   return SECCOES.map((s) => ({ ...s, partes: x.partes.filter((p) => papelDe(p.papel).seccao === s.v) })).filter((s) => s.partes.length)
+}
+export type Linha = { parte: Designacao; cantico?: undefined } | { parte?: undefined; cantico: number }
+/** O programa como se lê, com cada cântico no sítio onde se canta. `todos` mostra também os que ainda não se escolheram. */
+export function linhasDe(x: Encontro, todos = false): { v: Seccao; t: string; linhas: Linha[] }[] {
+  const com = porSeccao(x)
+  return SECCOES.map((s) => {
+    const partes: Linha[] = (com.find((y) => y.v === s.v)?.partes ?? []).map((parte) => ({ parte })), i = CANTICOS[x.tipo].findIndex((c) => c.seccao === s.v)
+    if (i < 0 || !(canticoEm(x, i) || (todos && partes.length))) return { ...s, linhas: partes }
+    // No princípio canta-se antes da oração, e nas outras secções é o cântico que as abre.
+    const oracao = partes.findIndex((l) => l.parte?.papel === 'oracao-inicial'), onde = s.v !== 'abertura' ? 0 : oracao < 0 ? partes.length : oracao
+    return { ...s, linhas: [...partes.slice(0, onde), { cantico: i }, ...partes.slice(onde)] }
+  }).filter((s) => s.linhas.length)
 }
 /** Onde entra uma parte nova, para ficar a seguir às da mesma secção. */
 export function juntarParte(x: Encontro, papel: string, mais: Partial<Designacao> = {}): Designacao {
@@ -105,7 +141,7 @@ export function contasDe(e: Pick<Estado, 'aceites'>, x: Encontro): Contas {
   return c
 }
 
-export interface PorTratar { semana: string; tipo: TipoReuniao; texto: string; ajuda: string; mau?: boolean }
+export interface PorTratar { semana: string; tipo: TipoReuniao; texto: string; ajuda: string; mau?: boolean; /** É dos oradores, e trata-se no ecrã deles. */ discurso?: boolean }
 /** O que falta nas próximas reuniões, para o Início de quem as faz. Só começa quando a congregação já usa isto. */
 export function reunioesPorTratar(e: Estado, hoje: string): PorTratar[] {
   if (!e.encontros.length) return []

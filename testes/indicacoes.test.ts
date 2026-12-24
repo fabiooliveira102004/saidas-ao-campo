@@ -19,7 +19,7 @@ const { SALTAR, verificarReuniao } = await import('../src/dados/designar')
 function comecar(): { e: Estado; x: Encontro } {
   const e = estadoVazio()
   const grupo = (n: number, nome: string, cargos: string[], sexo: Sexo) => Array.from({ length: n }, (_, i) => novaPessoa(`${nome}${i}`, { id: `${nome}${i}`, cargos, sexo }))
-  e.pessoas = [...grupo(6, 'anciao', ['anciao'], 'h'), ...grupo(6, 'servo', ['servo'], 'h'), ...grupo(12, 'irmao', [], 'h'), ...grupo(10, 'irma', [], 'm')]
+  e.pessoas = [...grupo(6, 'anciao', ['anciao'], 'h'), ...grupo(6, 'servo', ['servo'], 'h'), ...grupo(12, 'irmao', ['som', 'palco', 'microfones', 'indicador'], 'h'), ...grupo(10, 'irma', [], 'm')]
   return { e, x: encontroNovo(e, '2027-01-04', 'meio') }
 }
 const nomes = (x: Encontro) => postosDe(x).map((p) => p.nome.d)

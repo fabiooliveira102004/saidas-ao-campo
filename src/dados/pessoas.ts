@@ -42,6 +42,7 @@ function lugaresPorVir(e: Estado, id: string, hoje: string) {
   return [
     ...partes.filter((p) => p.nome.d === id).map((p) => ({ data: p.data, largar: () => porNome(p.parte, p.lado, {}) })),
     ...listas.flatMap(({ data, nomes }) => nomes.flatMap((n, i) => (n.d === id ? [{ data, largar: () => { nomes[i] = {} } }] : []))),
+    ...e.discursos.filter((d) => d.quem?.d === id && somarDias(d.id, 6) >= hoje && !e.encontros.some((x) => x.semana === d.id && x.tipo === 'fim')).map((d) => ({ data: somarDias(d.id, 6), largar: () => { e.discursos = e.discursos.filter((x) => x !== d) } })),
     // Num turno não há lugares marcados. Vai quem vai.
     ...e.turnos.filter((t) => t.data >= hoje && t.nomes.some((n) => n.d === id)).map((t) => ({ data: t.data, largar: () => { t.nomes = t.nomes.filter((n) => n.d !== id) } })),
   ]
@@ -56,6 +57,7 @@ export function tirarPessoa(e: Estado, id: string, hoje = paraIso(new Date())) {
   const p = e.pessoas.find((x) => x.id === id)
   if (!p) return
   for (const l of lugaresPorVir(e, id, hoje)) l.largar()
+  e.discursos = e.discursos.filter((d) => d.quem?.d !== id || somarDias(d.id, 6) < hoje)
   trocarNomes(e, (n) => (n.d === id ? { t: p.nome } : n))
   e.pessoas = e.pessoas.filter((x) => x.id !== id)
   e.respostas = e.respostas.filter((r) => r.pessoa !== id)

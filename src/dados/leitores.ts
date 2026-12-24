@@ -2,7 +2,7 @@ import { novoId } from './calendario'
 import { TODOS_ACESSOS } from './cargos'
 import { CORES } from './cores'
 import { SAIDAS } from './participa'
-import type { Aceite, Ausencia, Cargo, ConfigFolha, Designacao, Dia, DiaSemana, Encontro, Escala, Evento, Grupo, Ida, Limite, Local, Mes, Nome, Opcoes, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita } from './tipos'
+import type { Aceite, Ausencia, Cargo, ConfigFolha, Designacao, Dia, DiaSemana, Discurso, Encontro, Escala, Evento, Grupo, Ida, Limite, Local, Mes, Nome, Opcoes, Orador, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita } from './tipos'
 
 /*
  * Tudo o que vem de fora passa por aqui, seja de uma cópia, de um PDF ou do servidor. Cada função aceita qualquer coisa e
@@ -144,6 +144,19 @@ export function lerLimite(x: unknown): Limite | undefined {
   const papeis = [...new Set(semVazios(lista(l.papeis).map(papelCerto)))]
   if (!tipo || !texto(l.pessoa) || (tipo === 'par' && !texto(l.com))) return undefined
   return { id: id(l.id), pessoa: texto(l.pessoa), tipo, ...(tipo === 'par' && { com: texto(l.com) }), ...(tipo === 'papeis' && { papeis }), ...(texto(l.nota).trim() && { nota: curto(l.nota, 400) }), ...(data(l.ate) && { ate: texto(l.ate) }) }
+}
+const linhas = (x: unknown, max: number) => semVazios(lista(x).map((l) => curto(l, 200).trim() || undefined)).slice(0, max)
+export function lerOrador(x: unknown): Orador {
+  const o = objeto(x) ? x : {}, telefone = curto(o.telefone, 30).replace(/[^\d+ ]/g, '').trim()
+  return {
+    id: id(o.id), nome: curto(o.nome), ...(texto(o.congregacao).trim() && { congregacao: curto(o.congregacao) }), ...(telefone && { telefone }), temas: linhas(o.temas, 200),
+    semanas: [1, 2, 3, 4, 5].filter((n) => lista(o.semanas).includes(n)), fora: semVazios(lista(o.fora).map(lerAusencia)).slice(0, 60), ...(data(o.veio) && { veio: texto(o.veio) }), ...(texto(o.nota).trim() && { nota: curto(o.nota, 400) }),
+  }
+}
+export function lerDiscurso(x: unknown): Discurso | undefined {
+  const d = objeto(x) ? x : {}, semana = data(d.id), quem = lerNome(d.quem)
+  if (!semana || !(texto(d.orador) || quem.d || quem.t?.trim())) return undefined
+  return { id: semana, ...(texto(d.orador) ? { orador: texto(d.orador) } : { quem }), ...(texto(d.tema).trim() && { tema: curto(d.tema, 200) }), confirmado: d.confirmado === true }
 }
 export function lerOpcoes(x: unknown): Opcoes {
   const f = objeto(x) ? texto(x.feriado) : '', calados = (['visitas', 'territorios', 'idas', 'reunioes'] as const).filter((a) => objeto(x) && lista(x.calados).includes(a))

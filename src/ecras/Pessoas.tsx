@@ -243,7 +243,7 @@ function EscolherCargos({ pessoa }: { pessoa: Pessoa }) {
 }
 
 /** Ligar ou abrir a conversa, quando há número para isso. */
-function Contactar({ telefone }: { telefone?: string }) {
+export function Contactar({ telefone }: { telefone?: string }) {
   if (!marcar(telefone)) return null
   return (
     <div className="contactar">

@@ -10,7 +10,7 @@ import { Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Interruptor, Janela,
 import { Icone } from '../ui/Icone'
 import { LocaisConhecidos } from './EditarDia'
 
-const mesCurto = (iso: string) => MESES[deIso(iso).getMonth()].slice(0, 3)
+export const mesCurto = (iso: string) => MESES[deIso(iso).getMonth()].slice(0, 3)
 const AVISOS = [{ v: 0, t: 'Não' }, { v: 7, t: '1 semana' }, { v: 14, t: '2 semanas' }, { v: 30, t: '1 mês' }, { v: 60, t: '2 meses' }]
 
 /** O dia em que começa e o dia em que acaba, num quadrado com a cor do evento. */

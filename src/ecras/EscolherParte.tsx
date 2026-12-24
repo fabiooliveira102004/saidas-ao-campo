@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import { novoId, paraIso } from '../dados/calendario'
 import { comIndicacoes, perguntasDe, useIndicacoes, useSaber } from '../dados/indicacoes'
-import { idDoAceite } from '../dados/leitores'
-import { acompanhar, contexto, possiveis, razoes, substituir, type Possivel } from '../dados/designar'
+import { acompanhar, anotarResposta, contexto, deixarDeFazer, possiveis, razoes, substituir, type Possivel } from '../dados/designar'
 import { textoNome, vazio } from '../dados/distribuir'
 import { useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
+import { veIndicacoes } from '../dados/nuvem'
 import { papelDe } from '../dados/papeis'
 import { novaPessoa } from '../dados/pessoas'
 import { recadosDaReuniao } from '../dados/recados'
@@ -31,11 +32,13 @@ interface Props {
   mudou: (l: Lugar[]) => void
   abrir: (l: Lugar) => void
   link?: string
+  /** Abre a janela onde se diz quem faz o som, os microfones e os indicadores. */
+  verEquipa: () => void
   fechar: () => void
 }
 
 /** Uma parte da reunião. Quem a faz, o que respondeu, quem mais a podia fazer e o que está escrito nela. */
-export function EscolherParte({ x, lugar, sub, ver, alterar, mudou, abrir, link, fechar }: Props) {
+export function EscolherParte({ x, lugar, sub, ver, alterar, mudou, abrir, link, verEquipa, fechar }: Props) {
   const e = useIndicacoes(useEstado()), comTeclado = useLargo(800), podeCriar = usePode('pessoas')
   const [procura, setProcura] = useState(''), [todos, setTodos] = useState(false), [verParte, setVerParte] = useState(false)
   const { aVer, largar } = useExperimentar(ver, `${lugar.parte} ${lugar.lado}`)
@@ -60,12 +63,19 @@ export function EscolherParte({ x, lugar, sub, ver, alterar, mudou, abrir, link,
     let entrou: string | undefined
     const id = atual.d!
     alterar((y, est) => {
-      const a = est.aceites.find((r) => r.encontro === y.id && r.parte === parte.id && r.lado === lado && r.pessoa === id), novo = { encontro: y.id, parte: parte.id, lado, pessoa: id, pode, data: y.publicado?.data }
-      if (a) Object.assign(a, novo); else est.aceites.push({ id: idDoAceite(novo), ...novo })
+      anotarResposta(est, y, parte.id, lado, id, pode)
       if (!pode) entrou = substituir(comIndicacoes(est), y, noSitio(y), lado)?.nome
     })
     dizer(pode ? `${esta} confirmou.` : entrou ? `${esta} não pode. Entrou ${entrou}.` : `${esta} não pode, e não há mais ninguém livre para esta parte.`, true)
     if (!pode) mudou([lugar])
+  }
+  /** Por ser mais velha ou por outra razão, já não conta com ela. Fica escrito nas indicações dos anciãos. */
+  const deixou = () => {
+    const id = atual.d!
+    let entrou = ''
+    alterar((y, est) => { deixarDeFazer(est, id, paraIso(new Date()), novoId); entrou = textoNome(nomeEm(noSitio(y), lado), est.pessoas) })
+    dizer(`${esta} já não entra nas propostas.${entrou ? ` Entrou ${entrou}.` : ''}`, true)
+    mudou([lugar])
   }
   const linha = (q: Possivel, comRazoes: boolean) => {
     const [primeira, ...mais] = razoes(c, q, parte, lado)
@@ -92,13 +102,15 @@ export function EscolherParte({ x, lugar, sub, ver, alterar, mudou, abrir, link,
             {recado && <Avisar r={recado} />}
           </div>}
           {atual.a && !x.publicado && <Botao tipo="leve" icone="certo" onClick={() => por({ d: atual.d })}>Fixar este nome</Botao>}
+          {eu && veIndicacoes() && !eu.impedido && <Botao tipo="leve" icone="evitar" onClick={deixou}>Já não faz designações</Botao>}
         </div>
       )}
       <div className="caixa-procura"><input className="procura" type="search" autoFocus={comTeclado} value={procura} placeholder="Procurar ou escrever outro nome" aria-label="Procurar ou escrever outro nome" onChange={(ev) => { setProcura(ev.target.value); largar() }}
         onKeyDown={(ev) => { if (ev.key === 'Enter' && p) { ev.preventDefault(); por(outros[0] ? { d: outros[0].pessoa.id } : { t: procura.trim() }) } }} /></div>
-      {papel.aMao && !lado && !esta && !procura && <p className="nada">Se vier de outra congregação, escreve o nome dele e escolhe usar só desta vez. Em baixo podes escrever de onde vem.</p>}
       {!procura && sugeridas.length > 0 && <section className="trocar"><h3>{esta ? 'Pôr outra pessoa' : 'Sugestões'}</h3><ul>{sugeridas.map((q) => linha(q, true))}</ul></section>}
-      {!procura && !livres.length && <p className="nada">{papel.quem === 'todos' ? 'Ninguém está livre. Vê se já disseste quem é irmão e quem é irmã.' : 'Ninguém está livre para esta parte.'}</p>}
+      {!procura && !livres.length && (papel.cargo && !esta && podeCriar
+        ? <div className="faixa falta"><Icone n="pessoas" t={22} /><span>Ninguém está livre. Aqui só entra quem estiver marcado para isto.</span><Botao onClick={verEquipa}>Marcar quem faz</Botao></div>
+        : <p className="nada">{['irmaos', 'irmas'].includes(papel.quem) ? 'Ninguém está livre. Vê se já disseste quem é irmão e quem é irmã.' : 'Ninguém está livre para esta parte.'}</p>)}
       {(outros.length > 0 || procura) && <><h3 className="os-outros">{procura ? 'Encontrados' : 'Os outros'}</h3><ul className="candidatos escolher">{outros.map((q) => linha(q, false))}</ul></>}
       {!procura && !todos && lista.some((q) => q.impedido) && <Botao tipo="leve" icone="pessoas" onClick={() => setTodos(true)}>Ver quem não pode e porquê</Botao>}
       {p && !e.pessoas.some((q) => simples(q.nome) === p) && <div className="novo-nome">{podeCriar && <Botao icone="mais" onClick={juntar}>{`Juntar ${procura.trim()} à lista`}</Botao>}<Botao tipo="leve" onClick={() => por({ t: procura.trim() })}>Usar só desta vez</Botao></div>}
@@ -110,12 +122,13 @@ export function EscolherParte({ x, lugar, sub, ver, alterar, mudou, abrir, link,
   )
 }
 
-function EditarParte({ parte, alterar, tirar }: { parte: Designacao; alterar: (f: (p: Designacao) => void, fusao?: string) => void; tirar: () => void }) {
+/** O que está escrito numa parte. O tema do discurso público escolhe-se com o orador, por isso não aparece aqui. */
+export function EditarParte({ parte, alterar, tirar }: { parte: Designacao; alterar: (f: (p: Designacao) => void, fusao?: string) => void; tirar: () => void }) {
   const papel = papelDe(parte.papel), texto = (k: 'titulo' | 'nota' | 'onde') => (ev: React.ChangeEvent<HTMLInputElement>) => { const v = ev.target.value; alterar((p) => { if (v) p[k] = v; else delete p[k] }, parte.id + k) }
   return (
     <div className="editar-parte">
       {papel.equipa ? <Campo rotulo="Posto" ajuda="Por exemplo a entrada. Fica igual nas semanas seguintes."><input type="text" value={parte.onde ?? ''} onChange={texto('onde')} /></Campo> : <>
-        <Campo rotulo="Título"><input type="text" value={parte.titulo ?? ''} placeholder={papel.t} onChange={texto('titulo')} /></Campo>
+        {!papel.aMao && <Campo rotulo="Título"><input type="text" value={parte.titulo ?? ''} placeholder={papel.t} onChange={texto('titulo')} /></Campo>}
         <Campo rotulo="Minutos"><input type="number" inputMode="numeric" min={1} max={180} value={parte.minutos ?? ''} onChange={(ev) => { const v = Math.min(180, Math.trunc(Number(ev.target.value))); alterar((p) => { if (v > 0) p.minutos = v; else delete p.minutos }, `${parte.id}minutos`) }} /></Campo>
         <Campo rotulo="Nota" ajuda="Por exemplo a lição da brochura, ou a congregação de quem vem discursar."><input type="text" value={parte.nota ?? ''} onChange={texto('nota')} /></Campo>
         {papel.par && <Interruptor rotulo={`Tem ${papel.par.toLocaleLowerCase('pt')}`} valor={!!parte.com} mudar={(v) => alterar((p) => { if (v) p.com = {}; else delete p.com })} />}

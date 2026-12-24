@@ -1,11 +1,11 @@
 {
-  "formato": 9,
+  "formato": 10,
   "acessos": {
     "programa": { "nome": "Fazer o programa", "ajuda": "Meses, horário, eventos, aspeto da folha e ausências" },
     "pessoas": { "nome": "Tratar das pessoas", "ajuda": "Criar e mudar pessoas, cargos e grupos" },
     "territorios": { "nome": "Tratar dos territórios", "ajuda": "Entregar e receber territórios" },
     "servico": { "nome": "Organizar o serviço", "ajuda": "Visitas aos grupos, testemunho público e lembretes" },
-    "designacoes": { "nome": "Fazer as designações", "ajuda": "O programa das reuniões e quem faz cada parte" },
+    "designacoes": { "nome": "Fazer as designações", "ajuda": "O programa das reuniões, quem faz cada parte e os oradores a convidar" },
     "escalas": { "nome": "Fazer as escalas", "ajuda": "Som, indicadores, limpeza e outras que criem" },
     "contas": { "nome": "Administrar as contas", "ajuda": "Dar e tirar acessos. Com os outros ligados vê tudo, também as indicações dos anciãos. Sozinho só vê os nomes" }
   },
@@ -34,6 +34,8 @@
     "escala": { "ler": ["escalas", "pessoas"], "escrever": ["escalas"] },
     "encontro": { "ler": ["designacoes"], "escrever": ["designacoes"] },
     "aceite": { "ler": ["designacoes"], "escrever": ["designacoes"] },
-    "limite": { "ler": ["anciao"], "escrever": ["anciao"] }
+    "limite": { "ler": ["anciao"], "escrever": ["anciao"] },
+    "orador": { "ler": ["designacoes"], "escrever": ["designacoes"] },
+    "discurso": { "ler": ["designacoes"], "escrever": ["designacoes"] }
   }
 }

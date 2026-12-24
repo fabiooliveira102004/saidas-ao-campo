@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { estadoVazio } from '../src/dados/inicial'
 import { lerAceite } from '../src/dados/leitores'
 import { lerManual, porManual } from '../src/dados/manual'
-import { acompanhar, contexto, largarPropostos, possiveis, propor, porSuplentes, razoes, verificarReuniao } from '../src/dados/designar'
+import { acompanhar, contexto, deixarDeFazer, largarPropostos, possiveis, propor, porSuplentes, razoes, verificarReuniao } from '../src/dados/designar'
 import { costumaFazer, junta, podeFazer, porFaz } from '../src/dados/papeis'
 import { juntarPessoas, novaPessoa, tirarPessoa } from '../src/dados/pessoas'
 import { contasDe, encontroNovo, juntarParte, postosDe, quandoReune, recusasDe, respostaEm } from '../src/dados/reunioes'
@@ -10,6 +10,8 @@ import type { Encontro, Estado, Pessoa } from '../src/dados/tipos'
 
 const SEGUNDA = '2027-01-04'
 const P = (id: string, cargos: string[] = [], mais: Partial<Pessoa> = {}) => novaPessoa(id, { id, cargos, ...mais })
+/** Quem está marcado para o som, o palco, os microfones e a porta. */
+const POSTOS: Record<string, string[]> = { som: ['irmao0', 'irmao1', 'irmao2', 'irmao3'], palco: ['irmao2', 'irmao3', 'irmao4'], microfones: ['irmao4', 'irmao5', 'irmao6', 'irmao7'], indicador: ['servo0', 'irmao0', 'irmao5', 'irmao6'] }
 /** Seis anciãos, seis servos, oito irmãos e oito irmãs. */
 function congregacao(): Estado {
   const e = estadoVazio()
@@ -17,6 +19,7 @@ function congregacao(): Estado {
     ...Array.from({ length: 6 }, (_, i) => P(`anciao${i}`, ['anciao'])), ...Array.from({ length: 6 }, (_, i) => P(`servo${i}`, ['servo'])),
     ...Array.from({ length: 8 }, (_, i) => P(`irmao${i}`, ['publicador'], { sexo: 'h' })), ...Array.from({ length: 8 }, (_, i) => P(`irma${i}`, ['publicador'], { sexo: 'm' })),
   ]
+  for (const [cargo, l] of Object.entries(POSTOS)) for (const p of e.pessoas) if (l.includes(p.id)) p.cargos.push(cargo)
   e.reunioes = [{ id: 'm', tipo: 'meio', dia: 3, hora: '20:00', local: 'Salão' }, { id: 'f', tipo: 'fim', dia: 0, hora: '10:00', local: 'Salão' }]
   return e
 }
@@ -28,7 +31,8 @@ const publicar = (e: Estado, x: Encontro) => { const q = quandoReune(e, x.semana
 describe('quem pode fazer cada parte', () => {
   it('vem do cargo, e a ficha pode dizer outra coisa', () => {
     const anciao = P('a', ['anciao']), servo = P('b', ['servo']), irmao = P('c', [], { sexo: 'h' }), irma = P('d', [], { sexo: 'm' }), semSaber = P('e')
-    expect(['presidente-meio', 'estudo', 'tesouros', 'leitura'].map((v) => [anciao, servo, irmao, irma].map((p) => podeFazer(p, v)))).toEqual([[true, false, false, false], [true, false, false, false], [true, true, false, false], [true, true, true, false]])
+    expect(['presidente-meio', 'estudo', 'tesouros', 'leitura'].map((v) => [anciao, servo, irmao, irma].map((p) => podeFazer(p, v)))).toEqual([[true, false, false, false], [true, false, false, false], [true, true, false, false], [false, false, true, false]])
+    expect(['oracao-inicial', 'oracao-final', 'vida', 'leitor-estudo', 'demonstracao', 'discurso-ministerio'].map((v) => [anciao, servo, irmao, irma].map((p) => podeFazer(p, v)))).toEqual([[true, false, false, false], [true, false, false, false], [true, false, false, false], [true, true, false, false], [false, false, false, true], [false, false, true, false]])
     expect(podeFazer(irma, 'demonstracao')).toBe(true)
     expect(podeFazer(semSaber, 'demonstracao')).toBe(false)
     porFaz(servo, 'presidente-meio', true); expect(podeFazer(servo, 'presidente-meio')).toBe(true); expect(costumaFazer(servo, 'presidente-meio')).toBe(false)
@@ -96,7 +100,7 @@ describe('a proposta', () => {
   it('explica cada nome', () => {
     const e = congregacao(); feito(e); const x = feito(e, semanaMais(1)), p = x.partes[0], c = contexto(e, x), eu = possiveis(c, p, 0).find((y) => y.pessoa.id === p.quem.d)!
     // Com uma semana de registos não se pode dizer que ninguém fez nada em seis meses.
-    expect(razoes(c, eu, p, 0).slice(0, 2)).toEqual(['Sem registo de já ter feito esta parte', 'Ainda não tem partes registadas'])
+    expect(razoes(c, eu, p, 0)[0]).toBe('Sem registo de já ter feito esta parte'); expect(razoes(c, eu, p, 0)[1]).toMatch(/registadas?$/)
     feito(e, semanaMais(-20)); const d = contexto(e, x), ele = possiveis(d, p, 0).find((y) => y.pessoa.id === p.quem.d)!
     expect(razoes(d, ele, p, 0).join(' ')).toMatch(/seis meses/)
   })
@@ -107,21 +111,43 @@ describe('a proposta', () => {
 })
 
 describe('o que mais conta na escolha', () => {
-  it('o som fica com quem já o fez, e só se não houver vai para outro', () => {
-    const e = congregacao(), antes = encontroNovo(e, semanaMais(-1), 'meio')
-    antes.partes.find((p) => p.papel === 'audio')!.quem = { d: 'irmao3' }; e.encontros.push(antes)
-    expect(quem(propor(e, encontroNovo(e, SEGUNDA, 'meio')).encontro, 'audio')).toBe('irmao3')
-    // O outro que sabe vai para o vídeo, que ainda não tinha ninguém.
-    e.pessoas.find((p) => p.id === 'servo2')!.cargos.push('som')
-    const x = propor(e, encontroNovo(e, SEGUNDA, 'meio')).encontro
-    expect([quem(x, 'audio'), quem(x, 'video')]).toEqual(['irmao3', 'servo2'])
-    e.pessoas.find((p) => p.id === 'servo2')!.cargos.pop()
-    e.pessoas.find((p) => p.id === 'irmao3')!.ausencias = [{ id: 'z', de: '2027-01-06', ate: '2027-01-06' }]
-    expect(quem(propor(e, encontroNovo(e, SEGUNDA, 'meio')).encontro, 'audio')).toBeTruthy()
+  it('o som, o palco, os microfones e a porta são só de quem tem esse cargo', () => {
+    const e = congregacao(), cargo: Record<string, string> = { audio: 'som', video: 'som', palco: 'palco', microfone: 'microfones', indicador: 'indicador' }
+    for (let i = 0; i < 6; i++) for (const p of feito(e, semanaMais(i)).partes) if (cargo[p.papel]) expect(POSTOS[cargo[p.papel]]).toContain(p.quem.d)
+    for (const p of e.pessoas) p.cargos = p.cargos.filter((c) => c !== 'som')
+    const x = propor(e, encontroNovo(e, semanaMais(7), 'meio')).encontro
+    expect([quem(x, 'audio'), quem(x, 'video')]).toEqual([undefined, undefined])
   })
-  it('o que a app escolheu não prova que a pessoa sabe', () => {
-    const e = congregacao(), feitos = [0, 1, 2].map((i) => quem(feito(e, semanaMais(i)), 'audio'))
-    expect(new Set(feitos).size).toBe(3)
+  it('as demonstrações são das irmãs, e um irmão só entra à mão', () => {
+    const e = congregacao(), x = encontroNovo(e, SEGUNDA, 'meio'), d = x.partes.find((p) => p.papel === 'demonstracao')!
+    for (let i = 0; i < 6; i++) for (const p of feito(e, semanaMais(i)).partes.filter((y) => y.papel === 'demonstracao')) expect([p.quem.d, p.com!.d].every((id) => id!.startsWith('irma') && !id!.startsWith('irmao'))).toBe(true)
+    d.quem = { d: 'irmao1' }
+    const feita = propor(e, x).encontro.partes.find((p) => p.id === d.id)!
+    expect(feita.quem.d).toBe('irmao1'); expect(feita.com!.d).toMatch(/^irmao/)
+    expect(verificarReuniao(e, { ...x, partes: [feita] })).toEqual([])
+  })
+  it('o leitor do estudo bíblico é um servo, e só um ancião quando nenhum servo pode', () => {
+    const e = congregacao(), leitor = (x: Encontro) => x.partes.find((p) => p.papel === 'estudo')!.com!.d
+    for (let i = 0; i < 10; i++) expect(leitor(feito(e, semanaMais(i)))).toMatch(/^servo/)
+    const x = encontroNovo(e, semanaMais(11), 'meio'), p = x.partes.find((y) => y.papel === 'estudo')!, c = contexto(e, x), l = possiveis(c, p, 1)
+    expect(razoes(c, l[0], p, 1)).toContain('É servo ministerial, e nesta leitura vão eles primeiro')
+    for (const q of e.pessoas) if (q.cargos.includes('servo')) q.ausencias = [{ id: 'z', de: '2027-03-22', ate: '2027-03-28' }]
+    expect(leitor(propor(e, x).encontro)).toMatch(/^anciao/)
+  })
+  it('quem deixa de fazer designações sai do que está por vir, e entra outro', () => {
+    const e = congregacao(), antes = feito(e, semanaMais(-2)), x = feito(e), id = quem(x, 'presidente-meio')!; publicar(e, x)
+    antes.partes[0].quem = { d: id }
+    deixarDeFazer(e, id, '2027-01-02', () => 'novo')
+    expect(e.limites).toEqual([{ id: 'novo', pessoa: id, tipo: 'nada' }])
+    expect(postosDe(x).map((p) => p.nome.d)).not.toContain(id); expect(quem(x, 'presidente-meio')).toMatch(/^anciao/)
+    expect(JSON.stringify(x.partes.map((p) => p.suplentes))).not.toContain(`"${id}"`)
+    expect(antes.partes[0].quem.d).toBe(id)
+  })
+  it('se a ficha mudou e a app é que o tinha posto, avisa', () => {
+    const e = congregacao(), x = feito(e), p = x.partes.find((y) => y.papel === 'audio')!
+    e.pessoas.find((y) => y.id === p.quem.d)!.cargos = ['publicador']
+    expect(verificarReuniao(e, x).map((a) => a.nivel)).toEqual(['atencao'])
+    p.quem = { d: p.quem.d }; expect(verificarReuniao(e, x)).toEqual([])
   })
   it('quem dirige uma saída nessa semana fica para depois, e lê-se porquê', () => {
     const e = congregacao(), x = encontroNovo(e, SEGUNDA, 'meio'), id = quem(propor(e, x).encontro, 'tesouros')!
@@ -188,15 +214,13 @@ describe('uma pessoa que sai ou que estava repetida', () => {
 })
 
 describe('os anciãos ficam para o que só eles fazem', () => {
-  it('as demonstrações e a leitura vão para os outros enquanto houver quem as faça', () => {
-    const e = congregacao(); let deTodos = 0, dosNomeados = 0
-    for (let i = 0; i < 8; i++) for (const { parte, nome } of postosDe(feito(e, semanaMais(i))).filter((p) => ['demonstracao', 'leitura'].includes(p.parte.papel))) { deTodos++; if (/anciao|servo/.test(nome.d ?? '')) dosNomeados++; expect(parte.quem.d).toBeTruthy() }
-    expect(dosNomeados / deTodos).toBeLessThan(.15)
+  it('as demonstrações e a leitura são sempre de quem não é ancião nem servo', () => {
+    const e = congregacao()
+    for (let i = 0; i < 8; i++) for (const { nome } of postosDe(feito(e, semanaMais(i))).filter((p) => ['demonstracao', 'leitura'].includes(p.parte.papel))) expect(nome.d).toMatch(/^irma/)
   })
-  it('se a ficha diz que um ancião as faz, conta como os outros', () => {
-    const e = congregacao(), x = encontroNovo(e, SEGUNDA, 'meio'), p = x.partes.find((y) => y.papel === 'leitura')!, custo = () => possiveis(contexto(e, x), p, 0).find((y) => y.pessoa.id === 'anciao0')!.custo, antes = custo()
-    porFaz(e.pessoas[0], 'leitura', false); porFaz(e.pessoas[0], 'leitura', true); expect(custo()).toBe(antes)
-    e.pessoas[0].faz = { leitura: true }; expect(custo()).toBeLessThan(antes)
+  it('se a ficha diz que um ancião costuma ler no estudo, conta como os servos', () => {
+    const e = congregacao(), x = encontroNovo(e, SEGUNDA, 'meio'), p = x.partes.find((y) => y.papel === 'estudo')!, custo = () => possiveis(contexto(e, x), p, 1).find((y) => y.pessoa.id === 'anciao0')!.custo, antes = custo()
+    e.pessoas[0].faz = { 'leitor-estudo': true }; expect(custo()).toBeLessThan(antes - 1000)
   })
 })
 

@@ -23,8 +23,17 @@ export const cargosPadrao = (): Cargo[] => [
     ['superintendente-grupo', 'Superintendente de grupo'], ['ajudante-grupo', 'Ajudante de grupo'],
     ['vida-ministerio', 'Superintendente da reunião Vida e Ministério', ['designacoes']], ['designacoes', 'Responsável pelas designações', ['designacoes']], ['sentinela', 'Dirigente do estudo de A Sentinela'],
     ['territorios', 'Encarregado dos territórios', ['territorios']], ['testemunho-publico', 'Encarregado do testemunho público', ['servico']],
-    ['publicacoes', 'Encarregado das publicações'], ['contas', 'Servo das contas'], ['som', 'Som e vídeo'], ['indicador', 'Indicador']),
+    ['publicacoes', 'Encarregado das publicações'], ['contas', 'Servo das contas'], ['som', 'Som e vídeo'], ['indicador', 'Indicador'], ['microfones', 'Microfones'], ['palco', 'Palco']),
 ].map((c, i) => ({ ...c, ordem: i }))
+
+/** Um cargo dos de sempre. Se esta congregação ainda não o tiver na lista, junta-o. */
+export function terCargo(e: Estado, id: string): Cargo {
+  const tem = e.cargos.find((c) => c.id === id)
+  if (tem) return tem
+  const novo = { ...cargosPadrao().find((c) => c.id === id)!, ordem: Math.max(0, ...e.cargos.map((c) => c.ordem)) + 1 }
+  e.cargos.push(novo)
+  return novo
+}
 
 const COR_DE_COSTUME: Record<string, Cor> = {
   anciao: 'roxo', servo: 'azul', publicador: 'verde', 'nao-batizado': 'amarelo', 'pioneiro-auxiliar': 'turquesa', 'pioneiro-regular': 'laranja', 'pioneiro-especial': 'vermelho',
@@ -37,7 +46,7 @@ export const corDoCargo = (c: Cargo): Cor => c.cor ?? COR_DE_COSTUME[c.id] ?? co
 const ASSUNTOS: { t: string; ids: string[] }[] = [
   { t: 'Corpo de anciãos', ids: ['coordenador', 'secretario', 'superintendente-servico'] },
   { t: 'Grupos de serviço', ids: ['superintendente-grupo', 'ajudante-grupo'] },
-  { t: 'Reuniões', ids: ['vida-ministerio', 'designacoes', 'sentinela', 'som', 'indicador'] },
+  { t: 'Reuniões', ids: ['vida-ministerio', 'designacoes', 'sentinela', 'som', 'palco', 'microfones', 'indicador'] },
   { t: 'Territórios e publicações', ids: ['territorios', 'testemunho-publico', 'publicacoes', 'contas'] },
 ]
 export function porAssunto(cargos: Cargo[]): { t: string; cargos: Cargo[] }[] {

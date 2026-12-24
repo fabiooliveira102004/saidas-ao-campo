@@ -8,7 +8,7 @@ import { Botao, dizer, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { DIZ } from './ProgramaReuniao'
 
-const copiar = async (t: string, aviso: string) => { try { await navigator.clipboard.writeText(t); dizer(aviso) } catch { dizer('Não deu para copiar. Experimenta outra vez.') } }
+export const copiar = async (t: string, aviso: string) => { try { await navigator.clipboard.writeText(t); dizer(aviso) } catch { dizer('Não deu para copiar. Experimenta outra vez.') } }
 
 /** Abre a conversa da pessoa com o recado escrito. Sem telefone na ficha, copia-o. */
 export function Avisar({ r }: { r: Recado }) {

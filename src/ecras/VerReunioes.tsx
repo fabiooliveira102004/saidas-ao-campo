@@ -23,7 +23,7 @@ export function VerReunioes({ meu }: { meu: OMeu }) {
     <div className="ver-reunioes">
       <SemanaEAbas semana={semana} aba={aba} mudar={(s, a) => setOnde({ semana: s, aba: a })} quando={(t) => de(semana, t)?.publicado} porPublicar />
       {aba === 'saidas' ? <SaidasDaSemana dias={meu.meses.flatMap((m) => m.dias).filter((d) => d.data >= semana && d.data <= somarDias(semana, 6))} pessoas={pessoas} concelho={meu.concelho ?? undefined} eu={meu.pessoa} />
-        : x && q ? <div className="folha-reuniao" key={x.id}><p className="quando-reuniao"><strong>{maiuscula(diaDaReuniao(q.data))}</strong>{[q.hora && `às ${q.hora}`, q.local].filter(Boolean).join(', ')}</p><CabecaReuniao x={x} /><ProgramaReuniao x={x} nome={(v) => textoNome(v, pessoas)} eu={meu.pessoa} /></div>
+        : x && q ? <div className="folha-reuniao" key={x.id}><p className="quando-reuniao"><strong>{maiuscula(diaDaReuniao(q.data))}</strong>{[q.hora && `às ${q.hora}`, q.local].filter(Boolean).join(', ')}</p><CabecaReuniao leitura={x.leitura} /><ProgramaReuniao x={x} nome={(v) => textoNome(v, pessoas)} eu={meu.pessoa} /></div>
           : <div className="sem-reuniao"><Icone n="reuniao" t={44} /><h2>Ainda não está publicada</h2><p>Assim que estiver, aparece aqui.</p></div>}
     </div>
   )
