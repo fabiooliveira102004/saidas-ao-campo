@@ -12,7 +12,7 @@ function Quantos({ valor, guardar, rotulo }: { valor?: number; guardar: (n: numb
   // Se o número mudar noutro aparelho, é o novo que fica à vista.
   if (visto !== valor) { setVisto(valor); setV(valor ? String(valor) : '') }
   const acabar = () => { const n = Math.min(9999, Number(v)) || undefined; if (n !== valor) guardar(n) }
-  return <input type="text" inputMode="numeric" autoComplete="off" maxLength={4} aria-label={rotulo} value={v} placeholder={rotulo ? 'Quantos' : 'Quantos estiveram'} onChange={(ev) => setV(ev.target.value.replace(/\D/g, ''))} onBlur={acabar} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur() }} />
+  return <input type="text" inputMode="numeric" autoComplete="off" maxLength={4} aria-label={rotulo} value={v} placeholder="Quantos" onChange={(ev) => setV(ev.target.value.replace(/\D/g, ''))} onBlur={acabar} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur() }} />
 }
 
 /** Na própria reunião. Aparece no dia e depois dele. */
