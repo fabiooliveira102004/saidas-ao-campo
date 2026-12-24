@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cargosDe } from '../dados/cargos'
+import { cargosADizer } from '../dados/cargos'
 import { mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
 import { entra } from '../dados/participa'
@@ -52,7 +52,7 @@ export function EscolherPessoa({ titulo, sub, ativas, varias, escolher, fechar, 
           <li key={x.id}>
             <button type="button" aria-pressed={ativas.includes(x.id)} onClick={() => um(x.id)}>
               <span className="nome">{x.nome}</span>
-              <span className="razao">{info?.(x.id) || cargosDe(x, e.cargos).map((c) => c.nome).join(', ') || 'Sem cargo escolhido'}</span>
+              <span className="razao">{info?.(x.id) || cargosADizer(x, e.cargos).map((c) => c.nome).join(', ')}</span>
               {ativas.includes(x.id) && <Icone n="certo" />}
             </button>
           </li>

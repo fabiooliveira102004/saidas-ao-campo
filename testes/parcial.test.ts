@@ -94,7 +94,7 @@ describe('contas com acesso parcial e falhas de ligação', () => {
     expect([...guardado.values()].join()).not.toMatch(/Casa do Rui|maps\.example|2026-12-0/)
     expect(a.soContas()).toBe(true)
     const { ROTAS, podeVer } = await import('../src/rotas')
-    expect(ROTAS.filter((r) => podeVer(r, a.nuvemAtual())).map((r) => r.v)).toEqual(['inicio', 'reunioes', 'designacoes', 'contas', 'conta'])
+    expect(ROTAS.filter((r) => podeVer(r, a.nuvemAtual())).map((r) => r.v)).toEqual(['inicio', 'designacoes', 'reunioes', 'contas', 'conta'])
     // O que ele não vê continua todo no servidor.
     expect(reg.get('pessoa/rui')!.d).toMatchObject({ cargos: ['anciao'], maxMes: 3 })
     expect(reg.get('mes/2026-12')!.d).not.toBeNull()

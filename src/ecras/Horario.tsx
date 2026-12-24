@@ -66,7 +66,7 @@ export function Horario() {
   return (
     <div className="pagina horario">
       <header className="cabeca-pagina">
-        <div className="titulo-com-ano"><h1>Horário</h1><div className="opcoes vista anos" role="group" aria-label="Ano">{[este, este + 1].map((a) => <button type="button" key={a} aria-pressed={a === ano} onClick={() => { setAno(a); setVerAntigas(false) }}>{a}</button>)}</div></div>
+        <div className="titulo-com-ano"><h1>Horários e locais</h1><div className="opcoes vista anos" role="group" aria-label="Ano">{[este, este + 1].map((a) => <button type="button" key={a} aria-pressed={a === ano} onClick={() => { setAno(a); setVerAntigas(false) }}>{a}</button>)}</div></div>
         <p>{futuro ? 'O que mudares aqui só começa a valer a 1 de janeiro. Até lá fica tudo como está.' : 'Toca no que for preciso mudar. A app pergunta a partir de quando.'}</p>
       </header>
       <div className="opcoes vista partes" role="group" aria-label="O que queres ver">{PARTES.map((p) => <button type="button" key={p.v} aria-pressed={p.v === parte} onClick={() => setParte(p.v)}>{p.t}</button>)}</div>

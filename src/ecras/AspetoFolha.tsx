@@ -37,7 +37,7 @@ export function AspetoFolha({ chave }: { chave: string }) {
   return (
     <div className="com-folha">
       <div className="lado-lista">
-        <header className="cabeca-pagina"><h1>Folha</h1><p>Muda o aspeto do PDF. Fica guardado para todos os meses.</p></header>
+        <header className="cabeca-pagina"><h1>Aspeto do PDF</h1><p>O título, as cores e o modelo da folha das saídas. Fica guardado para todos os meses.</p></header>
         {!largo && (
           <div className="opcoes vista" role="group" aria-label="O que mostrar">
             <button type="button" aria-pressed={vista === 'ajustes'} onClick={() => setVista('ajustes')}>Ajustes</button>
@@ -88,7 +88,7 @@ export function AspetoFolha({ chave }: { chave: string }) {
             {classico && <Interruptor rotulo="Linha vazia por baixo do cabeçalho" valor={f.linhaVazia} mudar={(v) => por('linhaVazia', v)} />}
             <Interruptor rotulo="Destacar os feriados" ajuda="O dia aparece a vermelho, com a palavra feriado." valor={f.destacarFeriados} mudar={(v) => por('destacarFeriados', v)} />
             <Interruptor rotulo="Mostrar os dias sem saída" valor={f.mostrarAnulados} mudar={(v) => por('mostrarAnulados', v)} />
-            <Interruptor rotulo="Escrever os eventos do mês" ajuda="Visitas, campanhas e outros que há em Eventos, por baixo da tabela." valor={f.mostrarEventos} mudar={(v) => por('mostrarEventos', v)} />
+            <Interruptor rotulo="Escrever os eventos do mês" ajuda="Visitas, campanhas e outros que há em Assembleias e eventos, por baixo da tabela." valor={f.mostrarEventos} mudar={(v) => por('mostrarEventos', v)} />
             <Campo rotulo="Texto quando falta o dirigente" ajuda="Vazio deixa a casa em branco."><input type="text" value={f.textoPorAtribuir} placeholder="Por exemplo, a confirmar" onChange={(ev) => por('textoPorAtribuir', ev.target.value, true)} /></Campo>
             <Campo rotulo="Rodapé"><input type="text" value={f.rodape} placeholder="Por exemplo, o nome da congregação" onChange={(ev) => por('rodape', ev.target.value, true)} /></Campo>
             <Botao tipo="leve" icone="repor" onClick={() => { mudar((x) => { x.folha = { ...FOLHA_PADRAO, imagem: x.folha.imagem } }); dizer('Folha como no início.', true) }}>Voltar ao aspeto do início</Botao>

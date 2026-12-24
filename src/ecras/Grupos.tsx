@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cargoPrincipal, corDoCargo } from '../dados/cargos'
+import { cargoPrincipal, corDoCargo, PUBLICADOR } from '../dados/cargos'
 import { deIso, DIAS, diasEntre, juntarPalavras, maiuscula, MESES, novoId, paraIso } from '../dados/calendario'
 import { acabarGrupo, corDoGrupo, darPapel, grupoDe, gruposPorOrdem, mudarDeGrupo, PAPEIS, papelDe, pessoasDoGrupo, semGrupo, type Papel } from '../dados/grupos'
 import { casaDoGrupo, casas, porGrupoEm } from '../dados/horario'
@@ -26,7 +26,7 @@ function Gente({ lista, abrir, papel }: { lista: Pessoa[]; abrir?: (id: string) 
     <ul className="gente">
       {lista.map((p) => {
         const [primeiro, ...resto] = p.nome.split(' '), c = cargoPrincipal(p, e.cargos), x = papel ? papelDe(e, p.id)?.papel.curto : undefined
-        const dentro = <><span><b>{primeiro || 'Sem nome'}</b>{resto.length > 0 && ` ${resto.join(' ')}`}</span>{x ? <small>{x}</small> : c && c.id !== 'publicador' && <small data-cor={corDoCargo(c)}>{c.nome}</small>}</>
+        const dentro = <><span><b>{primeiro || 'Sem nome'}</b>{resto.length > 0 && ` ${resto.join(' ')}`}</span>{x ? <small>{x}</small> : c && c.id !== PUBLICADOR && <small data-cor={corDoCargo(c)}>{c.nome}</small>}</>
         return <li key={p.id} className={p.ativo ? '' : 'pausa'}>{abrir ? <button type="button" onClick={() => abrir(p.id)}>{dentro}</button> : <div>{dentro}</div>}</li>
       })}
     </ul>
@@ -55,7 +55,7 @@ export function Grupos() {
   return (
     <div className="pagina">
       <header className="cabeca-pagina com-acao">
-        <div><h1>Grupos</h1><p>Os grupos de serviço de campo da congregação. Cada um com o seu superintendente, o ajudante se houver, e as pessoas.</p></div>
+        <div><h1>Grupos de serviço</h1><p>Os grupos de serviço de campo da congregação, cada um com o seu superintendente, o ajudante se houver, e as pessoas.</p></div>
         {grupos.length > 0 && <Botao icone="mais" onClick={() => criar()}>Juntar grupo</Botao>}
       </header>
       {!grupos.length ? (

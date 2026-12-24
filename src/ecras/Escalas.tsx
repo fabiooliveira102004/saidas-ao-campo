@@ -57,7 +57,7 @@ export function Escalas() {
   return (
     <div className="pagina">
       <header className="cabeca-pagina com-acao">
-        <div><h1>Escalas</h1><p>Som, indicadores, limpeza ou outra coisa que se repita. Dizes quem entra em cada uma e a app reparte por todos.</p></div>
+        <div><h1>Outras escalas</h1><p>Limpeza, indicadores ou outra coisa que se repita. Dizes quem entra em cada uma e a app reparte por todos.</p></div>
         {s && <Botao icone="mais" onClick={() => criar()}>Criar escala</Botao>}
       </header>
       {!s ? (

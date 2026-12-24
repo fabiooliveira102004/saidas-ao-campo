@@ -50,7 +50,7 @@ export function Eventos() {
   return (
     <div className="pagina">
       <header className="cabeca-pagina com-acao">
-        <div><h1>Eventos</h1><p>Assembleias, congresso, Celebração e visitas. Marcas o dia e a app trata das saídas e das reuniões dessa semana.</p></div>
+        <div><h1>Assembleias e eventos</h1><p>Assembleias, congresso, Celebração e visitas. Marcas o dia e a app trata das saídas e das reuniões dessa semana.</p></div>
         {e.eventos.length > 0 && <Botao tipo="forte" icone="mais" onClick={() => setNovo('escolher')}>Juntar</Botao>}
       </header>
       {!futuros.length && <section className="comecar-evento"><h2>{passados.length ? 'Não há nada marcado para a frente' : 'O que está marcado?'}</h2><EscolherTipo escolher={setNovo} /></section>}

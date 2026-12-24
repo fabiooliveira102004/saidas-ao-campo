@@ -37,7 +37,7 @@ export function Oradores() {
   }
   return (
     <div className="pagina">
-      <header className="cabeca-pagina com-acao"><div><h1>Oradores</h1><p>Quem convidar para o discurso público, quando pode e quando vem.</p></div>{e.temas.length > 0 && <Botao icone="texto" onClick={() => setTemas(true)}>Temas</Botao>}</header>
+      <header className="cabeca-pagina com-acao"><div><h1>Oradores convidados</h1><p>Quem convidar para o discurso público, quando pode e quando vem.</p></div>{e.temas.length > 0 && <Botao icone="texto" onClick={() => setTemas(true)}>Temas</Botao>}</header>
       {!e.temas.length && <div className="faixa aviso-leve"><Icone n="texto" t={22} /><span>Traz os temas do ficheiro S-34, dos esboços de discursos. Depois escolhes cada um só pelo número.</span><TrazerTemas>Escolher o ficheiro</TrazerTemas></div>}
       <div className="duas oradores">
         <section>

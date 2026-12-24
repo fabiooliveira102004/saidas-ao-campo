@@ -212,6 +212,7 @@ function Fazer() {
     <AoLado.Provider value={largo ? lado : null}>
       <div className={`com-resumo ${aba === 'saidas' ? 'sozinho' : ''}`}>
         <div className="lado-reuniao">
+          <p className="nome-pagina">Reuniões da semana</p>
           <SemanaEAbas semana={semana} aba={aba} mudar={mudarOnde} quando={(t) => encontroDe(e, semana, t)?.publicado ?? quandoReune(e, semana, t)} saidas={veSaidas} />
           {aba === 'saidas' ? <SaidasDaSemana dias={Object.values(e.meses).flatMap((m) => m.dias).filter((d) => d.data >= semana && d.data <= somarDias(semana, 6))} pessoas={e.pessoas} concelho={e.opcoes.feriado} abrir={() => ir('programa')} />
             : x ? (

@@ -42,7 +42,7 @@ export function ContaEu({ nome: dado }: { nome?: string }) {
           <h2>Apagar a congregação</h2>
           {apagar === undefined ? <><p>Apaga do servidor todas as pessoas, contas e meses. Não dá para voltar atrás.</p><Botao tipo="perigo" onClick={() => setApagar('')}>Apagar tudo</Botao></> : (
             <form className="formulario" onSubmit={(ev) => { ev.preventDefault(); void fazer(async () => { await pedir('POST', '/apagar-tudo', { atual: apagar }); esquecerContas(); limparAparelho() }) }}>
-              <p>Guarda primeiro uma cópia, em Cópias. Para apagar mesmo, escreve a tua palavra-passe.</p>
+              <p>Guarda primeiro uma cópia, em Cópias de segurança. Para apagar mesmo, escreve a tua palavra-passe.</p>
               <Campo rotulo="Palavra-passe"><input type="password" required autoComplete="current-password" value={apagar} onChange={(ev) => setApagar(ev.target.value)} /></Campo>
               <div className="botoes"><Botao tipo="perigo" type="submit" disabled={aEnviar}>Apagar tudo do servidor</Botao><Botao onClick={() => setApagar(undefined)}>Cancelar</Botao></div>
             </form>

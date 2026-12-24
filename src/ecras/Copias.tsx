@@ -16,7 +16,7 @@ export async function abrirFicheiro(f: File): Promise<string | undefined> {
     if (bytes[0] === 0x25 && bytes[1] === 0x50) {
       const { lerPdf } = await import('../folha/pdf')
       const lido = await lerPdf(bytes)
-      if (!lido) { dizer('Este PDF não foi feito por esta app. Para trazer programas antigos vai a Meses anteriores.'); return }
+      if (!lido) { dizer('Este PDF não foi feito por esta app. Para trazer programas antigos vai a Programas antigos.'); return }
       const primeira = !estadoAtual().regras.length && !Object.keys(estadoAtual().meses).length
       mudar((x) => {
         if (primeira) x.folha = lido.folha
@@ -56,7 +56,7 @@ export function Copias({ abriu }: { abriu: (chave?: string) => void }) {
   const [antigo, setAntigo] = useState(() => localStorage.getItem(ANTES))
   return (
     <div className="pagina estreita">
-      <header className="cabeca-pagina"><h1>Cópias</h1><p>{ligada ? 'Está tudo guardado no servidor. Uma cópia tua serve para teres os dados contigo, sem depender de ninguém.' : 'Os nomes ficam só neste aparelho e nada vai para a internet. Por isso convém guardar uma cópia de vez em quando.'}</p></header>
+      <header className="cabeca-pagina"><h1>Cópias de segurança</h1><p>{ligada ? 'Está tudo guardado no servidor. Uma cópia tua serve para teres os dados contigo, sem depender de ninguém.' : 'Os nomes ficam só neste aparelho e nada vai para a internet. Por isso convém guardar uma cópia de vez em quando.'}</p></header>
       <section className="bloco">
         <h2>Guardar</h2>
         <p>{u ? `A última cópia é de ${u.getDate()} de ${MESES[u.getMonth()]} de ${u.getFullYear()}.` : 'Ainda não guardaste nenhuma cópia.'} Leva tudo, com pessoas, cargos, meses, territórios e o aspeto da folha.</p>

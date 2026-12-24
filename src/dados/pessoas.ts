@@ -1,5 +1,6 @@
 import { SAIDAS } from './participa'
 import { novoId, paraIso, somarDias } from './calendario'
+import { eNaoBatizado, NAO_BATIZADO } from './cargos'
 import { reconhecer, simples } from './nomes'
 import { porNome, postosDe } from './reunioes'
 import type { Estado, Nome, Pessoa } from './tipos'
@@ -75,6 +76,7 @@ export function juntarPessoas(e: Estado, fica: string, sai: string) {
   const unico = new Set(e.cargos.filter((c) => c.tipo !== 'funcao').map((c) => c.id))
   const tipoDe = (id: string) => e.cargos.find((c) => c.id === id)?.tipo
   a.cargos = [...a.cargos, ...b.cargos.filter((c) => !a.cargos.includes(c) && !(unico.has(c) && a.cargos.some((x) => tipoDe(x) === tipoDe(c))))]
+  if (!eNaoBatizado(a)) a.cargos = a.cargos.filter((c) => c !== NAO_BATIZADO)
   a.ausencias = [...a.ausencias, ...b.ausencias]
   a.entra = [...new Set([...a.entra, ...b.entra])]
   a.grupo ??= b.grupo

@@ -4,35 +4,38 @@ import type { Acesso } from './dados/tipos'
 import type { NomeIcone } from './ui/Icone'
 import { transicao } from './ui/movimento'
 
-type Zona = 'topo' | 'programa' | 'servico' | 'app'
-interface Entrada { v: string; t: string; i: NomeIcone; zona: Zona; ajuda: string; /** No telemóvel, quando não cabe em baixo, vai para Mais. */ podeSair?: true; /** Basta ter um destes acessos. Vêm de acessos.json. */ precisa?: Acesso[]; /** Mexe em todas as listas ao mesmo tempo. */ precisaTudo?: boolean; soComConta?: boolean }
+type Zona = 'topo' | 'programas' | 'congregacao' | 'calendario' | 'definicoes'
+interface Entrada { v: string; /** O nome diz por si o que lá está. */ t: string; /** Onde há pouco espaço, como em baixo no telemóvel. */ curto?: string; i: NomeIcone; zona: Zona; ajuda: string; /** O lugar no menu do telemóvel e do tablet. Os que não têm ficam em Mais. */ baixo?: number; /** Basta ter um destes acessos. Vêm de acessos.json. */ precisa?: Acesso[]; /** Mexe em todas as listas ao mesmo tempo. */ precisaTudo?: boolean; soComConta?: boolean }
+
+/** As partes do menu, pela ordem em que se veem. A primeira não precisa de título. */
+export const ZONAS: { v: Zona; t: string }[] = [{ v: 'topo', t: '' }, { v: 'programas', t: 'Programas' }, { v: 'congregacao', t: 'Congregação' }, { v: 'calendario', t: 'Calendário' }, { v: 'definicoes', t: 'Definições' }]
 
 /**
- * Todos os ecrãs. Para juntar um, põe-se aqui a linha e o TypeScript pede o ecrã em App.tsx. No computador aparecem todos ao lado. No telemóvel ficam cinco em baixo e os outros a um toque.
+ * Todos os ecrãs. Para juntar um, põe-se aqui a linha e o TypeScript pede o ecrã em App.tsx. No computador aparecem todos ao lado, arrumados por zonas. No telemóvel ficam cinco em baixo e os outros a um toque.
  */
 const TODAS = [
-  { v: 'inicio', t: 'Início', i: 'inicio', zona: 'topo', ajuda: 'O que há para tratar' },
-  { v: 'programa', t: 'Saídas', i: 'programa', zona: 'topo', ajuda: 'Quem dirige em cada dia do mês', precisa: ['programa'] },
-  { v: 'reunioes', t: 'Reuniões', i: 'reuniao', zona: 'topo', ajuda: 'O programa de cada semana e quem faz cada parte' },
-  { v: 'designacoes', t: 'Designações', i: 'designacao', zona: 'topo', ajuda: 'As tuas, para aceitar ou recusar', soComConta: true },
-  { v: 'oradores', t: 'Oradores', i: 'orador', zona: 'topo', podeSair: true, ajuda: 'Quem convidar para os discursos e quando vem', precisa: ['designacoes'] },
-  { v: 'pessoas', t: 'Pessoas', i: 'pessoas', zona: 'topo', podeSair: true, ajuda: 'Lista, cargos e quando podem', precisa: ['pessoas', 'programa'] },
-  { v: 'grupos', t: 'Grupos', i: 'grupos', zona: 'servico', ajuda: 'Quem está em cada um, e as visitas', precisa: ['pessoas', 'servico'] },
-  { v: 'territorios', t: 'Territórios', i: 'territorio', zona: 'servico', ajuda: 'Quem tem cada um e há quanto tempo', precisa: ['territorios'] },
-  { v: 'publico', t: 'Testemunho público', i: 'turno', zona: 'servico', ajuda: 'Turnos com o expositor', precisa: ['servico'] },
-  { v: 'lembretes', t: 'Lembretes', i: 'lembrete', zona: 'servico', ajuda: 'O que se repete todos os meses', precisa: ['servico'] },
-  { v: 'escalas', t: 'Escalas', i: 'escala', zona: 'servico', ajuda: 'Som, indicadores, limpeza e outras', precisa: ['escalas'] },
-  { v: 'eventos', t: 'Eventos', i: 'evento', zona: 'programa', ajuda: 'Assembleias, congresso, Celebração e visitas', precisa: ['programa'] },
-  { v: 'semana', t: 'Horário', i: 'semana', zona: 'programa', ajuda: 'Reuniões, saídas, feriados e locais', precisa: ['programa'] },
-  { v: 'folha', t: 'Aspeto da folha', i: 'folha', zona: 'programa', ajuda: 'Título, cores e modelo do PDF', precisa: ['programa'] },
-  { v: 'meses', t: 'Meses anteriores', i: 'historico', zona: 'programa', ajuda: 'Ver, comparar e trazer PDFs antigos', precisa: ['programa'] },
-  { v: 'copias', t: 'Cópias', i: 'copias', zona: 'app', ajuda: 'Guardar e abrir', precisaTudo: true },
-  { v: 'contas', t: 'Contas e acessos', i: 'chave', zona: 'app', ajuda: 'Quem entra na app e o que pode fazer', precisa: ['contas'], soComConta: true },
-  { v: 'conta', t: 'A minha conta', i: 'conta', zona: 'app', ajuda: 'Email, palavra-passe e sair', soComConta: true },
+  { v: 'inicio', t: 'Início', i: 'inicio', zona: 'topo', baixo: 1, ajuda: 'O que há para tratar' },
+  { v: 'designacoes', t: 'As minhas designações', curto: 'Designações', i: 'designacao', zona: 'topo', baixo: 4, ajuda: 'O que te calhou, para aceitar ou recusar', soComConta: true },
+  { v: 'programa', t: 'Saídas ao campo', curto: 'Saídas', i: 'programa', zona: 'programas', baixo: 2, ajuda: 'Quem dirige em cada dia do mês, e o PDF', precisa: ['programa'] },
+  { v: 'reunioes', t: 'Reuniões', i: 'reuniao', zona: 'programas', baixo: 3, ajuda: 'O programa de cada semana e quem faz cada parte' },
+  { v: 'oradores', t: 'Oradores convidados', curto: 'Oradores', i: 'orador', zona: 'programas', baixo: 6, ajuda: 'Quem vem fazer o discurso público, e quando', precisa: ['designacoes'] },
+  { v: 'publico', t: 'Testemunho público', i: 'turno', zona: 'programas', ajuda: 'Turnos com o expositor', precisa: ['servico'] },
+  { v: 'escalas', t: 'Outras escalas', i: 'escala', zona: 'programas', ajuda: 'Limpeza, indicadores e o que mais se reparte por todos', precisa: ['escalas'] },
+  { v: 'meses', t: 'Programas antigos', i: 'historico', zona: 'programas', ajuda: 'Os meses que já passaram, e trazer PDFs antigos', precisa: ['programa'] },
+  { v: 'pessoas', t: 'Pessoas', i: 'pessoas', zona: 'congregacao', baixo: 5, ajuda: 'Toda a gente, os cargos e quando cada um pode', precisa: ['pessoas', 'programa'] },
+  { v: 'grupos', t: 'Grupos de serviço', i: 'grupos', zona: 'congregacao', ajuda: 'Quem está em cada grupo, quem cuida dele e as visitas', precisa: ['pessoas', 'servico'] },
+  { v: 'territorios', t: 'Territórios', i: 'territorio', zona: 'congregacao', ajuda: 'Quem tem cada um e há quanto tempo', precisa: ['territorios'] },
+  { v: 'semana', t: 'Horários e locais', i: 'semana', zona: 'calendario', ajuda: 'Dias, horas e sítios das reuniões e das saídas, e os feriados', precisa: ['programa'] },
+  { v: 'eventos', t: 'Assembleias e eventos', i: 'evento', zona: 'calendario', ajuda: 'Assembleias, congresso, Celebração e visitas', precisa: ['programa'] },
+  { v: 'lembretes', t: 'Lembretes', i: 'lembrete', zona: 'calendario', ajuda: 'O que não pode falhar em cada mês', precisa: ['servico'] },
+  { v: 'folha', t: 'Aspeto do PDF', i: 'folha', zona: 'definicoes', ajuda: 'Título, cores e modelo da folha das saídas', precisa: ['programa'] },
+  { v: 'copias', t: 'Cópias de segurança', i: 'copias', zona: 'definicoes', ajuda: 'Guardar tudo num ficheiro e voltar a abrir', precisaTudo: true },
+  { v: 'contas', t: 'Contas e acessos', i: 'chave', zona: 'definicoes', ajuda: 'Quem entra na app e o que pode fazer', precisa: ['contas'], soComConta: true },
+  { v: 'conta', t: 'A minha conta', i: 'conta', zona: 'definicoes', ajuda: 'Email, palavra-passe e sair', soComConta: true },
 ] as const satisfies readonly Entrada[]
 export type EcraComRota = (typeof TODAS)[number]['v']
-/** "servico" e "mais" são as portas do telemóvel, que só mostram os outros ecrãs. */
-export type Ecra = EcraComRota | 'servico' | 'mais'
+/** "mais" é a porta do telemóvel e do tablet, que só mostra os outros ecrãs. */
+export type Ecra = EcraComRota | 'mais'
 export type Rota = Entrada & { v: EcraComRota }
 export const ROTAS: readonly Rota[] = TODAS
 
@@ -42,15 +45,13 @@ export const podeVer = (r: Rota, n: Nuvem) => {
   if (n.ligacao !== 'dentro' || !r.precisa) return true
   return r.precisa.some((a) => n.sessao?.eu?.pode.includes(a))
 }
-/** No telemóvel cabem cinco em baixo. Se houver mais, vai primeiro o Serviço para dentro de Mais, e depois os que podem sair, pela ordem em que estão. */
-export function emBaixo(n: Nuvem, fone: boolean) {
-  const l = ROTAS.filter((r) => podeVer(r, n)), topo = l.filter((r) => r.zona === 'topo'), servico = l.some((r) => r.zona === 'servico')
-  const aMais = fone ? topo.length + Number(servico) + 1 - 5 : 0, sai = aMais > 0 && servico, saem = topo.filter((r) => r.podeSair).slice(0, Math.max(0, aMais - Number(sai)))
-  return { topo: topo.filter((r) => !saem.includes(r)), saem, servicoSai: sai }
-}
+/** No telemóvel cabem cinco em baixo, a contar com Mais. Os que não couberem vão para lá, a começar pelos últimos. */
+export const emBaixo = (n: Nuvem, fone: boolean) => ROTAS.filter((r) => r.baixo && podeVer(r, n)).sort((a, b) => a.baixo! - b.baixo!).slice(0, fone ? 4 : undefined)
+/** O resto, arrumado pelas mesmas zonas do computador. */
+export const emMais = (n: Nuvem, fone: boolean) => { const la = emBaixo(n, fone); return ZONAS.map((z) => ({ ...z, rotas: ROTAS.filter((r) => r.zona === z.v && podeVer(r, n) && !la.includes(r)) })).filter((z) => z.rotas.length) }
 export const usePode = (a: Acesso) => { const n = useNuvem(); return n.ligacao !== 'dentro' || !!n.sessao?.eu?.pode.includes(a) }
 
-const doEndereco = (): Ecra => { const h = location.hash.slice(1); return h === 'servico' || h === 'mais' ? h : (ROTAS.find((r) => r.v === h)?.v ?? 'inicio') }
+const doEndereco = (): Ecra => { const h = location.hash.slice(1); return h === 'mais' ? h : (ROTAS.find((r) => r.v === h)?.v ?? 'inicio') }
 export const ir = (e: Ecra) => { location.hash = e }
 export function useEcra(): Ecra {
   const [e, setE] = useState(doEndereco)

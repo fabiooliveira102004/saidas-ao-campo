@@ -11,10 +11,10 @@ import { discursosPorTratar } from '../dados/oradores'
 import { reunioesPorTratar, type PorTratar } from '../dados/reunioes'
 import { semAvanco } from '../dados/semanas'
 import { dataParaVisita, grupoSeguinte, marcarTarefa, mesATratar, proximaVisita, proximos, situacaoTerritorio, tarefasDoMes } from '../dados/servico'
-import { emBaixo, podeVer, ROTAS, ir, usePode, type Ecra } from '../rotas'
+import { emMais, podeVer, ROTAS, ir, usePode, type Ecra } from '../rotas'
 import { Botao, BotaoIcone, dizer, useLargo } from '../ui/base'
 import { parado, useDeslizar } from '../ui/movimento'
-import { Icone, type NomeIcone } from '../ui/Icone'
+import { Icone } from '../ui/Icone'
 import { EditarLembrete } from './EditarLembrete'
 import { EditarEvento, LinhaEvento } from './Eventos'
 import { NoInicio } from './Meu'
@@ -194,19 +194,20 @@ function PorFazer({ id, titulo, ajuda, fazer, children }: { id: string; titulo: 
   )
 }
 
-/** No telemóvel e no tablet, a porta para os ecrãs que não cabem em baixo. */
-export function Porta({ zonas, titulo, comOsQueSairam }: { zonas: string[]; titulo: string; /** Os que não couberam em baixo aparecem aqui, primeiro. */ comOsQueSairam?: boolean }) {
-  const n = useNuvem(), { saem, servicoSai } = emBaixo(n, !useLargo(720))
-  const servico: { v: string; t: string; i: NomeIcone; ajuda: string }[] = servicoSai ? [{ v: 'servico', t: 'Serviço', i: 'servico', ajuda: ROTAS.filter((r) => r.zona === 'servico' && podeVer(r, n)).map((r) => r.t).join(', ') }] : []
-  const l = [...(comOsQueSairam ? [...saem, ...servico] : []), ...ROTAS.filter((r) => zonas.includes(r.zona) && podeVer(r, n))]
+/** No telemóvel e no tablet, a porta para os ecrãs que não cabem no menu, arrumados como no computador. */
+export function Porta() {
+  const zonas = emMais(useNuvem(), !useLargo(720))
   return (
     <div className="pagina estreita">
-      <header className="cabeca-pagina"><h1>{titulo}</h1></header>
-      <ul className="porta">
-        {l.map((r) => (
-          <li key={r.v}><a href={`#${r.v}`}><Icone n={r.i} /><span><strong>{r.t}</strong><small>{r.ajuda}</small></span><Icone n="direita" t={18} /></a></li>
-        ))}
-      </ul>
+      <header className="cabeca-pagina"><h1>Mais</h1></header>
+      {zonas.map((z) => (
+        <section className="zona-porta" key={z.v}>
+          {z.t && <h2>{z.t}</h2>}
+          <ul className="porta">
+            {z.rotas.map((r) => <li key={r.v}><a href={`#${r.v}`}><Icone n={r.i} /><span><strong>{r.t}</strong><small>{r.ajuda}</small></span><Icone n="direita" t={18} /></a></li>)}
+          </ul>
+        </section>
+      ))}
     </div>
   )
 }

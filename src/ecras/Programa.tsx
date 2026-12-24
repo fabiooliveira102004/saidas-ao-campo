@@ -148,6 +148,7 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
     <div className="com-folha" ref={raiz}>
       <div className="lado-lista" inert={largo && haPainel}>
         <header className="cabeca">
+          <p className="nome-pagina">Saídas ao campo</p>
           <MudarMes chave={chave} setChave={setChave} />
           <div className="acoes">
             {faltas.length > 0 && <Botao tipo="forte" icone="distribuir" onClick={() => preencher()}>Distribuir</Botao>}
@@ -340,6 +341,7 @@ function MesPorFazer({ chave, setChave, criar, soDias, evitados, evitar }: { cha
   const verao = ['07', '08'].includes(chave.slice(5)) && e.regras.some((r) => r.ativa && r.dia === 6 && r.horas.some((h) => parteDoDia(h) === 'tardes') && (!r.de || r.de <= ate) && (!r.ate || r.ate >= de))
   return (
     <div className="por-fazer">
+      <p className="nome-pagina">Saídas ao campo</p>
       <MudarMes chave={chave} setChave={setChave} />
       <div className="rascunho" aria-hidden="true"><Folha concelho={e.opcoes.feriado} eventos={e.eventos} mes={previsto} pessoas={[]} cfg={e.folha} /></div>
       <div className="convite">

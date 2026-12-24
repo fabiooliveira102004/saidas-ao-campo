@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { novoId } from '../dados/calendario'
-import { ACESSOS, corDoCargo, ordenarCargos, porAssunto, TIPOS_CARGO, tirarCargo } from '../dados/cargos'
+import { ACESSOS, corDoCargo, deTodos, ordenarCargos, porAssunto, temCargo, TIPOS_CARGO, tirarCargo } from '../dados/cargos'
 import { CORES, NOMES_CORES } from '../dados/cores'
 import { mudar, useEstado } from '../dados/loja'
 import type { Cargo } from '../dados/tipos'
@@ -23,7 +23,7 @@ export function Cargos({ fechar }: { fechar: () => void }) {
         <Grupo key={a.t} rotulo={a.t}>
           <ul className="linhas">
             {a.cargos.map((c) => {
-              const n = e.pessoas.filter((p) => p.cargos.includes(c.id)).length
+              const n = e.pessoas.filter((p) => temCargo(p, c.id)).length
               return <li key={c.id}><button type="button" onClick={() => setAberto(c.id)}><i className="pinta" data-cor={corDoCargo(c)} /><span>{c.nome || 'Sem nome'}</span><small>{n === 0 ? '' : n === 1 ? '1 pessoa' : `${n} pessoas`}</small><Icone n="direita" t={18} /></button></li>
             })}
           </ul>
@@ -40,14 +40,16 @@ function EditarCargo({ id, fechar }: { id: string; fechar: () => void }) {
   const c = e.cargos.find((x) => x.id === id)
   if (!c) return null
   const alterar = (f: (c: Cargo) => void, fusao = '') => mudar((x) => f(x.cargos.find((y) => y.id === id)!), fusao && id + fusao)
-  const n = e.pessoas.filter((p) => p.cargos.includes(id)).length
+  const n = e.pessoas.filter((p) => temCargo(p, id)).length
   return (
     <Janela titulo={c.nome || 'Cargo novo'} sub={n ? `${n === 1 ? '1 pessoa tem' : `${n} pessoas têm`} este cargo` : undefined} fechar={fechar}
-      rodape={<Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => tirarCargo(x, id)); dizer('Cargo tirado.', true); fechar() }}>Tirar</Botao>}>
+      rodape={!deTodos(id) && <Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => tirarCargo(x, id)); dizer('Cargo tirado.', true); fechar() }}>Tirar</Botao>}>
       <Campo rotulo="Nome"><input type="text" autoFocus={!c.nome} value={c.nome} placeholder="Por exemplo, Limpeza do salão" onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
-      <Grupo rotulo="Tipo" ajuda="Cada pessoa só pode ter um do serviço de campo e uma nomeação. Responsabilidades pode ter várias.">
-        <Opcoes rotulo="Tipo" opcoes={TIPOS_CARGO.map((t) => ({ v: t.v, t: t.t }))} ativas={[c.tipo]} escolher={(v) => alterar((x) => { x.tipo = v })} />
-      </Grupo>
+      {deTodos(id) ? <p className="nada">Toda a gente é publicador ou publicador não batizado, por isso este não se tira. O nome e a cor podes mudar.</p> : (
+        <Grupo rotulo="Tipo" ajuda="Cada pessoa só pode ter um do serviço de campo e uma nomeação. Responsabilidades pode ter várias.">
+          <Opcoes rotulo="Tipo" opcoes={TIPOS_CARGO.map((t) => ({ v: t.v, t: t.t }))} ativas={[c.tipo]} escolher={(v) => alterar((x) => { x.tipo = v })} />
+        </Grupo>
+      )}
       <Grupo rotulo="Cor">
         <div className="escolher-cor" role="group" aria-label="Cor">{CORES.map((k) => <button type="button" key={k} data-cor={k} aria-pressed={corDoCargo(c) === k} aria-label={NOMES_CORES[k]} title={NOMES_CORES[k]} onClick={() => alterar((x) => { x.cor = k })}><Icone n="certo" t={20} /></button>)}</div>
       </Grupo>

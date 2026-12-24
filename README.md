@@ -11,13 +11,14 @@ App para quem faz o programa mensal das saídas ao campo. Serve no telemóvel, n
 - **Oradores** tem quem se pode convidar para o discurso público, de que congregação é, os temas, quando pode vir e quando já veio. Os temas e os números leem-se do ficheiro S-34 que cada congregação tem. Nunca vêm com a app.
 - **Designações** é onde cada um aceita ou diz que não pode, e onde marca os dias em que vai estar fora.
 - **Indicações dos anciãos** dizem que alguém não faz uma parte, ou que duas pessoas não ficam juntas. Só as recebem os anciãos e quem administra as contas. Quem faz as designações sem ser nenhum deles só sabe que nomes saltar.
-- **Pessoas** criam-se uma vez e usam-se em todo o lado. Têm cargos, que se podem inventar e dar a várias de uma vez, aquilo em que entram, o grupo, as manhãs e as tardes em que podem e as ausências. Juntar o email cria a conta.
+- **Pessoas** criam-se uma vez e usam-se em todo o lado. Têm cargos, que se podem inventar e dar a várias de uma vez, aquilo em que entram, o grupo, as manhãs e as tardes em que podem e as ausências. Juntar o email cria a conta. A lista é uma só, com procura pelo nome e filtros por cargo, por grupo e por aquilo em que cada um entra. Toda a gente é publicador ou publicador não batizado. Os anciãos, os servos e os pioneiros contam sempre como publicadores.
 - **Horário** tem as reuniões, as saídas, os feriados e os locais, ano a ano. Quando uma casa, uma hora ou um dia muda, a app pergunta a partir de quando e acerta os dias já criados. O que passou fica como foi. Também se marcam pausas, como as tardes de sábado no verão.
 - **Eventos** tem as assembleias, o congresso, a Celebração, as campanhas e as visitas. Marca-se o dia e a app tira as saídas, acerta as reuniões e as escalas dessa semana, escreve-o na folha e lembra a tempo de preparar. Se o evento mudar ou sair, tudo volta ao sítio.
 - **Locais** podem ter o link do mapa, até três fotografias e os grupos que saem de lá. A proposta só leva a uma casa quem é de um desses grupos.
 - **Grupos** tem quem está em cada grupo da congregação, o superintendente, o ajudante se houver, e as visitas.
-- **Serviço** tem territórios, testemunho público, lembretes e escalas (som, indicadores, limpeza ou outra que se crie).
-- **Meses anteriores** lê PDFs e ficheiros do Excel antigos, para a distribuição contar com eles.
+- **O menu** está dividido em programas, congregação, calendário e definições. No telemóvel e no iPad o que não cabe fica em Mais, com a mesma divisão.
+- **Testemunho público, Outras escalas, Territórios e Lembretes** têm cada um a sua página. As escalas são de som, indicadores, limpeza ou outra que se crie.
+- **Programas antigos** lê PDFs e ficheiros do Excel antigos, para a distribuição contar com eles.
 
 ## Duas formas de usar
 

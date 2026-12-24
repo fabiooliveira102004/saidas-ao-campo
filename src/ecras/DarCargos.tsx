@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { cargosDe, corDoCargo, ordenarCargos, porAssunto, TIPOS_CARGO } from '../dados/cargos'
+import { cargosADizer, comPublicadores, corDoCargo, eNaoBatizado, NAO_BATIZADO, ordenarCargos, porAssunto, PUBLICADOR, temCargo, TIPOS_CARGO } from '../dados/cargos'
 import type { Cor } from '../dados/cores'
 import { trocarCargo } from '../dados/grupos'
 import { mudar, useEstado } from '../dados/loja'
@@ -13,25 +13,24 @@ import { Icone } from '../ui/Icone'
 
 type Marca = { t: 'cargo' | 'entra'; id: string }
 /** Os que quase toda a gente precisa. Os outros ficam a um toque. */
-const FREQUENTES = ['anciao', 'servo', 'publicador', 'pioneiro-regular']
+const FREQUENTES = ['anciao', 'servo', 'pioneiro-regular', NAO_BATIZADO]
 
 /** Os cargos de uma pessoa. A nomeação e a situação vêm numa etiqueta, e as responsabilidades escritas a seguir, para se lerem bem quando são muitas. */
-export function EtiquetasCargos({ pessoa, sem }: { pessoa: Pessoa; /** O que já está dito no título da lista. */ sem?: string }) {
+export function EtiquetasCargos({ pessoa, sem, semPublicador }: { pessoa: Pessoa; /** O que já está dito à volta. */ sem?: string; /** Numa lista grande, dizê-lo em quase todas as linhas só enche. */ semPublicador?: boolean }) {
   const e = useEstado()
-  // Quem é ancião ou servo já se sabe que é publicador, e dizê-lo em todas as linhas só enche.
-  const todos = cargosDe(pessoa, e.cargos), nomeado = todos.some((c) => c.tipo === 'nomeacao')
-  const l = todos.filter((c) => c.id !== sem && !(nomeado && c.id === 'publicador'))
+  const l = cargosADizer(pessoa, e.cargos).filter((c) => c.id !== sem && !(semPublicador && c.id === PUBLICADOR))
   return l.length ? <span className="etiquetas">{l.map((c) => <i key={c.id} className={c.tipo === 'funcao' ? 'responsabilidade' : ''} data-cor={corDoCargo(c)}>{c.nome}</i>)}</span> : null
 }
 
 /** Toda a gente à vista, para marcar uma atrás da outra. */
-export function TocarEmQuem({ titulo, cor, tem, tocar, info, so }: { titulo: string; cor: Cor; /** Só estas pessoas. */ so?: (p: Pessoa) => boolean; tem: (p: Pessoa) => boolean; tocar: (id: string) => void; info: (p: Pessoa) => ReactNode }) {
+export function TocarEmQuem({ titulo, cor, tem, tocar, info, so, nota }: { titulo: string; nota?: string; cor: Cor; /** Só estas pessoas. */ so?: (p: Pessoa) => boolean; tem: (p: Pessoa) => boolean; tocar: (id: string) => void; info: (p: Pessoa) => ReactNode }) {
   const e = useEstado()
   const [procura, setProcura] = useState('')
   const gente = e.pessoas.filter((p) => !so || so(p)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), n = gente.filter(tem).length
   return (
     <div className="dar-a" data-cor={cor}>
       <h3 aria-live="polite">{titulo}<small>{n === 1 ? '1 pessoa' : `${n} pessoas`}</small></h3>
+      {nota && <p className="nada">{nota}</p>}
       {gente.length > 20 && <input type="search" value={procura} placeholder="Procurar" aria-label="Procurar pessoa" onChange={(ev) => setProcura(ev.target.value)} />}
       <ul>
         {gente.filter((p) => simples(p.nome).includes(simples(procura))).map((p) => (
@@ -45,12 +44,13 @@ export function TocarEmQuem({ titulo, cor, tem, tocar, info, so }: { titulo: str
 /** Escolhe-se um cargo e toca-se em todas as pessoas que o têm. É mais rápido do que abrir a ficha de cada uma. */
 export function DarCargos({ fechar, lista }: { fechar: () => void; lista: () => void }) {
   const e = useEstado()
-  const cargos = ordenarCargos(comPostos(e.cargos)), entradas = participacoes(e)
+  // Publicador não se dá. É quem não for publicador não batizado.
+  const cargos = ordenarCargos(comPostos(comPublicadores(e.cargos))).filter((c) => c.id !== PUBLICADOR), entradas = participacoes(e)
   const [marca, setMarca] = useState<Marca>({ t: 'cargo', id: cargos[0]?.id ?? '' })
   const [mais, setMais] = useState(false)
   const cargo = marca.t === 'cargo' ? cargos.find((c) => c.id === marca.id) : undefined
   const nome = cargo?.nome ?? entradas.find((x) => x.id === marca.id)?.nome ?? ''
-  const tem = (id: string, m: Marca) => { const p = e.pessoas.find((x) => x.id === id)!; return (m.t === 'cargo' ? p.cargos : p.entra).includes(m.id) }
+  const tem = (id: string, m: Marca) => { const p = e.pessoas.find((x) => x.id === id)!; return m.t === 'cargo' ? temCargo(p, m.id) : p.entra.includes(m.id) }
   const quantos = (m: Marca) => e.pessoas.filter((p) => tem(p.id, m)).length
   const tocar = (id: string) => mudar((x) => { if (marca.t === 'entra') alternarEntra(x.pessoas.find((y) => y.id === id)!, marca.id); else if (cargo && DA_EQUIPA.includes(cargo.id)) porPostos(x, id, postosDoCargo(cargo.id), !x.pessoas.find((y) => y.id === id)!.cargos.includes(cargo.id)); else if (cargo) trocarCargo(x, id, cargo) })
   const cor = (m: Marca): Cor => { const c = m.t === 'cargo' && cargos.find((x) => x.id === m.id); return c ? corDoCargo(c) : 'azul' }
@@ -68,7 +68,9 @@ export function DarCargos({ fechar, lista }: { fechar: () => void; lista: () => 
         <Grupo rotulo="Ou aquilo em que entra"><div className="opcoes miudas" role="group" aria-label="Entra em">{entradas.map((x) => chip({ t: 'entra', id: x.id }, x.nome))}</div></Grupo>
       </div>
       <TocarEmQuem titulo={marca.t === 'cargo' ? nome : `Entra em ${nome}`} cor={cor(marca)} tem={(p) => tem(p.id, marca)} tocar={tocar}
-        info={(p) => cargosDe(p, e.cargos).length ? <EtiquetasCargos pessoa={p} /> : 'Sem cargo'} />
+        so={cargo?.id === NAO_BATIZADO ? (p) => eNaoBatizado(p) || !cargosADizer(p, e.cargos).some((c) => c.tipo !== 'funcao' && c.id !== PUBLICADOR) : undefined}
+        nota={cargo?.id === NAO_BATIZADO ? 'Todos os outros são publicadores. Os anciãos, os servos e os pioneiros não aparecem aqui, porque já o são.' : undefined}
+        info={(p) => <EtiquetasCargos pessoa={p} />} />
     </Janela>
   )
 }

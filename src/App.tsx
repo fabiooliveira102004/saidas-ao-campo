@@ -24,9 +24,9 @@ import { oMeuGrupo } from './dados/grupos'
 import { eExemplo, estadoExemplo, estadoVazio, regrasPadrao, tarefasPadrao } from './dados/inicial'
 import { desfazer, mudar, refazer, useLoja } from './dados/loja'
 import { editor, podeTudo, sincronizar, soContas, useNuvem, verSessao } from './dados/nuvem'
-import { emBaixo, ir, podeVer, ROTAS, useEcra, type Ecra } from './rotas'
+import { emBaixo, ir, podeVer, ROTAS, useEcra, ZONAS, type Ecra, type Rota } from './rotas'
 import { Botao, BotaoIcone, dizer, EscolherFicheiro, Recado, useLargo } from './ui/base'
-import { Icone, type NomeIcone } from './ui/Icone'
+import { Icone } from './ui/Icone'
 import { Marca } from './ui/Marca'
 import { QuemSou } from './ui/QuemSou'
 
@@ -41,8 +41,7 @@ const ECRAS: Record<Ecra, ComponentType<DoEcra>> = {
   contas: () => <PaginaContas />,
   meses: ({ abrirMes }) => <Meses abrir={abrirMes} />,
   copias: ({ abrirMes }) => <Copias abriu={abrirMes} />,
-  servico: () => <Porta titulo="Serviço" zonas={['servico']} />,
-  mais: () => <Porta titulo="Mais" zonas={['programa', 'app']} comOsQueSairam />,
+  mais: () => <Porta />,
 }
 
 const doConvite = () => new URLSearchParams(location.hash.slice(1)).get('convite')
@@ -110,6 +109,7 @@ function Trabalho() {
   }
   useLayoutEffect(marcar)
   useEffect(() => { const r = new ResizeObserver(marcar); if (menu.current) r.observe(menu.current); return () => r.disconnect() }, [])
+  const [verDefinicoes, setVerDefinicoes] = useState(false)
   const virgem = pode('programa') && !e.regras.length && !Object.keys(e.meses).length && e.pessoas.length <= (ligada ? 1 : 0)
 
   if (virgem)
@@ -130,23 +130,30 @@ function Trabalho() {
     )
 
   const ve = pode(ecra) ? ecra : 'inicio', Ecra = ECRAS[ve]
-  const zona = ROTAS.find((r) => r.v === ve)?.zona ?? ve
-  const rotas = ROTAS.filter((r) => podeVer(r, n))
-  const baixo = emBaixo(n, fone), dentroDeMais = ['programa', 'app', 'mais'].includes(zona) || baixo.saem.some((r) => r.v === ve) || (baixo.servicoSai && zona === 'servico')
-  const servico = rotas.filter((r) => r.zona === 'servico'), resto = rotas.filter((r) => r.zona === 'programa' || r.zona === 'app')
-  /** A porta de onde se veio, nos ecrãs que não estão no menu de baixo. */
-  const voltaA = zona === 'servico' && ve !== 'servico' ? 'servico' : ve !== 'mais' && dentroDeMais ? 'mais' : undefined
-  const item = (v: Ecra, t: string, i: NomeIcone, ativo: boolean, classe = '') => <a key={v} href={`#${v}`} className={classe} aria-current={ativo ? 'page' : undefined}><Icone n={i} /><span>{t}</span></a>
+  const rotas = ROTAS.filter((r) => podeVer(r, n)), baixo = emBaixo(n, fone), zona = ROTAS.find((r) => r.v === ve)?.zona
+  /** Os ecrãs que não estão no menu do telemóvel e do tablet voltam a Mais. */
+  const dentroDeMais = !baixo.some((r) => r.v === ve)
+  const item = (r: Pick<Rota, 't' | 'curto' | 'i' | 'ajuda'> & { v: Ecra }, ativo: boolean) => <a key={r.v} href={`#${r.v}`} title={r.ajuda || undefined} aria-current={ativo ? 'page' : undefined}><Icone n={r.i} /><span>{r.t}</span></a>
   return (
     <div className="app">
       <nav aria-label="Principal" ref={menu}>
         <span className="pilha" aria-hidden="true" ref={pilha} />
         <div className="marca"><Marca /><span>Saídas ao Campo</span></div>
         {quemSou('so-barra')}
-        {baixo.topo.map((r) => item(r.v, r.t, r.i, ve === r.v))}
-        {servico.length > 0 && !baixo.servicoSai && item('servico', 'Serviço', 'servico', zona === 'servico', 'so-estreito')}
-        {resto.length > 0 && item('mais', 'Mais', 'outros', dentroDeMais, 'so-estreito')}
-        {[servico, resto].map((l, i) => l.length > 0 && <div className="so-largo" key={i}>{l.map((r) => item(r.v, r.t, r.i, ve === r.v))}</div>)}
+        {/* No telemóvel e no tablet só os principais. No computador todos, arrumados por zonas. */}
+        <div className="so-estreito menu-curto">
+          {baixo.map((r) => item({ ...r, t: r.curto ?? r.t }, ve === r.v))}
+          {rotas.length > baixo.length && item({ v: 'mais', t: 'Mais', i: 'outros', ajuda: '' }, dentroDeMais)}
+        </div>
+        {ZONAS.map((z) => {
+          const l = rotas.filter((r) => r.zona === z.v), abre = z.v === 'definicoes', aberta = !abre || verDefinicoes || zona === z.v
+          return l.length > 0 && (
+            <div className="so-barra zona-menu" key={z.v} role="group" aria-label={z.t || undefined}>
+              {abre ? <button type="button" className="titulo-zona" aria-expanded={aberta} disabled={zona === z.v} onClick={() => setVerDefinicoes(!verDefinicoes)}>{z.t}<Icone n="baixo" t={18} /></button> : z.t && <h2 className="titulo-zona">{z.t}</h2>}
+              {aberta && l.map((r) => item(r, ve === r.v))}
+            </div>
+          )
+        })}
         <div className="voltas">
           {ligada && <EstadoNuvem />}
           {!soContas(n) && <BotaoIcone icone="desfazer" rotulo="Desfazer" disabled={!loja.passado.length} onClick={desfazer} />}
@@ -157,10 +164,10 @@ function Trabalho() {
       {quemSou('so-estreito')}
       <main key={ve}>
         {!ligada && eExemplo(e) && <div className="faixa exemplo" role="status"><Icone n="aviso" t={20} /><span><strong>Isto é um exemplo.</strong> As pessoas são inventadas e nada disto é a sério.</span><Botao onClick={() => { mudar((x) => { Object.assign(x, estadoVazio()) }); dizer('Saíste do exemplo.', true) }}>Sair do exemplo</Botao></div>}
-        {loja.falhaGuardar && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />O aparelho não deixou guardar a última mudança. Guarda uma cópia já, em Cópias.</p>}
+        {loja.falhaGuardar && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />O aparelho não deixou guardar a última mudança. Guarda uma cópia já, em Cópias de segurança.</p>}
         {ligada && n.estado === 'sem-rede' && <p className="faixa falta em-cima" role="status"><Icone n="semrede" t={20} />Sem ligação. Podes continuar, e segue tudo quando voltar a internet.</p>}
         {ligada && n.estado === 'erro' && <div className="faixa erro em-cima" role="alert"><Icone n="aviso" t={20} /><span>O servidor não aceitou a última mudança. {n.erro}</span><Botao onClick={() => void sincronizar()}>Tentar outra vez</Botao></div>}
-        {voltaA && <a className="voltar so-estreito" href={`#${voltaA}`}><Icone n="esquerda" t={18} />{voltaA === 'servico' ? 'Serviço' : 'Mais'}</a>}
+        {dentroDeMais && ve !== 'mais' && <a className="voltar so-estreito" href="#mais"><Icone n="esquerda" t={18} />Mais</a>}
         <Ecra chave={chave} setChave={setChave} abrirMes={abrirMes} />
       </main>
       </div>
