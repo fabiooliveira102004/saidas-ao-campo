@@ -19,7 +19,8 @@ public class ContasTestes(Servidor s)
         var email = await a.Criar();
         var sessao = await a.Bem(Get, "/sessao");
         Assert.True((bool)sessao["ligado"]!);
-        Assert.Equal(Saidas.Api.Contas.Acessos.Todos.Length, sessao["eu"]!["pode"]!.AsArray().Count);
+        // Quem cria a congregação administra-a, por isso tem tudo e ainda as indicações dos anciãos.
+        Assert.Equal([.. Saidas.Api.Contas.Acessos.Todos.Append("anciao").Order()], sessao["eu"]!["pode"]!.AsArray().Select(x => (string)x!).Order());
         await s.NovoAparelho().Recusa(HttpStatusCode.Conflict, Post, "/criar", new { codigo = "codigo-de-teste", congregacao = "X", pessoa = "p", email, senha = "uma senha boa" });
     }
 

@@ -28,8 +28,9 @@ public sealed class Eu
         var conta = await contas.GetUserAsync(contexto.User);
         if (conta is null) return null;
         var pode = await bd.UserClaims.Where(c => c.UserId == conta.Id && c.ClaimType == Acessos.Claim).Select(c => c.ClaimValue!).ToArrayAsync();
-        // As indicações dos anciãos pedem as duas coisas, um acesso que lide com pessoas e a nomeação na ficha. Uma sem a outra não chega.
-        if ((pode.Contains(Acessos.Pessoas) || pode.Contains(Acessos.Designacoes)) && await EAnciao(bd, conta.CongregacaoId, conta.PessoaId)) pode = [.. pode, Acessos.Anciao];
+        // As indicações sobre pessoas pedem um acesso que lide com elas e ainda uma de duas coisas, ser ancião na ficha ou administrar as contas.
+        // Quem administra pode dar a si próprio qualquer acesso, por isso esconder-lhe isto era só fingir que não o via.
+        if ((pode.Contains(Acessos.Pessoas) || pode.Contains(Acessos.Designacoes)) && (pode.Contains(Acessos.Contas) || await EAnciao(bd, conta.CongregacaoId, conta.PessoaId))) pode = [.. pode, Acessos.Anciao];
         return new Eu { Conta = conta, Pode = pode };
     }
 }

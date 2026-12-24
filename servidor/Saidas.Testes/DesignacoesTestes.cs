@@ -136,20 +136,19 @@ public class DesignacoesTestes(Servidor s)
     }
 
     [Fact]
-    public async Task As_indicacoes_so_chegam_a_anciaos()
+    public async Task As_indicacoes_so_chegam_a_anciaos_e_a_quem_administra()
     {
         var pai = s.NovoAparelho();
         await pai.Criar();
         var limite = new { pessoa = "x", tipo = "nota", nota = "so para anciaos" };
-        // Tem todos os acessos, mas a ficha não diz que é ancião.
+        // Administra as contas, por isso vê tudo mesmo sem ser ancião.
         await pai.Trocar(("pessoa", "pai", 0, new { nome = "Pai" }), ("pessoa", "x", 0, new { nome = "X" }));
-        await pai.Recusa(HttpStatusCode.Forbidden, Post, "/sincronizar", pai.Pedido(("limite", "l1", 0, limite)));
+        Assert.Contains("anciao", (await pai.Bem(Get, "/sessao"))["eu"]!["pode"]!.AsArray().Select(x => (string)x!));
         // Não há ainda nenhum, por isso o primeiro pode pôr-se a si.
         await pai.Trocar(("pessoa", "pai", 1, new { nome = "Pai", cargos = new[] { "anciao" } }));
-        Assert.Contains("anciao", (await pai.Bem(Get, "/sessao"))["eu"]!["pode"]!.AsArray().Select(x => (string)x!));
         await pai.Trocar(("limite", "l1", 0, limite));
 
-        var secretario = await pai.ComConta(s, "sec", "pessoas", "designacoes", "programa", "contas");
+        var secretario = await pai.ComConta(s, "sec", "pessoas", "designacoes", "programa");
         async Task NaoVe(Aparelho a)
         {
             a.Ate = 0;
@@ -166,7 +165,10 @@ public class DesignacoesTestes(Servidor s)
         var r = await secretario.Trocar(("pessoa", "sec", (long)minha["versao"]!, new { nome = "Sec", cargos = new[] { "anciao" } }), ("pessoa", "y", 0, new { nome = "Y" }));
         Assert.Equal(["pessoa/sec"], r["recusados"]!.AsArray().Select(x => (string)x!));
         await NaoVe(secretario);
-        await secretario.Recusa(HttpStatusCode.BadRequest, Put, "/contas/sec", new { email = Aparelho.NovoEmail(), pode = new[] { "contas", "anciao" } });
+        await pai.Recusa(HttpStatusCode.BadRequest, Put, "/contas/sec", new { email = Aparelho.NovoEmail(), pode = new[] { "pessoas", "anciao" } });
+        // Só com as contas vê os nomes. Com as contas e as pessoas vê tudo, sem ser ancião.
+        await NaoVe(await pai.ComConta(s, "so", "contas"));
+        Assert.Contains("so para anciaos", (await (await pai.ComConta(s, "adm", "pessoas", "contas")).Trocar()).ToJsonString(), StringComparison.Ordinal);
 
         // Um ancião pode dizer que ele também é, e então recebe tudo de novo.
         await pai.Trocar(("pessoa", "sec", (long)minha["versao"]!, new { nome = "Sec", cargos = new[] { "anciao" } }));

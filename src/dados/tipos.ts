@@ -237,7 +237,7 @@ export interface Encontro {
 }
 /** O que cada um respondeu sobre a sua parte numa reunião. */
 export interface Aceite { id: string; encontro: string; parte: string; /** 0 é quem faz, 1 é quem ajuda. */ lado: number; pessoa: string; pode: boolean; data?: string }
-/** Uma indicação que só os anciãos veem, e que o algoritmo respeita. Vazia de razões, diz só o que evitar. */
+/** Uma indicação que só veem os anciãos e quem administra a app, e que o algoritmo respeita. Vazia de razões, diz só o que evitar. */
 export interface Limite {
   id: string
   pessoa: string

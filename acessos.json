@@ -7,9 +7,9 @@
     "servico": { "nome": "Organizar o serviço", "ajuda": "Visitas aos grupos, testemunho público e lembretes" },
     "designacoes": { "nome": "Fazer as designações", "ajuda": "O programa das reuniões e quem faz cada parte" },
     "escalas": { "nome": "Fazer as escalas", "ajuda": "Som, indicadores, limpeza e outras que criem" },
-    "contas": { "nome": "Administrar as contas", "ajuda": "Dar e tirar acessos. Sem mais nada ligado só vê os nomes" }
+    "contas": { "nome": "Administrar as contas", "ajuda": "Dar e tirar acessos. Com os outros ligados vê tudo, também as indicações dos anciãos. Sozinho só vê os nomes" }
   },
-  "nomeados": { "anciao": "Só quem é ancião. Não se dá a uma conta, vem da ficha da pessoa" },
+  "nomeados": { "anciao": "As indicações sobre pessoas. São de quem é ancião, pela ficha, e de quem administra as contas. Não se dá à parte" },
   "partes": {
     "juntam": ["oracao-inicial", "oracao-final", "indicador"],
     "segundos": { "estudo": "leitor-estudo", "sentinela": "leitor-sentinela" }

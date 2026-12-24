@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Encontro, Estado, Sexo } from '../src/dados/tipos'
 
 /** O servidor a fingir. Sabe o que os anciãos escreveram e só diz que lugares saltar. */
-const servidor = vi.hoisted(() => ({ pedidos: [] as { papel: string; pessoa: string; com?: string }[][], impede: (_: { papel: string; pessoa: string; com?: string }): boolean => false, eAnciao: false }))
+const servidor = vi.hoisted(() => ({ pedidos: [] as { papel: string; pessoa: string; com?: string }[][], impede: (_: { papel: string; pessoa: string; com?: string }): boolean => false, veIndicacoes: false }))
 vi.mock('../src/dados/nuvem', () => ({
-  eAnciao: () => servidor.eAnciao, useNuvem: () => ({}),
+  veIndicacoes: () => servidor.veIndicacoes, useNuvem: () => ({}),
   nuvemAtual: () => ({ ligacao: 'dentro', sessao: { eu: { pode: ['designacoes'] } } }),
 }))
 vi.mock('../src/dados/api', () => ({
@@ -26,7 +26,7 @@ const nomes = (x: Encontro) => postosDe(x).map((p) => p.nome.d)
 
 describe('as indicações dos anciãos para quem não é ancião', () => {
   let m: typeof import('../src/dados/indicacoes')
-  beforeEach(async () => { vi.resetModules(); servidor.pedidos = []; servidor.impede = () => false; servidor.eAnciao = false; m = await import('../src/dados/indicacoes') })
+  beforeEach(async () => { vi.resetModules(); servidor.pedidos = []; servidor.impede = () => false; servidor.veIndicacoes = false; m = await import('../src/dados/indicacoes') })
 
   it('propõe sem os nomes que o servidor manda saltar', async () => {
     const { e, x } = comecar(), leitor = (y: Encontro) => y.partes.find((p) => p.papel === 'leitura')!.quem.d!
@@ -62,7 +62,7 @@ describe('as indicações dos anciãos para quem não é ancião', () => {
     expect(servidor.pedidos).toHaveLength(1)
     expect(await m.perguntar('2027-01-06', m.perguntasDaReuniao(y))).toBe(false)
     expect(servidor.pedidos).toHaveLength(1)
-    servidor.eAnciao = true
+    servidor.veIndicacoes = true
     await m.proporComIndicacoes(e, comecar().x, 5)
     expect(servidor.pedidos).toHaveLength(1)
   })

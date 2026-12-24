@@ -77,7 +77,7 @@ describe('contas com acesso parcial e falhas de ligação', () => {
     expect(a.nuvemAtual().sessao!.eu!.pode).toContain('escalas')
     expect(a.estadoAtual().escalas).toHaveLength(1)
   })
-  it('quem passa a administrador fica só com os nomes, e desfazer não traz o resto de volta', async () => {
+  it('quem passa a gerir só as contas fica só com os nomes, e desfazer não traz o resto de volta', async () => {
     pode = ['programa', 'pessoas', 'territorios', 'servico', 'escalas', 'contas']
     outroPoe('pessoa/rui', { ...P('rui', 'Rui Dias'), cargos: ['anciao'], maxMes: 2 }); outroPoe('mes/2026-12', mes('2026-12', 'rui')); outroPoe('escala/e1', E('e1', 'Som'))
     outroPoe('ausencia/a1', { id: 'a1', pessoa: 'rui', de: '2026-12-01', ate: '2026-12-03' }); outroPoe('grupo/g1', { id: 'g1', nome: 'Grupo 1', responsavel: 'rui' })

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { pedir } from './api'
 import { propor, type Proposta } from './designar'
-import { eAnciao, nuvemAtual, useNuvem } from './nuvem'
+import { veIndicacoes, nuvemAtual, useNuvem } from './nuvem'
 import { papelDoLado } from './papeis'
 import { dataDe, nomeEm, postosDe } from './reunioes'
 import type { Designacao, Encontro, Estado, Limite } from './tipos'
 
 /**
- * O que os anciãos escrevem só eles o veem, mas quem faz as designações pode não ser ancião. Nesse caso a app pergunta ao
+ * O que os anciãos escrevem só o veem eles e quem administra a app, mas quem faz as designações pode não ser nenhum deles. Nesse caso a app pergunta ao
  * servidor pelos nomes que está prestes a pôr, e ele diz só quais saltar. O que se fica a saber não se guarda no aparelho
  * nem se explica no ecrã. Vive na memória, como limites sem dono, para o algoritmo ser o mesmo para todos.
  */
@@ -19,7 +19,7 @@ let lista: Limite[] = []
 const ouvintes = new Set<() => void>()
 const chave = (data: string, p: Pergunta) => `${data} ${p.papel} ${p.pessoa} ${p.com ?? ''}`
 
-export const temDePerguntar = (n = nuvemAtual()) => n.ligacao === 'dentro' && !eAnciao(n) && !!n.sessao?.eu?.pode.includes('designacoes')
+export const temDePerguntar = (n = nuvemAtual()) => n.ligacao === 'dentro' && !veIndicacoes(n) && !!n.sessao?.eu?.pode.includes('designacoes')
 export const comIndicacoes = (e: Estado, l = lista): Estado => (l.length && temDePerguntar() ? { ...e, limites: [...e.limites, ...l] } : e)
 export function useIndicacoes(e: Estado): Estado {
   const l = useSyncExternalStore((f) => { ouvintes.add(f); return () => ouvintes.delete(f) }, () => lista)
@@ -50,7 +50,7 @@ export async function perguntar(data: string, perguntas: Pergunta[]): Promise<bo
   return fora.size > 0
 }
 
-/** Propõe, pergunta se algum nome é de saltar e volta a propor sem ele. Para os anciãos e sem servidor é só propor. */
+/** Propõe, pergunta se algum nome é de saltar e volta a propor sem ele. Para quem as vê e sem servidor é só propor. */
 export async function proporComIndicacoes(e: Estado, x: Encontro, semente: number): Promise<Proposta> {
   let r = propor(comIndicacoes(e), x, semente)
   for (let i = 0; i < 15 && (await perguntar(dataDe(e, x), perguntasDaReuniao(r.encontro))); i++) r = propor(comIndicacoes(e), x, semente)

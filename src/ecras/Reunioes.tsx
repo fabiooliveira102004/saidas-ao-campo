@@ -5,7 +5,7 @@ import { textoNome, vazio } from '../dados/distribuir'
 import { comIndicacoes, perguntasDaReuniao, proporComIndicacoes, useIndicacoes, useSaber } from '../dados/indicacoes'
 import { mudar, useEstado } from '../dados/loja'
 import { lerManual, porManual } from '../dados/manual'
-import { eAnciao, useNuvem } from '../dados/nuvem'
+import { veIndicacoes, useNuvem } from '../dados/nuvem'
 import { PAPEIS, papelDe, SECCOES, sexoDe } from '../dados/papeis'
 import { diaDaReuniao, recadosDaReuniao } from '../dados/recados'
 import { DAS_DESIGNACOES, donoDoCargo } from '../dados/responsavel'
@@ -72,7 +72,7 @@ export function SemanaEAbas({ semana, aba, mudar: ir, quando, saidas = true, por
 type Aberta = 'evitar' | 'enviar' | 'colar' | 'juntar' | 'sexo' | 'limites' | 'responsavel' | 'publicar'
 
 function Fazer() {
-  const e = useIndicacoes(useEstado()), n = useNuvem(), anciao = eAnciao(n), veSaidas = usePode('programa'), podePessoas = usePode('pessoas')
+  const e = useIndicacoes(useEstado()), n = useNuvem(), comIndic = veIndicacoes(n), veSaidas = usePode('programa'), podePessoas = usePode('pessoas')
   const [{ semana, aba }, setOnde] = useState(() => pedida ?? ondeComecar((s, t) => quandoReune(e, s, t)?.data))
   const [lugar, setLugar] = useState<Lugar>(), [aberta, setAberta] = useState<Aberta>(), [previa, setPrevia] = useState<Lugar & { nome: string }>()
   const [piscar, setPiscar] = useState<string[]>([]), [lado, setLado] = useState<HTMLElement | null>(null)
@@ -160,9 +160,9 @@ function Fazer() {
             <li><button type="button" onClick={() => setAberta('evitar')}><Icone n="evitar" /><span>Evitar alguém nesta reunião<small>{x.evitar?.length ? x.evitar.map((id) => textoNome({ d: id }, e.pessoas)).filter(Boolean).join(', ') : 'Ninguém'}</small></span></button></li>
             {tipo === 'meio' && <li><button type="button" onClick={() => setAberta('colar')}><Icone n="texto" /><span>Trazer os títulos do manual<small>Copia a semana do jw.org e cola aqui</small></span></button></li>}
             <li><button type="button" onClick={() => setAberta('juntar')}><Icone n="mais" /><span>Juntar uma parte<small>Um relatório, uma entrevista, outro posto</small></span></button></li>
-            {anciao && <li><button type="button" onClick={() => setAberta('limites')}><Icone n="cadeado" /><span>Indicações dos anciãos<small>Só os anciãos veem</small></span></button></li>}
+            {comIndic && <li><button type="button" onClick={() => setAberta('limites')}><Icone n="cadeado" /><span>Indicações dos anciãos<small>Só anciãos e administrador</small></span></button></li>}
           </ul>
-          {!anciao && <p className="nada">Pode haver indicações que só os anciãos veem. Antes de publicar, pede a um para dar uma vista de olhos.</p>}
+          {!comIndic && <p className="nada">Pode haver indicações que não vês. Antes de publicar, pede a um ancião para dar uma vista de olhos.</p>}
         </section>
       </>}
       <section className="quem-trata"><h3>Quem trata das designações</h3><p>{dono?.pessoas.length ? dono.pessoas.map((p) => p.nome).join(' e ') : 'Ainda não há responsável.'}</p>{podePessoas && <Botao tipo="leve" icone="pessoas" onClick={() => setAberta('responsavel')}>{dono?.pessoas.length ? 'Mudar' : 'Escolher'}</Botao>}</section>

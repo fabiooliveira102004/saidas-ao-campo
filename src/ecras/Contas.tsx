@@ -27,10 +27,10 @@ export function useContas(ligado: boolean): { contas?: Conta[]; falhou: boolean 
 export const esquecerContas = () => { guardadas = undefined }
 
 /** Os três casos do costume. O resto escolhe-se um a um. */
-const PERFIS: { v: string; t: string; pode: Acesso[] }[] = [{ v: 'ver', t: 'Só ver o programa', pode: [] }, { v: 'administrador', t: 'Administrador', pode: ['contas'] }, { v: 'tudo', t: 'Tratar de tudo', pode: ACESSOS.map((a) => a.v) }]
+const PERFIS: { v: string; t: string; pode: Acesso[] }[] = [{ v: 'ver', t: 'Só ver o programa', pode: [] }, { v: 'contas', t: 'Só gerir as contas', pode: ['contas'] }, { v: 'tudo', t: 'Administrador', pode: ACESSOS.map((a) => a.v) }]
 const mesmos = (a: Acesso[], b: Acesso[]) => [...a].sort().join() === [...b].sort().join()
 
-export const resumoAcesso = (pode: Acesso[]) => (pode.length === ACESSOS.length ? 'Trata de tudo' : mesmos(pode, ['contas']) ? 'Administrador, só vê os nomes' : pode.length ? ACESSOS.filter((a) => pode.includes(a.v)).map((a) => a.t).join(', ') : 'Só vê os programas publicados')
+export const resumoAcesso = (pode: Acesso[]) => (pode.length === ACESSOS.length ? 'Administrador, vê e trata de tudo' : mesmos(pode, ['contas']) ? 'Só gere as contas e vê os nomes' : pode.length ? ACESSOS.filter((a) => pode.includes(a.v)).map((a) => a.t).join(', ') : 'Só vê os programas publicados')
 const enderecoConvite = (t: string) => `${location.origin}${location.pathname}#convite=${t}`
 
 export function EscolherAcesso({ pode, mudar }: { pode: Acesso[]; mudar: (p: Acesso[]) => void }) {
@@ -146,7 +146,7 @@ export function PaginaContas() {
   }
   return (
     <div className="pagina estreita contas">
-      <header className="cabeca-pagina"><h1>Contas e acessos</h1><p>{soContas(n) ? 'És administrador. Dás e tiras acessos, e das outras pessoas só vês o nome.' : 'Quem entra na app e o que pode fazer.'}</p></header>
+      <header className="cabeca-pagina"><h1>Contas e acessos</h1><p>{soContas(n) ? 'Dás e tiras acessos, e das outras pessoas só vês o nome.' : 'Quem entra na app e o que pode fazer.'}</p></header>
       {falhou && !contas ? <p className="faixa falta"><Icone n="semrede" t={20} />Sem ligação ao servidor. As contas aparecem quando houver internet.</p> : !contas ? <p className="nada">A abrir.</p> : (
         <>
           {contas.filter((c) => c.pode.includes('contas') && c.ultimaEntrada).length === 1 && <p className="faixa aviso-leve"><Icone n="chave" t={20} /><span>Só uma pessoa que já entrou gere as contas. Se essa palavra-passe se perder, ninguém consegue fazer uma nova. Dá esse acesso a mais alguém de confiança.</span></p>}

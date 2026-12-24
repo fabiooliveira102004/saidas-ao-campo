@@ -94,8 +94,8 @@ const guardarSessao = (s: Sessao | undefined) => { try { s?.eu ? localStorage.se
  * listas ao mesmo tempo, e com metade delas à vista estragavam a outra metade.
  */
 export const podeTudo = (n = nuvem) => n.ligacao !== 'dentro' || Object.keys(regras.acessos).every((a) => a === 'contas' || n.sessao?.eu?.pode.includes(a as never))
-/** Vê e escreve as indicações que só os anciãos veem. Vem da ficha, e o servidor confirma sempre. */
-export const eAnciao = (n = nuvem) => n.ligacao !== 'dentro' || !!n.sessao?.eu?.pode.includes('anciao')
+/** Vê e escreve as indicações sobre pessoas. São dos anciãos e de quem administra as contas, e o servidor confirma sempre. */
+export const veIndicacoes = (n = nuvem) => n.ligacao !== 'dentro' || !!n.sessao?.eu?.pode.includes('anciao')
 /** Só administra as contas. Vê os nomes e mais nada do que os outros tratam. */
 export const soContas = (n = nuvem) => n.ligacao === 'dentro' && n.sessao?.eu?.pode.join() === 'contas'
 /** Quem tem algum acesso trabalha nos registos. Os outros só veem o que está publicado. */

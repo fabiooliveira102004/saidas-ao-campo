@@ -16,7 +16,7 @@ export function resumoLimites(e: Estado, id: string, hoje = paraIso(new Date()))
     .filter(Boolean)
 }
 
-/** O que só os anciãos veem. O algoritmo respeita-o sem dizer a ninguém porquê. */
+/** O que só veem os anciãos e quem administra a app. O algoritmo respeita-o sem dizer a ninguém porquê. */
 export function LimitesDaPessoa({ id }: { id: string }) {
   const e = useEstado(), [comQuem, setComQuem] = useState(false), eu = nomeDe(e, id).split(' ')[0]
   const meus = e.limites.filter((l) => l.pessoa === id), de = (t: Limite['tipo']) => meus.find((l) => l.tipo === t), nada = de('nada'), papeis = de('papeis')?.papeis ?? [], nota = de('nota')?.nota ?? ''
@@ -29,7 +29,7 @@ export function LimitesDaPessoa({ id }: { id: string }) {
   }, fusao && id + fusao)
   return (
     <section className="so-anciaos">
-      <header><Icone n="cadeado" t={22} /><div><h3>Só os anciãos veem</h3><p>A app respeita isto ao escolher os nomes. Quem não for ancião só lê que a pessoa não está disponível.</p></div></header>
+      <header><Icone n="cadeado" t={22} /><div><h3>Só veem os anciãos e quem administra a app</h3><p>A app respeita isto ao escolher os nomes. Os outros só leem que a pessoa não está disponível.</p></div></header>
       <Interruptor rotulo="Não faz designações" valor={!!nada} mudar={(v) => por('nada', v ? {} : undefined)} />
       <Abre aberto={!!nada}>{nada && <CampoData rotulo="Até quando, se for só por uns tempos" valor={nada.ate ?? ''} limpa mudar={(v) => mudar((x) => { const l = x.limites.find((y) => y.id === nada.id)!; if (v) l.ate = v; else delete l.ate })} />}</Abre>
       <Grupo rotulo="Não fica na mesma parte com">
@@ -41,7 +41,7 @@ export function LimitesDaPessoa({ id }: { id: string }) {
       <Grupo rotulo="Não faz estas partes">
         <div className="opcoes miudas">{PAPEIS.map((p) => <button type="button" key={p.v} aria-pressed={papeis.includes(p.v)} onClick={() => { const l = papeis.includes(p.v) ? papeis.filter((y) => y !== p.v) : [...papeis, p.v]; por('papeis', l.length ? { papeis: l } : undefined) }}>{nomeDoPapel(p.v)}</button>)}</div>
       </Grupo>
-      <Campo rotulo="Nota" ajuda="Só para os anciãos se lembrarem. A app não a usa para escolher."><input type="text" value={nota} onChange={(ev) => por('nota', ev.target.value ? { nota: ev.target.value } : undefined, 'nota')} /></Campo>
+      <Campo rotulo="Nota" ajuda="Só para não esquecer. A app não a usa para escolher."><input type="text" value={nota} onChange={(ev) => por('nota', ev.target.value ? { nota: ev.target.value } : undefined, 'nota')} /></Campo>
       {comQuem && <EscolherPessoa titulo={`${eu} não fica na mesma parte com`} podeCriar={false} ativas={pares.map((l) => (l.pessoa === id ? l.com! : l.pessoa))} fechar={() => setComQuem(false)} escolher={(outra) => { if (outra !== id && !pares.some((l) => l.pessoa === outra || l.com === outra)) mudar((x) => { x.limites.push({ id: novoId(), pessoa: id, tipo: 'par', com: outra }) }) }} />}
     </section>
   )
@@ -49,13 +49,13 @@ export function LimitesDaPessoa({ id }: { id: string }) {
 /** Há dois presidentes e dois leitores. Numa lista de todos os papéis tem de se perceber de que reunião são. */
 export const nomeDoPapel = (v: string) => (v === 'presidente-meio' ? 'Presidente do meio da semana' : v === 'presidente-fim' ? 'Presidente do fim de semana' : papelDe(v).t)
 
-/** Todas as indicações da congregação, para os anciãos as verem juntas. */
+/** Todas as indicações da congregação juntas. */
 export function Limites({ fechar }: { fechar: () => void }) {
   const e = useEstado(), [quem, setQuem] = useState<string>(), [juntar, setJuntar] = useState(false)
   const com = e.pessoas.map((p) => ({ p, l: resumoLimites(e, p.id) })).filter((x) => x.l.length).sort((a, b) => a.p.nome.localeCompare(b.p.nome, 'pt'))
   if (quem) return <Janela titulo={nomeDe(e, quem)} fechar={() => setQuem(undefined)}><LimitesDaPessoa id={quem} /></Janela>
   return (
-    <Janela titulo="Indicações dos anciãos" sub="Só os anciãos as veem. A app salta estes nomes ao propor, e a quem faz as designações sem ser ancião diz só que a pessoa não está disponível." fechar={fechar} rodape={<Botao icone="mais" onClick={() => setJuntar(true)}>Juntar</Botao>}>
+    <Janela titulo="Indicações dos anciãos" sub="Só as veem os anciãos e quem administra a app. A app salta estes nomes ao propor, e aos outros diz só que a pessoa não está disponível." fechar={fechar} rodape={<Botao icone="mais" onClick={() => setJuntar(true)}>Juntar</Botao>}>
       {com.length ? <ul className="candidatos">{com.map(({ p, l }) => <li key={p.id}><button type="button" onClick={() => setQuem(p.id)}><span className="nome">{p.nome}</span><span className="razao">{l.join('. ')}</span><Icone n="direita" t={18} /></button></li>)}</ul> : <p className="nada">Ainda não há nenhuma. Podes dizer que alguém não faz designações, que não faz certas partes ou que não fica com outra pessoa.</p>}
       {juntar && <EscolherPessoa titulo="Sobre quem" podeCriar={false} ativas={[]} fechar={() => setJuntar(false)} escolher={setQuem} />}
     </Janela>

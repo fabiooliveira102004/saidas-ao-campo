@@ -7,7 +7,7 @@ App para quem faz o programa mensal das saídas ao campo. Serve no telemóvel, n
 - **Quem foi** pergunta-se depois de cada saída. Diz-se se a pessoa foi e, se não foi, quem foi no lugar dela. É isso que conta para o descanso, para o costume e para a proposta seguinte. A folha fica como foi entregue, e quem só vê o programa nunca recebe isto.
 - **Reuniões** tem o programa do meio da semana, o do fim de semana e as saídas, semana a semana. Os títulos trazem-se do manual, colando o texto. A app propõe quem faz cada parte e diz porquê, e à mão muda-se tudo. Publica-se, manda-se um recado a cada pessoa, e quando alguém não pode entra logo o seguinte da lista.
 - **Designações** é onde cada um aceita ou diz que não pode, e onde marca os dias em que vai estar fora.
-- **Indicações dos anciãos** dizem que alguém não faz uma parte, ou que duas pessoas não ficam juntas. Só os anciãos as recebem. Quem faz as designações sem ser ancião só sabe que nomes saltar.
+- **Indicações dos anciãos** dizem que alguém não faz uma parte, ou que duas pessoas não ficam juntas. Só as recebem os anciãos e quem administra as contas. Quem faz as designações sem ser nenhum deles só sabe que nomes saltar.
 - **Pessoas** criam-se uma vez e usam-se em todo o lado. Têm cargos, que se podem inventar e dar a várias de uma vez, aquilo em que entram, o grupo, as manhãs e as tardes em que podem e as ausências. Juntar o email cria a conta.
 - **Horário** tem as reuniões, as saídas, os feriados e os locais, ano a ano. Quando uma casa, uma hora ou um dia muda, a app pergunta a partir de quando e acerta os dias já criados. O que passou fica como foi. Também se marcam pausas, como as tardes de sábado no verão.
 - **Eventos** tem as assembleias, o congresso, a Celebração, as campanhas e as visitas. Marca-se o dia e a app tira as saídas, acerta as reuniões e as escalas dessa semana, escreve-o na folha e lembra a tempo de preparar. Se o evento mudar ou sair, tudo volta ao sítio.
@@ -30,7 +30,7 @@ Está tudo em [COMO-EXPANDIR.md](COMO-EXPANDIR.md), com um exemplo do princípio
 - `src/dados` tem o calendário, a distribuição, as verificações e o estado. `designar.ts` escolhe quem faz as partes das reuniões e `papeis.ts` diz que partes há e quem as costuma fazer. `registos.ts` parte o estado em registos pequenos e junta o que vem de dois lados. `nuvem.ts` fala com o servidor.
 - `src/folha/compor.ts` desenha a folha numa lista de formas. O ecrã, o PDF e a imagem usam essa lista, por isso saem iguais.
 - `src/folha/lerAntigo.ts` lê programas feitos à mão. `excel.ts` lê e escreve `.xlsx` sem bibliotecas.
-- `servidor/` é ASP.NET Core 10 com Identity e Postgres. Cada acesso é uma claim `pode`, e `acessos.json` diz quais existem e quem lê e escreve cada registo. O cargo só sugere os acessos, quem administra as contas é que os dá. Um administrador que não trate de mais nada só recebe os nomes.
+- `servidor/` é ASP.NET Core 10 com Identity e Postgres. Cada acesso é uma claim `pode`, e `acessos.json` diz quais existem e quem lê e escreve cada registo. O cargo só sugere os acessos, quem administra as contas é que os dá. O administrador tem tudo ligado e vê tudo, também as indicações dos anciãos. Quem só gere as contas recebe os nomes e mais nada.
 
 ## Regras
 

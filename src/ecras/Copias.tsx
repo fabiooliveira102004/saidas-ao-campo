@@ -42,7 +42,7 @@ export async function abrirFicheiro(f: File): Promise<string | undefined> {
 export function guardarCopia() {
   const hoje = paraIso(new Date())
   mudar((x) => { x.ultimaCopia = hoje })
-  // Um ficheiro anda de mão em mão. As indicações que só os anciãos veem ficam na conta e não vão nele.
+  // Um ficheiro anda de mão em mão. As indicações dos anciãos ficam na conta e não vão nele.
   const tudo = estadoAtual(), copia = nuvemAtual().ligacao === 'dentro' ? { ...tudo, limites: [] } : tudo
   guardar(new Blob([JSON.stringify(copia)], { type: 'application/json' }), `Saídas ao campo, cópia de ${hoje}.saidas.json`)
   dizer('Cópia guardada nas transferências.')

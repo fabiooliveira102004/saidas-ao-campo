@@ -12,7 +12,7 @@ public static class Acessos
 {
     public const string Claim = "pode";
     public const string Programa = "programa", Pessoas = "pessoas", Designacoes = "designacoes", Contas = "contas";
-    /// <summary>Não é uma claim e ninguém o pode dar a uma conta. Vem da nomeação que está na ficha da pessoa.</summary>
+    /// <summary>Não é uma claim e ninguém o pode dar a uma conta. Têm-no os anciãos, pela nomeação que está na ficha, e quem administra as contas.</summary>
     public const string Anciao = "anciao";
 
     /// <summary>SoNome é de quem precisa de saber que a pessoa existe e mais nada.</summary>
