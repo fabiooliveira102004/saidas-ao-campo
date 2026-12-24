@@ -1,4 +1,4 @@
-import { paraIso } from './calendario'
+import { paraIso, somarDias } from './calendario'
 import { alternarCargo } from './cargos'
 import { corNumero, type Cor } from './cores'
 import type { Cargo, Estado, Grupo, Pessoa } from './tipos'
@@ -10,8 +10,8 @@ export const PAPEIS: { v: Papel; t: string; curto: string; cargo: string }[] = [
   { v: 'ajudante', t: 'Ajudante do grupo', curto: 'Ajudante', cargo: 'ajudante-grupo' },
 ]
 
-export const gruposPorOrdem = (e: Estado): Grupo[] => [...e.grupos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt', { numeric: true }) || a.id.localeCompare(b.id))
-export const corDoGrupo = (e: Estado, id: string): Cor => corNumero(Math.max(0, gruposPorOrdem(e).findIndex((g) => g.id === id)))
+export const gruposPorOrdem = (e: Pick<Estado, 'grupos'>): Grupo[] => [...e.grupos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt', { numeric: true }) || a.id.localeCompare(b.id))
+export const corDoGrupo = (e: Pick<Estado, 'grupos'>, id: string): Cor => corNumero(Math.max(0, gruposPorOrdem(e).findIndex((g) => g.id === id)))
 export const papelDe = (e: Estado, pessoa: string) => { for (const g of e.grupos) for (const p of PAPEIS) if (g[p.v] === pessoa) return { grupo: g, papel: p } }
 /** O grupo de cada um, um só. Quem cuida de um grupo é desse grupo, diga a ficha o que disser. */
 export const grupoDe = (e: Estado, p: Pessoa): Grupo | undefined => papelDe(e, p.id)?.grupo ?? e.grupos.find((g) => g.id === p.grupo)
@@ -86,6 +86,10 @@ export function acabarGrupo(e: Estado, id: string, para?: string, fichas = true,
   e.grupos = e.grupos.filter((x) => x.id !== id)
   e.visitas = e.visitas.filter((v) => v.grupo !== id)
   if (escalas) for (const s of e.escalas) if (s.grupos) for (const [d, l] of Object.entries(s.feita)) s.feita[d] = l.map((n) => (n.d !== id ? n : d < hoje ? { t: g.nome } : {}))
+  if (escalas) for (const l of e.limpezas) {
+    for (const [d, nomes] of Object.entries(l.semanas)) l.semanas[d] = nomes.map((n) => (n.d !== id ? n : somarDias(d, 6) < hoje ? { t: g.nome } : {}))
+    for (const x of l.gerais) x.grupos = x.grupos.filter((y) => y !== id)
+  }
   if (!fichas) return
   for (const p of gente) p.grupo = para
   cargoCerto(e, g.responsavel)

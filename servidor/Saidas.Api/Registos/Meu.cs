@@ -48,7 +48,7 @@ internal static partial class Meu
 
     private static async Task<object> OQueVe(Eu eu, string eMeu, BaseDados bd, TimeProvider relogio)
     {
-        var registos = await bd.Registos.AsNoTracking().Where(r => r.CongregacaoId == eu.Congregacao && r.Dados != null && (r.Tipo == "mes" || r.Tipo == "pessoa" || (r.Tipo == "geral" && (r.Id == "folha" || r.Id == "opcoes")) || r.Tipo == "ausencia" || r.Tipo == "resposta" || r.Tipo == "escala" || r.Tipo == "turno" || r.Tipo == "local" || r.Tipo == "tarefa" || r.Tipo == "territorio" || r.Tipo == "grupo" || r.Tipo == "evento" || r.Tipo == "encontro" || r.Tipo == "cargo" || (r.Tipo == "aceite" && r.Id.EndsWith("-" + eMeu)))).ToListAsync();
+        var registos = await bd.Registos.AsNoTracking().Where(r => r.CongregacaoId == eu.Congregacao && r.Dados != null && (r.Tipo == "mes" || r.Tipo == "pessoa" || (r.Tipo == "geral" && (r.Id == "folha" || r.Id == "opcoes")) || r.Tipo == "ausencia" || r.Tipo == "resposta" || r.Tipo == "escala" || r.Tipo == "limpeza" || r.Tipo == "turno" || r.Tipo == "local" || r.Tipo == "tarefa" || r.Tipo == "territorio" || r.Tipo == "grupo" || r.Tipo == "evento" || r.Tipo == "encontro" || r.Tipo == "cargo" || (r.Tipo == "aceite" && r.Id.EndsWith("-" + eMeu)))).ToListAsync();
         var lidos = registos.ToLookup(r => r.Tipo, r => (r.Id, r.Versao, Dados: JsonNode.Parse(r.Dados!)!));
         var recente = Recente(relogio);
         var meses = lidos["mes"].Where(m => string.CompareOrdinal(m.Id, recente) >= 0 && m.Dados["publicado"]?["dias"] is JsonArray).Select(m => new { chave = m.Id, quando = Texto(m.Dados["publicado"]!["quando"]), desde = Texto(m.Dados["publicado"]!["desde"]), dias = m.Dados["publicado"]!["dias"] }).OrderBy(m => m.chave, StringComparer.Ordinal).ToList();
@@ -83,6 +83,7 @@ internal static partial class Meu
             lembretes = lidos["tarefa"].Where(t => DeQuem(t.Dados, eMeu, osMeusCargos)).Select(t => { t.Dados["id"] = t.Id; return t.Dados; }),
             territorios = lidos["territorio"].Select(t => (t.Dados, Entrega: (t.Dados["entregas"] as JsonArray ?? []).OfType<JsonObject>().Where(x => Texto(x["voltou"]) is null).MaxBy(x => Texto(x["saiu"]), StringComparer.Ordinal))).Where(t => t.Entrega is not null && E(t.Entrega["quem"], eMeu)).Select(t => new { numero = Texto(t.Dados["numero"]) ?? "", nome = Texto(t.Dados["nome"]) ?? "", etiquetas = t.Dados["etiquetas"], saiu = Texto(t.Entrega!["saiu"]) }),
             grupo = qual < 0 ? null : UmGrupo(grupos, qual, fichas, eMeu, comQuem: Cuida(grupos[qual].Dados, eMeu)),
+            limpeza = lidos["limpeza"].Select(x => DaLimpeza(x.Dados, grupos, qual, desde)).FirstOrDefault(),
             // É a comissão de serviço que põe cada um no seu grupo, e os anciãos cuidam de todos.
             grupos = anciao ? grupos.Select((_, i) => UmGrupo(grupos, i, fichas, eMeu, comQuem: true)) : null,
             assistencia = anciao ? lidos["encontro"].Select(x => new { data = Texto(x.Dados["publicado"]?["data"]) ?? Texto(x.Dados["semana"]), tipo = Texto(x.Dados["tipo"]), quantos = Numero(x.Dados["assistencia"]) }).Where(x => x.quantos > 0 && x.data is not null).OrderBy(x => x.data, StringComparer.Ordinal) : null,
@@ -113,7 +114,7 @@ internal static partial class Meu
 
     private sealed record Contacto(string Sobre, string[] Nomes);
     /// <summary>Com quem se fala sobre cada coisa. Só os nomes, e só destas responsabilidades.</summary>
-    private static readonly (string Sobre, string[] Cargos)[] Sobre = [("saidas", ["superintendente-servico"]), ("reunioes", ["designacoes", "vida-ministerio"]), ("territorios", ["territorios"]), ("publico", ["testemunho-publico"]), ("publicacoes", ["publicacoes"])];
+    private static readonly (string Sobre, string[] Cargos)[] Sobre = [("saidas", ["superintendente-servico"]), ("reunioes", ["designacoes", "vida-ministerio"]), ("territorios", ["territorios"]), ("publico", ["testemunho-publico"]), ("publicacoes", ["publicacoes"]), ("limpeza", ["limpeza"])];
     private static IEnumerable<Contacto> ComQuemFalar(HashSet<string> existem, IEnumerable<JsonNode> pessoas)
     {
         var gente = pessoas.Select(p => (Nome: Texto(p["nome"]), Cargos: Cargos(p))).Where(p => !string.IsNullOrWhiteSpace(p.Nome)).ToArray();
@@ -165,6 +166,21 @@ internal static partial class Meu
             if (nomes is JsonArray l)
                 for (var i = 0; i < Math.Min(l.Count, lugares.Count); i++)
                     if (E(l[i], porGrupos ? grupo! : pessoa)) yield return new(data, Texto(escala["nome"]) ?? "", string.Join(", ", new[] { Texto(lugares[i]), porGrupos ? "com o teu grupo" : null }.Where(t => !string.IsNullOrEmpty(t))));
+    }
+
+    private sealed record ALimpeza(string Como, JsonNode? Fazer, string[] Grupos, int? Meu, Dictionary<string, int?[]> Semanas, IEnumerable<AGeral> Gerais);
+    private sealed record AGeral(string Id, string Data, string? Hora, string? Nota, int[] Grupos);
+    /// <summary>
+    /// A limpeza do salão é de todos, por isso toda a gente vê que grupo limpa em cada semana. Vão os nomes dos grupos e
+    /// mais nenhum. Um grupo diz-se pelo lugar que tem na lista, que é também o que lhe dá a cor.
+    /// </summary>
+    private static ALimpeza DaLimpeza(JsonNode limpeza, (string Id, JsonNode Dados)[] grupos, int meu, string desde)
+    {
+        int? Lugar(string? id) => Array.FindIndex(grupos, g => g.Id == id) is >= 0 and var i ? i : null;
+        var semana = DateOnly.ParseExact(desde, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(-6).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return new(Texto(limpeza["como"]) ?? "semana", limpeza["fazer"]?.DeepClone(), [.. grupos.Select(g => Texto(g.Dados["nome"]) ?? "")], meu < 0 ? null : meu,
+            (limpeza["semanas"] as JsonObject ?? []).Where(x => string.CompareOrdinal(x.Key, semana) >= 0 && x.Value is JsonArray).ToDictionary(x => x.Key, x => x.Value!.AsArray().Select(n => Lugar(n is JsonObject o ? Texto(o["d"]) : null)).ToArray()),
+            (limpeza["gerais"] as JsonArray ?? []).OfType<JsonObject>().Where(g => string.CompareOrdinal(Texto(g["data"]) ?? "", desde) >= 0).Select(g => new AGeral(Texto(g["id"]) ?? "", Texto(g["data"])!, Texto(g["hora"]), Texto(g["nota"]), [.. (g["grupos"] as JsonArray ?? []).Select(x => Lugar(Texto(x))).OfType<int>()])));
     }
 
     private static IEnumerable<Marcada> DoTurno(JsonNode turno, string pessoa)

@@ -209,6 +209,21 @@ export interface Escala {
   feita: Record<string, Nome[]>
 }
 
+/** O que calha a cada grupo na limpeza do salão. */
+export type ComoLimpa = 'semana' | 'mes' | 'reuniao'
+/** Uma limpeza maior, num dia marcado, por exemplo antes da Celebração. */
+export interface LimpezaGeral { id: string; data: string; hora?: string; /** Vazio é de todos. */ grupos: string[]; nota?: string }
+/** A limpeza do salão. Só há um registo, que diz como se reparte, o que há para fazer e de quem é cada semana. */
+export interface Limpeza {
+  id: string
+  como: ComoLimpa
+  /** A lista do que se faz de cada vez. */
+  fazer: string[]
+  /** Pela segunda-feira. O `d` é o do grupo. Quando cada reunião tem o seu grupo são dois, o do meio da semana e o do fim. */
+  semanas: Record<string, Nome[]>
+  gerais: LimpezaGeral[]
+}
+
 /** Uma parte de uma reunião, com quem a faz. O papel diz quem pode ser escolhido, e está em papeis.ts. */
 export interface Designacao {
   id: string
@@ -368,5 +383,6 @@ export interface Estado {
   discursos: Discurso[]
   temas: Tema[]
   indicadores: Indicador[]
+  limpezas: Limpeza[]
   ultimaCopia?: string
 }

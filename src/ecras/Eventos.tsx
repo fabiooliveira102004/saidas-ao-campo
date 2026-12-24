@@ -120,7 +120,7 @@ export function EditarEvento({ id, tipo, dia, fechar }: { id?: string; tipo?: Ti
       antes={id ? () => { guardar(); return true } : undefined}
       rodape={id ? <Botao tipo="perigo" icone="lixo" onClick={() => setTirar(true)}>Eliminar</Botao> : <Botao tipo="forte" disabled={!v.de || (v.tipo === 'outro' && !v.nome.trim())} onClick={() => { guardar(); fechar() }}>{v.de ? 'Juntar evento' : 'Escolhe o dia'}</Botao>}
     >
-      {(v.tipo === 'outro' || v.de) && <Campo rotulo="Nome"><input type="text" maxLength={80} value={v.nome} placeholder="Por exemplo, limpeza do salão" onChange={(ev) => setV({ ...v, nome: ev.target.value })} /></Campo>}
+      {(v.tipo === 'outro' || v.de) && <Campo rotulo="Nome"><input type="text" maxLength={80} value={v.nome} placeholder="Por exemplo, jantar da congregação" onChange={(ev) => setV({ ...v, nome: ev.target.value })} /></Campo>}
       {v.de && <Campo rotulo="Nota" ajuda="Se quiseres. Aparece por baixo do nome e toda a gente a vê."><input type="text" maxLength={120} value={v.nota ?? ''} placeholder="Por exemplo, com o superintendente de circuito" onChange={(ev) => setV({ ...v, nota: ev.target.value })} /></Campo>}
       <div className="duas-datas do-evento-datas">
         <CampoData rotulo={varios || c.dias > 1 ? 'Primeiro dia' : 'Dia'} valor={v.de} mudar={(d) => { if (d) setV(mudarInicio(e, v, d)) }} />

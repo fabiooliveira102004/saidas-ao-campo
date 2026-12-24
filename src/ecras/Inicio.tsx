@@ -6,7 +6,8 @@ import { mudar, useEstado } from '../dados/loja'
 import { dirige } from '../dados/participa'
 import { useNuvem } from '../dados/nuvem'
 import { diferencas, situacao } from '../dados/publicar'
-import { DAS_DESIGNACOES, DO_SERVICO, DOS_TERRITORIOS, donoDaTarefa, donoDoCargo, eMeu, type Dono } from '../dados/responsavel'
+import { limpezaPorTratar } from '../dados/limpeza'
+import { DA_LIMPEZA, DAS_DESIGNACOES, DO_SERVICO, DOS_TERRITORIOS, donoDaTarefa, donoDoCargo, eMeu, type Dono } from '../dados/responsavel'
 import { discursosPorTratar } from '../dados/oradores'
 import { reunioesPorTratar, type PorTratar } from '../dados/reunioes'
 import { semAvanco } from '../dados/semanas'
@@ -91,7 +92,9 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   if (!servicoMeu) for (const v of chegam) deles.push({ dono: doServico!, texto: `Preparar, ${v.nome}`, ajuda: `${daqui(v, hoje)}, ${dizerQuando(v)}`, abrir: () => setEvento(v.id) })
   for (const x of tarefas) if (!eMeu(x.dono, eu)) deles.push({ dono: x.dono!, texto: x.tarefa.titulo, ajuda: x.quando, abrir: () => setLembrete(x.tarefa.id) })
   if (parados.length && !territoriosMeus) deles.push({ dono: dosTerritorios!, texto: textoParados, ajuda: 'Há mais de quatro meses com a mesma pessoa', abrir: () => ir('territorios') })
-  const ocartao = ve('programa') && servicoMeu, asReunioes = reunioesMinhas && !calado('reunioes') ? reunioes : [], nadaMeu = !minhas.length && !asReunioes.length && !(servicoMeu && (visita || semVisita || chegam.length || idas.length)) && !(territoriosMeus && parados.length)
+  const limpeza = ve('limpeza') ? limpezaPorTratar(e, hoje) : undefined, daLimpeza = donoDoCargo(e, DA_LIMPEZA), limpezaMinha = eMeu(daLimpeza, eu)
+  if (limpeza && !limpezaMinha) deles.push({ dono: daLimpeza!, ...limpeza, abrir: () => ir('limpeza') })
+  const ocartao = ve('programa') && servicoMeu, asReunioes = reunioesMinhas && !calado('reunioes') ? reunioes : [], nadaMeu = !minhas.length && !asReunioes.length && !(limpeza && limpezaMinha) && !(servicoMeu && (visita || semVisita || chegam.length || idas.length)) && !(territoriosMeus && parados.length)
 
   return (
     <div className="pagina inicio">
@@ -131,7 +134,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
             {eventos.length > 0 && <div className="os-eventos"><div className="titulo-com-botao"><h2>Eventos</h2><a className="botao leve" href="#eventos">Ver todos</a></div><ul className="linhas-evento">{eventos.map((v) => <LinhaEvento key={v.id} v={v} hoje={hoje} abrir={() => setEvento(v.id)} />)}</ul></div>}
           </section>
         )}
-        {(ve('programa') || ve('lembretes') || ve('territorios') || fazReunioes) && <section>
+        {(ve('programa') || ve('lembretes') || ve('territorios') || ve('limpeza') || fazReunioes) && <section>
           <div className="titulo-com-botao"><h2>A tratar</h2>{ve('lembretes') && <Botao icone="mais" onClick={() => setLembrete('')}>Lembrete</Botao>}</div>
           <ul className="tratar" ref={aTratar}>
             {asReunioes.map((r) => <li key={r.semana + r.tipo + (r.discurso ?? '')} data-linha={r.semana + r.tipo + (r.discurso ?? '')}><button type="button" className="do-evento" onClick={() => abrirPorTratar(r)}><span>{r.texto}<small className={r.mau ? 'a-mal' : ''}>{r.ajuda}</small></span><Icone n="direita" t={18} /></button></li>)}
@@ -154,6 +157,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
                 {ve('programa') && <BotaoIcone icone="fechar" rotulo="Não avisar das visitas" onClick={() => calar('visitas')} />}</li>
             )}
             {territoriosMeus && parados.length > 0 && <li data-linha="parados"><a href="#territorios"><span>{textoParados}<small>Há mais de quatro meses com a mesma pessoa</small></span><Icone n="direita" t={18} /></a>{ve('programa') && <BotaoIcone icone="fechar" rotulo="Não avisar dos territórios parados" onClick={() => calar('territorios')} />}</li>}
+            {limpeza && limpezaMinha && <li data-linha="limpeza"><a href="#limpeza"><span>{limpeza.texto}<small>{limpeza.ajuda}</small></span><Icone n="direita" t={18} /></a></li>}
             {nadaMeu && <li className="nada" data-linha="nada">{deles.length ? 'Nada à tua espera.' : 'Nada por tratar esta semana.'}</li>}
           </ul>
           {deles.length > 0 && <div className="com-outros">

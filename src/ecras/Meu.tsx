@@ -6,6 +6,7 @@ import { costumeDe, eventosEm, proximosEventos } from '../dados/eventos'
 import type { MeuGrupo } from '../dados/grupos'
 import { estadoVazio } from '../dados/inicial'
 import { lerEvento, lerFolha, lerMes, lerTarefa, mapaCerto } from '../dados/leitores'
+import { asMinhasLimpezas } from '../dados/limpeza'
 import { novaPessoa } from '../dados/pessoas'
 import { localDe } from '../dados/horario'
 import { mudancasDeAusencias } from '../dados/respostas'
@@ -78,14 +79,15 @@ function OsTeusTerritorios({ meu }: { meu: OMeu }) {
   ) : null
 }
 
-/** As escalas e os turnos em que a pessoa está, sem dizer quem mais lá está. */
+/** As escalas e os turnos em que a pessoa está, e a limpeza do seu grupo, sem dizer quem mais lá está. */
 function TambemEstas({ meu }: { meu: OMeu }) {
-  const hoje = paraIso(new Date()), lista = (meu.tambem ?? []).filter((x) => x.data >= hoje).slice(0, 8)
+  const hoje = paraIso(new Date()), daLimpeza = useMemo(() => asMinhasLimpezas(meu, hoje), [meu, hoje])
+  const lista = [...(meu.tambem ?? []).filter((x) => x.data >= hoje).map((x) => ({ data: x.data, nome: [x.nome, x.onde].filter(Boolean).join(', '), quando: quandoE(x.data) })), ...daLimpeza].sort((a, b) => a.data.localeCompare(b.data)).slice(0, 8)
   return lista.length ? (
     <section>
       <h2>Também estás em</h2>
       <ul className="minhas simples">
-        {lista.map((x, i) => <li key={i}><div className="data" aria-hidden="true">{numeroDia(x.data)}<small>{MESES[deIso(x.data).getMonth()].slice(0, 3)}</small></div><div><strong>{x.nome}{x.onde && `, ${x.onde}`}</strong><small>{quandoE(x.data)}</small></div></li>)}
+        {lista.map((x, i) => <li key={i}><div className="data" aria-hidden="true">{numeroDia(x.data)}<small>{MESES[deIso(x.data).getMonth()].slice(0, 3)}</small></div><div><strong>{x.nome}</strong><small>{x.quando}</small></div></li>)}
       </ul>
     </section>
   ) : null

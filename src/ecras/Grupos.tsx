@@ -3,6 +3,7 @@ import { cargoPrincipal, corDoCargo, PUBLICADOR } from '../dados/cargos'
 import { deIso, DIAS, diasEntre, juntarPalavras, maiuscula, MESES, novoId, paraIso } from '../dados/calendario'
 import { acabarGrupo, corDoGrupo, darPapel, grupoDe, gruposPorOrdem, mudarDeGrupo, PAPEIS, papelDe, pessoasDoGrupo, semGrupo, type Papel } from '../dados/grupos'
 import { casaDoGrupo, casas, porGrupoEm } from '../dados/horario'
+import { dizerNaVez, limpezaDe, todasAsVezes, vezesDoGrupo } from '../dados/limpeza'
 import { estadoAtual, mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
 import { entra, SAIDAS } from '../dados/participa'
@@ -44,6 +45,9 @@ export function Grupos() {
   const palavras = simples(procura).split(/\s+/).filter(Boolean), acha = (p: Pessoa) => { const n = simples(p.nome).split(/[\s-]+/); return palavras.every((w) => n.some((x) => x.startsWith(w))) }
   const achados = palavras.length ? [...grupos.map((g) => ({ id: g.id, nome: g.nome, cor: corDoGrupo(e, g.id), gente: pessoasDoGrupo(e, g).filter(acha) })), { id: '', nome: 'Sem grupo', cor: 'cinza', gente: soltas.filter(acha) }].filter((g) => g.gente.length) : undefined
   const abrir = podePessoas ? setFicha : undefined
+  /** Quando é que este grupo limpa o salão a seguir. */
+  const limpeza = limpezaDe(e), vezes = limpeza ? todasAsVezes(e, limpeza).filter((v) => v.ate >= hoje) : []
+  const limpa = (id: string) => { const v = limpeza && vezesDoGrupo(limpeza, vezes, id)[0]; return v && maiuscula(dizerNaVez(v, limpeza.como)) }
   const criar = (n = 1) => {
     const ids = Array.from({ length: n }, novoId)
     mudar((x) => {
@@ -81,6 +85,7 @@ export function Grupos() {
                   <dl>
                     {PAPEIS.map(({ v, t, curto }) => { const p = e.pessoas.find((x) => x.id === g[v]); return <div key={v}><dt>{curto}</dt><dd><button type="button" className={`mudar-papel ${p ? '' : v === 'responsavel' ? 'falta' : 'livre'}`} aria-label={`${t}, ${g.nome}. ${p ? `${p.nome}. Mudar` : 'Escolher'}`} onClick={() => setEscolher({ grupo: g.id, papel: v })}>{p?.nome ?? (v === 'responsavel' ? 'Por escolher' : 'Escolher, se houver')}<Icone n="editar" t={18} /></button></dd></div> })}
                     {casaDoGrupo(e, g.id, hoje).length > 0 && <div><dt>Saída na</dt><dd>{juntarPalavras(casaDoGrupo(e, g.id, hoje))}</dd></div>}
+                    {limpa(g.id) && <div><dt>Limpeza</dt><dd>{limpa(g.id)}</dd></div>}
                   </dl>
                   {outros.length > 0 && <Gente lista={outros} abrir={abrir} />}
                   {podePessoas && <Botao tipo="leve" icone="pessoas" onClick={() => setPor(g.id)}>{gente.length ? 'Mudar as pessoas' : 'Escolher as pessoas'}</Botao>}

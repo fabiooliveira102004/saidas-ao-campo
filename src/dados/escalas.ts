@@ -10,10 +10,9 @@ import type { Escala, Estado, Nome, Pessoa } from './tipos'
 const MEMORIA = 6
 
 export const IDEIAS: { nome: string; lugares: string[]; grupos?: true }[] = [
-  { nome: 'Som e vídeo', lugares: ['Mesa', 'Microfone 1', 'Microfone 2'] },
-  { nome: 'Indicadores', lugares: ['Entrada', 'Auditório'] },
-  { nome: 'Limpeza do salão', lugares: [''], grupos: true },
-  { nome: 'Leitor', lugares: ['Leitor'] },
+  { nome: 'Jardim', lugares: [''], grupos: true },
+  { nome: 'Abrir e fechar o salão', lugares: [''] },
+  { nome: 'Parque de estacionamento', lugares: [''] },
 ]
 
 /** As datas do mês em que esta escala acontece, e as que já têm alguém mesmo que o dia da semana tenha mudado. */

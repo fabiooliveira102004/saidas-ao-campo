@@ -105,12 +105,53 @@ public class QuemVeOQueTestes(Servidor s)
     public async Task Numa_escala_dos_grupos_cada_um_ve_a_vez_do_seu()
     {
         var pai = await Congregacao(s);
-        await pai.Trocar(("escala", "limpeza", 0, new { nome = "Limpeza do salão", lugares = new[] { "" }, grupos = true, dias = new[] { 6 }, feita = new Dictionary<string, object[]> { [Dia(4)] = [new { d = "g1" }], [Dia(11)] = [new { d = "g2" }] } }));
+        await pai.Trocar(("escala", "jardim", 0, new { nome = "Jardim", lugares = new[] { "" }, grupos = true, dias = new[] { 6 }, feita = new Dictionary<string, object[]> { [Dia(4)] = [new { d = "g1" }], [Dia(11)] = [new { d = "g2" }] } }));
         var ana = await pai.ComConta(s, "ana");
         Assert.Empty((await ana.Bem(Get, "/meu"))["tambem"]!.AsArray());
         await Ficha(pai, "ana", new { nome = "Ana Um", grupo = "g1" });
         var x = (await ana.Bem(Get, "/meu"))["tambem"]!.AsArray().Single()!;
-        Assert.Equal((Dia(4), "Limpeza do salão", "com o teu grupo"), ((string)x["data"]!, (string)x["nome"]!, (string)x["onde"]!));
+        Assert.Equal((Dia(4), "Jardim", "com o teu grupo"), ((string)x["data"]!, (string)x["nome"]!, (string)x["onde"]!));
+    }
+
+    private static string Segunda(int semanas) { var d = DateTime.UtcNow.Date; return d.AddDays(-((int)d.DayOfWeek + 6) % 7 + 7 * semanas).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture); }
+
+    [Fact]
+    public async Task Da_limpeza_do_salao_todos_veem_os_grupos_e_ninguem_ve_nomes()
+    {
+        var pai = await Congregacao(s);
+        await pai.Trocar(("limpeza", "salao", 0, new
+        {
+            como = "semana", fazer = new[] { "Aspirar" },
+            semanas = new Dictionary<string, object[]> { [Segunda(-3)] = [new { d = "g2" }], [Segunda(0)] = [new { d = "g1" }], [Segunda(1)] = [new { d = "g2", a = 1 }], [Segunda(2)] = [new { d = "nao-existe" }] },
+            gerais = new object[] { new { id = "velha", data = Dia(-9), grupos = Array.Empty<string>() }, new { id = "nova", data = Dia(20), hora = "09:30", nota = "Trazer luvas", grupos = new[] { "g2", "ja-acabou" } } },
+        }));
+        var ana = await pai.ComConta(s, "ana");
+        await Ficha(pai, "ana", new { nome = "Ana Um", grupo = "g1" });
+        await pai.Trocar(("pessoa", "enc", 0, new { nome = "Rui Limpa", cargos = new[] { "limpeza" }, telefone = "um número" }), ("cargo", "limpeza", 0, new { nome = "Encarregado da limpeza", tipo = "funcao" }));
+        var r = await ana.Bem(Get, "/meu");
+        var l = r["limpeza"]!;
+        Assert.Equal(("semana", 0), ((string)l["como"]!, (int)l["meu"]!));
+        Assert.Equal(2, l["grupos"]!.AsArray().Count);
+        var semanas = l["semanas"]!.AsObject();
+        Assert.Equal([Segunda(0), Segunda(1), Segunda(2)], semanas.Select(x => x.Key));
+        Assert.Equal([0, 1, null], semanas.Select(x => (int?)x.Value!.AsArray().Single()));
+        var g = l["gerais"]!.AsArray().Single()!;
+        Assert.Equal(("nova", "09:30", "Trazer luvas", 1), ((string)g["id"]!, (string)g["hora"]!, (string)g["nota"]!, (int)g["grupos"]!.AsArray().Single()!));
+        Assert.Contains(r["falar"]!.AsArray(), x => (string)x!["sobre"]! == "limpeza" && (string)x["nomes"]!.AsArray().Single()! == "Rui Limpa");
+        Assert.DoesNotContain("um número", r.ToJsonString());
+        // Quem não está em nenhum grupo vê na mesma, sem nenhuma vez que seja sua.
+        Assert.Null((await (await pai.ComConta(s, "solta")).Bem(Get, "/meu"))["limpeza"]!["meu"]);
+    }
+
+    [Fact]
+    public async Task A_limpeza_leem_na_todos_os_que_organizam_e_so_muda_quem_faz_as_escalas()
+    {
+        var pai = await Congregacao(s);
+        var faz = await pai.ComConta(s, "faz", "escalas");
+        await faz.Trocar(("limpeza", "salao", 0, new { como = "mes", fazer = Array.Empty<string>(), semanas = new { }, gerais = Array.Empty<object>() }));
+        var outro = await pai.ComConta(s, "outro", "designacoes");
+        Assert.Contains((await outro.Trocar())["novos"]!.AsArray(), x => (string)x!["tipo"]! == "limpeza");
+        await outro.Recusa(HttpStatusCode.Forbidden, Post, "/sincronizar", outro.Pedido(("limpeza", "salao", 0, new { como = "semana" })));
     }
 
     [Fact]

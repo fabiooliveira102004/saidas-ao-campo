@@ -1,6 +1,7 @@
 import { acertarDatas, agrupar, DIAS, deIso, diasEntre, diaSemana, inicioSemana, juntarPalavras, MESES, numeroDia, semSaidaPor, somarDias } from './calendario'
 import type { Cor } from './cores'
 import { haReuniao, REUNIOES, reunioesEm, type ComReunioes } from './horario'
+import { dizerNaVez, limpezaDe, nomeDoGrupo, quemLimpa, todasAsVezes } from './limpeza'
 import { dizerDatas, efeito } from './mudancas'
 import type { ConfigFolha, Estado, Evento, Mes, TipoEvento, TipoReuniao } from './tipos'
 import type { NomeIcone } from '../ui/Icone'
@@ -135,6 +136,11 @@ export function oQueMuda(antes: Estado, depois: Estado, hoje: string): string[] 
     const sai = com(a).filter((d) => !com(s).includes(d)), entra = com(s).filter((d) => !com(a).includes(d))
     if (sai.length && entra.length) r.push(`Em ${s.nome}, quem estava a ${dizerDatas(sai)} passa para ${dizerDatas(entra)}.`)
     else if (sai.length) r.push(`Em ${s.nome}, ninguém fica marcado a ${dizerDatas(sai)}, porque não há reunião.`)
+  }
+  const limpeza = limpezaDe(depois)
+  if (limpeza) {
+    const havia = new Set(todasAsVezes(antes, limpeza).filter((v) => !v.sem).map((v) => v.chave))
+    for (const v of todasAsVezes(depois, limpeza)) if (v.sem && v.ate >= hoje && havia.has(v.chave) && nomeDoGrupo(depois, quemLimpa(limpeza, v))) r.push(`O ${nomeDoGrupo(depois, quemLimpa(limpeza, v))} já não limpa o salão ${dizerNaVez(v, limpeza.como)}, porque não há reunião.`)
   }
   if (f.publicados.length) r.push(`${juntarPalavras(f.publicados.map((c) => MESES[Number(c.slice(5)) - 1]))} já ${f.publicados.length === 1 ? 'foi publicado' : 'foram publicados'}. Tens de voltar a publicar.`.replace(/^./, (x) => x.toUpperCase()))
   return r

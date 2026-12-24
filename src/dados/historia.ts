@@ -1,5 +1,6 @@
 import { grupoDe } from './grupos'
 import { idaDe, quemFoi } from './idas'
+import { dizerNaVez, doGrupo, limpezaDe, todasAsVezes, vezesDoGrupo } from './limpeza'
 import { dataDe, dizerLado, postosDe, respostaEm, type Estado3 } from './reunioes'
 import { respostaDe } from './respostas'
 import type { Estado, Pessoa } from './tipos'
@@ -27,6 +28,11 @@ export function historiaDe(e: Estado, p: Pessoa, hoje: string): Historia {
     for (const { parte, lado, nome } of postosDe(x)) if (nome.d === p.id) l.push({ k: `${x.id} ${parte.id} ${lado}`, data, texto: dizerLado(parte, lado), ...(data >= hoje && { como: x.publicado ? respostaEm(e.aceites, x, parte.id, lado, p.id) : 'rascunho' as const }) })
   }
   for (const s of e.escalas) for (const [data, nomes] of Object.entries(s.feita)) nomes.slice(0, s.lugares.length).forEach((n, i) => { if (n.d && n.d === (s.grupos ? grupo : p.id)) l.push({ k: `${s.id} ${data} ${i}`, data, texto: s.nome, sub: [s.lugares[i], s.grupos && 'com o grupo'].filter(Boolean).join(', ') || undefined }) })
+  const limpeza = limpezaDe(e)
+  if (limpeza && grupo) {
+    for (const v of vezesDoGrupo(limpeza, todasAsVezes(e, limpeza), grupo)) l.push({ k: `limpeza ${v.chave}`, data: v.de < hoje && v.ate >= hoje ? hoje : v.de, texto: 'Limpeza do salão', sub: `com o grupo, ${dizerNaVez(v, limpeza.como)}` })
+    for (const g of limpeza.gerais) if (doGrupo(g, grupo)) l.push({ k: `geral ${g.id}`, data: g.data, texto: 'Limpeza geral do salão', sub: [g.hora, g.grupos.length ? 'com o grupo' : 'com todos'].filter(Boolean).join(', ') })
+  }
   for (const t of e.turnos) if (t.nomes.some((n) => n.d === p.id)) l.push({ k: t.id, data: t.data, texto: 'Testemunho público', sub: [`das ${t.de} às ${t.ate}`, t.local].filter(Boolean).join(', ') })
   const cresce = (a: Passo, b: Passo) => a.data.localeCompare(b.data)
   return { vem: l.filter((x) => x.data >= hoje).sort(cresce), foi: l.filter((x) => x.data < hoje).sort((a, b) => cresce(b, a)) }

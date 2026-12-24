@@ -5,8 +5,9 @@ import { corNumero } from '../dados/cores'
 import { Abre } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { TabelaAssistencia } from './Assistencia'
+import { VerLimpeza } from './VerLimpeza'
 
-const SOBRE: Record<string, string> = { saidas: 'As saídas ao campo', reunioes: 'As partes nas reuniões', territorios: 'Os territórios', publico: 'O testemunho público', publicacoes: 'As publicações' }
+const SOBRE: Record<string, string> = { saidas: 'As saídas ao campo', reunioes: 'As partes nas reuniões', territorios: 'Os territórios', publico: 'O testemunho público', publicacoes: 'As publicações', limpeza: 'A limpeza do salão' }
 const pessoas = (n: number) => (n === 1 ? '1 pessoa' : `${n} pessoas`)
 
 const Nomes = ({ l }: { l: string[] }) => <ul className="nomes-do-grupo">{l.map((n, i) => <li key={i}>{n}</li>)}</ul>
@@ -45,6 +46,7 @@ export function Congregacao({ meu }: { meu: OMeu }) {
           </div>
         ) : <p className="nada">Ainda não estás em nenhum grupo de serviço de campo.</p>}
       </section>
+      <VerLimpeza meu={meu} />
       {falar.length > 0 && <section><h2>Com quem falar</h2><dl className="com-quem-falar">{falar.map((x) => <div key={x.sobre}><dt>{SOBRE[x.sobre] ?? x.sobre}</dt><dd>{x.nomes.join(' ou ')}</dd></div>)}</dl></section>}
       {outros.length > 0 && <section><h2>{g ? 'Os outros grupos' : 'Os grupos'}</h2><p className="nada">Vês isto por seres ancião.</p><ul className="outros-grupos">{outros.map((x) => <OutroGrupo key={x.ordem} g={x} />)}</ul></section>}
       {anos.length > 0 && <section><h2>Assistência às reuniões</h2><p className="nada">A média de cada mês. Vês isto por seres ancião.</p><TabelaAssistencia anos={anos} /></section>}

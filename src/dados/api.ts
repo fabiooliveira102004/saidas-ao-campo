@@ -1,5 +1,5 @@
 import type { Contada } from './assistencia'
-import type { Acesso, Dia, Nomeado } from './tipos'
+import type { Acesso, ComoLimpa, Dia, Nomeado } from './tipos'
 
 /** Um pedido que o servidor recusou. A mensagem já vem escrita para a pessoa ler. */
 export class ErroDoServidor extends Error { constructor(public estado: number, mensagem: string) { super(mensagem) } }
@@ -69,6 +69,8 @@ export interface OMeu {
   falar?: { sobre: string; nomes: string[] }[]
   /** O que a congregação tem marcado. É de todos, por isso toda a gente vê. */
   eventos?: unknown[]
+  /** Que grupo limpa o salão em cada semana. Um grupo diz-se pelo lugar que tem na lista. */
+  limpeza?: { como: ComoLimpa; fazer?: string[] | null; grupos: string[]; meu?: number | null; semanas: Record<string, (number | null)[]>; gerais: { id: string; data: string; hora?: string | null; nota?: string | null; grupos: number[] }[] } | null
   /** O feriado do concelho, MM-DD. */
   concelho?: string | null
 }

@@ -2,7 +2,7 @@ import { novoId } from './calendario'
 import { TODOS_ACESSOS } from './cargos'
 import { CORES } from './cores'
 import { SAIDAS } from './participa'
-import type { Aceite, Ausencia, Cargo, ConfigFolha, Designacao, Dia, DiaSemana, Discurso, Encontro, Escala, Evento, Grupo, Ida, Indicador, Limite, Local, Mes, Nome, Opcoes, Orador, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita, Tema } from './tipos'
+import type { Aceite, Ausencia, Cargo, ConfigFolha, Designacao, Dia, DiaSemana, Discurso, Encontro, Escala, Evento, Grupo, Ida, Indicador, Limite, Limpeza, Local, Mes, Nome, Opcoes, Orador, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita, Tema } from './tipos'
 
 /*
  * Tudo o que vem de fora passa por aqui, seja de uma cópia, de um PDF ou do servidor. Cada função aceita qualquer coisa e
@@ -106,6 +106,14 @@ export function lerEscala(x: unknown): Escala {
     dias: [...new Set(lista(s.dias))].filter((n) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 6) as Escala['dias'],
     ...(s.grupos === true && { grupos: true }), ...(s.reunioes === true && { reunioes: true }),
     feita: objeto(s.feita) ? Object.fromEntries(Object.entries(s.feita).filter(([d]) => DATA.test(d)).map(([d, n]) => [d, lista(n).slice(0, 12).map(lerNome)])) : {},
+  }
+}
+export function lerLimpeza(x: unknown): Limpeza {
+  const s = objeto(x) ? x : {}
+  return {
+    id: id(s.id), como: s.como === 'mes' || s.como === 'reuniao' ? s.como : 'semana', fazer: linhas(s.fazer, 30),
+    semanas: objeto(s.semanas) ? Object.fromEntries(Object.entries(s.semanas).filter(([d]) => DATA.test(d)).map(([d, n]) => [d, lista(n).slice(0, 2).map(lerNome)])) : {},
+    gerais: lista(s.gerais).flatMap((y) => { const g = objeto(y) ? y : {}, d = data(g.data); return d ? [{ id: id(g.id), data: d, grupos: lista(g.grupos).filter((v): v is string => typeof v === 'string'), ...(HORA.test(texto(g.hora)) && { hora: texto(g.hora) }), ...(texto(g.nota).trim() && { nota: curto(g.nota, 200) }) }] : [] }).slice(0, 60),
   }
 }
 export function lerResposta(x: unknown): Resposta | undefined {

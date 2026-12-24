@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { deIso, DIAS_CURTOS, juntarPalavras, maiuscula, paraIso, somarDias } from '../dados/calendario'
-import { terCargo } from '../dados/cargos'
 import { acertarDiscurso, discursoDe } from '../dados/oradores'
 import { largarPropostos, porSuplentes, verificarReuniao } from '../dados/designar'
 import { textoNome, vazio } from '../dados/distribuir'
@@ -15,6 +14,8 @@ import { acertarVisita, contasDe, DISCURSO, dizerLado, dizerSemana, encontroDe, 
 import type { Encontro, Estado, TipoReuniao } from '../dados/tipos'
 import { ir, usePode } from '../rotas'
 import { Abre, AoLado, Botao, BotaoIcone, dizer, Janela, largarPaineis, useLargo } from '../ui/base'
+import { limpezaDaReuniao } from '../dados/limpeza'
+import { corDoGrupo } from '../dados/grupos'
 import { Icone } from '../ui/Icone'
 import { parado, transicao } from '../ui/movimento'
 import { Assistencia } from './Assistencia'
@@ -30,8 +31,10 @@ import { useMeu } from './Meu'
 import { CabecaReuniao, ProgramaReuniao, type Lugar } from './ProgramaReuniao'
 import { Roda } from './Proposta'
 import { Quadro } from './Quadro'
+import { Responsavel } from './Responsavel'
 import { QuemDiscursa } from './QuemDiscursa'
 import { VariasSemanas } from './VariasSemanas'
+import { LimpaNaReuniao } from './VerLimpeza'
 import { SaidasDaSemana, VerReunioes } from './VerReunioes'
 
 export type Aba = TipoReuniao | 'saidas'
@@ -92,7 +95,7 @@ function Fazer() {
   const [lugar, setLugar] = useState<Lugar>(), [aberta, setAberta] = useState<Aberta | undefined>(() => (pedida?.varias ? 'varias' : undefined)), [cantico, setCantico] = useState<number>(), [previa, setPrevia] = useState<Lugar & { nome: string }>()
   const [piscar, setPiscar] = useState<string[]>([]), [lado, setLado] = useState<HTMLElement | null>(null)
   const [aPropor, setAPropor] = useState(false), largo = useLargo(1100), { porVir, comecar, saltar, aEscolher } = useEscolhas()
-  const tipo: TipoReuniao = aba === 'fim' ? 'fim' : 'meio', x = aba === 'saidas' ? undefined : encontroDe(e, semana, tipo), q = quandoReune(e, semana, tipo)
+  const tipo: TipoReuniao = aba === 'fim' ? 'fim' : 'meio', x = aba === 'saidas' ? undefined : encontroDe(e, semana, tipo), q = quandoReune(e, semana, tipo), limpa = limpezaDaReuniao(e, semana, tipo)
   useSaber(e, x, x ? perguntasDaReuniao(x) : [])
   const quando = x?.publicado ?? q, link = n.ligacao === 'dentro' ? `${location.origin}${location.pathname}#designacoes` : undefined
   const semanas = useMemo(() => { const esta = semanaDe(paraIso(new Date())); return Array.from({ length: PARA_TRAS + PARA_A_FRENTE }, (_, i) => { const v = somarDias(esta, (i - PARA_TRAS) * 7); const t = estadoDaSemana(e, v); return { v, t: v < esta && t !== 'publicada' ? '' : t } }) }, [e])
@@ -227,6 +230,7 @@ function Fazer() {
                 <CabecaReuniao leitura={x.leitura} />
                 {!largo && <div className="resumo-reuniao no-topo">{aTratar}</div>}
                 <ProgramaReuniao x={x} nome={(v) => textoNome(v, e.pessoas)} estado={(p, l) => (p.papel === DISCURSO && !l && p.quem.t ? discurso && (discurso.confirmado ? 'aceitou' : 'espera') : respostaEm(e.aceites, x, p.id, l, (l ? p.com : p.quem)?.d))} cantar={(i) => { saltar(); setLugar(undefined); setCantico(i) }} aCantar={cantico} tocar={(l) => { saltar(); setCantico(undefined); setLugar(l) }} aberto={lugar} previa={previa} piscar={piscar} porVir={(l) => (porVir(`${l.parte} ${l.lado}`) ? <Roda nomes={nomes} /> : undefined)} />
+                {limpa && <LimpaNaReuniao nome={limpa.nome} cor={limpa.grupo ? corDoGrupo(e, limpa.grupo) : 'cinza'} />}
                 {!largo && <div className="resumo-reuniao no-fim">{opcoes}</div>}
               </div>
             ) : q ? (
@@ -260,7 +264,7 @@ function Fazer() {
       {aberta === 'sexo' && <IrmaosIrmas fechar={() => setAberta(undefined)} />}
       {aberta === 'equipa' && <Equipa fechar={() => setAberta(undefined)} />}
       {aberta === 'limites' && <Limites fechar={() => setAberta(undefined)} />}
-      {aberta === 'responsavel' && <Responsavel fechar={() => setAberta(undefined)} />}
+      {aberta === 'responsavel' && <Responsavel cargo={DAS_DESIGNACOES} titulo="Quem trata das designações" fechar={() => setAberta(undefined)} />}
     </AoLado.Provider>
   )
 }
@@ -325,18 +329,5 @@ function Juntar({ tipo, escolher, fechar }: { tipo: TipoReuniao; escolher: (pape
     <Janela titulo="Juntar uma parte" sub="Depois escolhes quem a faz e mudas o título." fechar={fechar}>
       {SECCOES.map((s) => ({ s, l: l.filter((p) => p.seccao === s.v) })).filter((y) => y.l.length).map(({ s, l }) => <section key={s.v} className="juntar-parte"><h3>{s.t || (s.v === 'abertura' ? 'No princípio' : 'No fim')}</h3><div className="opcoes">{l.map((p) => <button type="button" key={p.v} onClick={() => escolher(p.v)}>{nomeDoPapel(p.v)}</button>)}</div></section>)}
     </Janela>
-  )
-}
-
-/** Quem fica com esta responsabilidade. O acesso da conta dá-se à parte, em Contas e acessos. */
-function Responsavel({ fechar }: { fechar: () => void }) {
-  const e = useEstado(), contas = usePode('contas'), n = useNuvem(), sao = donoDoCargo(e, DAS_DESIGNACOES)?.pessoas.map((p) => p.id) ?? []
-  return (
-    <EscolherPessoa titulo="Quem trata das designações" sub={n.ligacao === 'dentro' ? 'Fica escrito na ficha. Para poder trabalhar aqui precisa também do acesso, em Contas.' : 'Fica escrito na ficha da pessoa.'} varias podeCriar={false} ativas={sao} fechar={() => { fechar(); if (contas && n.ligacao === 'dentro') dizer('Se ainda não tem, dá-lhe o acesso em Contas e acessos.') }}
-      escolher={(id) => mudar((x) => {
-        terCargo(x, DAS_DESIGNACOES)
-        const p = x.pessoas.find((y) => y.id === id)!
-        p.cargos = p.cargos.includes(DAS_DESIGNACOES) ? p.cargos.filter((c) => c !== DAS_DESIGNACOES) : [...p.cargos, DAS_DESIGNACOES]
-      })} />
   )
 }

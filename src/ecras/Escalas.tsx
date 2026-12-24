@@ -19,7 +19,7 @@ const dataLonga = (iso: string) => `${maiuscula(DIAS[deIso(iso).getDay()])}, ${n
 export const textoEscala = (e: Estado, s: Escala, chave: string, gente = nomesDaEscala(e, s)) => [`*${s.nome}, ${nomeMes(chave)}*`, ...datasDaEscala(e, s, chave).map((d) =>
   `\n*${maiuscula(DIAS[deIso(d).getDay()])}, ${numeroDia(d)}*\n${s.lugares.map((l, i) => { const n = lugarDe(s, d, i); return `${s.lugares.length > 1 && l ? `${l}, ` : ''}${vazio(n) ? 'por escolher' : textoNome(n, gente)}` }).join('\n')}`)].join('\n')
 
-/** Escalas que se repetem, como o som ou os indicadores. A app reparte os lugares por quem entra em cada uma. */
+/** Escalas que se repetem, como o jardim ou abrir o salão. A app reparte os lugares por quem entra em cada uma. */
 export function Escalas() {
   const e = useEstado()
   const podePessoas = usePode('pessoas')
@@ -57,7 +57,7 @@ export function Escalas() {
   return (
     <div className="pagina">
       <header className="cabeca-pagina com-acao">
-        <div><h1>Outras escalas</h1><p>Limpeza, indicadores ou outra coisa que se repita. Dizes quem entra em cada uma, ou que é dos grupos, e a app reparte por todos.</p></div>
+        <div><h1>Outras escalas</h1><p>O jardim ou outra coisa que se repita. Dizes quem entra em cada uma, ou que é dos grupos, e a app reparte por todos.</p></div>
         {s && <Botao icone="mais" onClick={() => criar()}>Criar escala</Botao>}
       </header>
       {!s ? (
@@ -147,7 +147,7 @@ function EditarEscala({ id, fechar }: { id: string; fechar: () => void }) {
       <Campo rotulo="Nome"><input type="text" autoFocus={!s.nome} value={s.nome} placeholder="Por exemplo, Som e vídeo" onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
       {(e.reunioes.length > 0 || s.reunioes) && <Interruptor rotulo="Nos dias das reuniões" ajuda="Se o horário das reuniões mudar, a escala muda também." valor={!!s.reunioes} mudar={(v) => alterar((x) => { if (v) x.reunioes = true; else delete x.reunioes })} />}
       {!s.reunioes && <Grupo rotulo="Dias"><Opcoes rotulo="Dias" opcoes={ORDEM_DIAS.map((x) => ({ v: x, t: DIAS_CURTOS[x], nome: DIAS[x] }))} ativas={s.dias} escolher={(v: DiaSemana) => alterar((x) => { x.dias = x.dias.includes(v) ? x.dias.filter((y) => y !== v) : [...x.dias, v] })} /></Grupo>}
-      {(e.grupos.length > 0 || s.grupos) && <Interruptor rotulo="Reparte-se pelos grupos" ajuda="Em vez de pessoas, cada dia é de um grupo de serviço, como na limpeza do salão." valor={!!s.grupos} mudar={(v) => mudar((x) => porGrupos(x, aDe(x, id), v, paraIso(new Date())))} />}
+      {(e.grupos.length > 0 || s.grupos) && <Interruptor rotulo="Reparte-se pelos grupos" ajuda="Em vez de pessoas, cada dia é de um grupo de serviço." valor={!!s.grupos} mudar={(v) => mudar((x) => porGrupos(x, aDe(x, id), v, paraIso(new Date())))} />}
       <Grupo rotulo="Lugares" ajuda={s.grupos ? 'Um por cada grupo que faz falta nesse dia.' : 'Um por cada pessoa que faz falta.'}>
         {s.lugares.map((l, i) => (
           <div className="linha-campo" key={i}>

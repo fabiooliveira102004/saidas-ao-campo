@@ -8,6 +8,7 @@ import { temWhatsApp } from '../dados/telefone'
 import type { Estado } from '../dados/tipos'
 import { compor, tituloFolha } from './compor'
 import { comporReunioes, type OpcoesQuadro, type ReuniaoNaFolha } from './comporReunioes'
+import { comporLimpeza, type LimpezaNaFolha } from './comporLimpeza'
 import { bytesLetras, familia, medidor } from './letras'
 
 export const nomeFicheiro = (chave: string, ext: string) => `Saídas ao campo - ${tituloMes(chave)}.${ext}`
@@ -25,6 +26,12 @@ export const paginasDoQuadro = (e: Estado, reunioes: ReuniaoNaFolha[], o: Opcoes
 export async function pdfDoQuadro(e: Estado, reunioes: ReuniaoNaFolha[], o: OpcoesQuadro, nome: string): Promise<File> {
   const { gerarPdf } = await import('./pdf')
   return new File([(await gerarPdf(paginasDoQuadro(e, reunioes, o), await bytesLetras('sans'), o.titulo)) as BlobPart], `${nome}.pdf`, { type: 'application/pdf' })
+}
+
+export const paginasDaLimpeza = (o: LimpezaNaFolha) => comporLimpeza(o, medidor('sans'))
+export async function pdfDaLimpeza(o: LimpezaNaFolha): Promise<File> {
+  const { gerarPdf } = await import('./pdf')
+  return new File([(await gerarPdf(paginasDaLimpeza(o), await bytesLetras('sans'), o.titulo)) as BlobPart], `${o.titulo}.pdf`, { type: 'application/pdf' })
 }
 
 export async function excelDoMes(e: Estado, chave: string): Promise<File> {

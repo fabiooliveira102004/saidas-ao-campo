@@ -11,7 +11,7 @@ import { PAPEL, type Composicao, type Elemento, type Medir } from './compor'
  * de fora, porque a folha está à vista de quem entra.
  */
 
-export interface ReuniaoNaFolha { x: Encontro; data: string; hora: string; local: string }
+export interface ReuniaoNaFolha { x: Encontro; data: string; hora: string; local: string; /** O grupo que limpa o salão. */ limpeza?: string }
 export interface OpcoesQuadro { titulo: string; congregacao?: string; /** O som, os microfones e os indicadores. */ equipa: boolean }
 
 /** As mesmas cores do ecrã. O fundo claro gasta pouca tinta. */
@@ -47,12 +47,13 @@ export function comporReunioes(reunioes: ReuniaoNaFolha[], pessoas: Pessoa[], o:
     const um = vazio(p.quem) ? '' : textoNome(p.quem, pessoas), dois = p.com && !vazio(p.com) ? textoNome(p.com, pessoas) : ''
     return [um, dois].filter(Boolean).join(papelDe(p.papel).par === 'Leitor' ? ', leitor ' : ' e ')
   }
-  const altura = (r: ReuniaoNaFolha) => DIA_H + 5 + linhas(r).reduce((s, x) => s + (x.t ? SECCAO_H + 2 : 0) + (x.v === 'equipa' ? Math.ceil(equipaDe(x.linhas.flatMap((l) => l.parte ?? [])).length / 2) : x.linhas.length) * LINHA_H + 3, 0)
+  const altura = (r: ReuniaoNaFolha) => DIA_H + 5 + linhas(r).reduce((s, x) => s + (x.t ? SECCAO_H + 2 : 0) + (x.v === 'equipa' ? Math.ceil(equipaDe(r, x.linhas.flatMap((l) => l.parte ?? [])).length / 2) : x.linhas.length) * LINHA_H + 3, 0)
   const linhas = (r: ReuniaoNaFolha) => linhasDe(r.x).filter((s) => o.equipa || s.v !== 'equipa')
   /** O posto e quem lá fica. Dois microfones são uma linha só. */
-  const equipaDe = (l: Designacao[]) => {
+  const equipaDe = (r: ReuniaoNaFolha, l: Designacao[]) => {
     const g = new Map<string, string[]>()
     for (const p of l) { const t = p.onde ? `${tituloDaParte(p)}, ${p.onde}` : tituloDaParte(p); g.set(t, [...(g.get(t) ?? []), nome(p)].filter(Boolean)) }
+    if (r.limpeza) g.set('Limpeza', [r.limpeza])
     return [...g]
   }
   const desenhar = (r: ReuniaoNaFolha) => {
@@ -66,7 +67,7 @@ export function comporReunioes(reunioes: ReuniaoNaFolha[], pessoas: Pessoa[], o:
       const tom = TOM[s.v]
       if (s.t) { ret(M, y, L, SECCAO_H, tom?.claro ?? '#EEF1F4'); ret(M, y, 3.5, SECCAO_H, tom?.forte ?? TINTA2); escrever(s.t, M + 10, y + 12.2, 10, L - 20, { negrito: true, cor: tom?.forte ?? TINTA }); y += SECCAO_H + 2 }
       if (s.v === 'equipa') {
-        const l = equipaDe(s.linhas.flatMap((z) => z.parte ?? [])), meio = L / 2
+        const l = equipaDe(r, s.linhas.flatMap((z) => z.parte ?? [])), meio = L / 2
         l.forEach(([posto, quem], i) => {
           const x = M + 10 + (i % 2) * meio, base = y + Math.floor(i / 2) * LINHA_H + 11.5, w = escrever(posto, x, base, 9.5, meio * .42, { cor: TINTA2 })
           escrever(quem.join(' e '), x + Math.max(w + 8, 92), base, 10, meio - Math.max(w + 8, 92) - 14, { negrito: true })

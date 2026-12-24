@@ -20,7 +20,8 @@ App para quem faz o programa mensal das saídas ao campo. Serve no telemóvel, n
 - **Locais** podem ter o link do mapa, até três fotografias e os grupos que saem de lá. A proposta só leva a uma casa quem é de um desses grupos.
 - **Grupos** tem quem está em cada grupo da congregação, o superintendente, o ajudante se houver, e as visitas.
 - **O menu** está dividido em programas, congregação, calendário e definições. No telemóvel e no iPad o que não cabe fica em Mais, com a mesma divisão.
-- **Testemunho público, Outras escalas, Territórios e Lembretes** têm cada um a sua página. As escalas são de som, limpeza ou outra que se crie, e repartem-se pelas pessoas ou pelos grupos. Os territórios têm etiquetas, por exemplo Fácil ou Prédios, para escolher o certo.
+- **Limpeza do salão** diz que grupo limpa em cada semana, em cada mês ou em cada reunião. Escolhe-se quem limpa agora e a app reparte os meses seguintes, à vez e por igual, e salta as semanas sem reuniões. Trocar um grupo troca também a vez do outro. Tem as limpezas gerais, a lista do que há para fazer e uma folha em PDF para o quadro. Cada pessoa vê quando é a vez do seu grupo.
+- **Testemunho público, Outras escalas, Territórios e Lembretes** têm cada um a sua página. As escalas são do jardim, do estacionamento ou de outra coisa que se crie, e repartem-se pelas pessoas ou pelos grupos. Os territórios têm etiquetas, por exemplo Fácil ou Prédios, para escolher o certo.
 - **Programas antigos** lê PDFs e ficheiros do Excel antigos, para a distribuição contar com eles.
 
 ## Duas formas de usar

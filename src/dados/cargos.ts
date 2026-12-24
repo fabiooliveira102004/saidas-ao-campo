@@ -23,6 +23,7 @@ export const cargosPadrao = (): Cargo[] => [
     ['superintendente-grupo', 'Superintendente de grupo'], ['ajudante-grupo', 'Ajudante de grupo'],
     ['vida-ministerio', 'Superintendente da reunião Vida e Ministério', ['designacoes']], ['designacoes', 'Responsável pelas designações', ['designacoes']], ['sentinela', 'Dirigente do estudo de A Sentinela'],
     ['territorios', 'Encarregado dos territórios', ['territorios']], ['testemunho-publico', 'Encarregado do testemunho público', ['servico']],
+    ['limpeza', 'Encarregado da limpeza', ['escalas']],
     ['publicacoes', 'Encarregado das publicações'], ['contas', 'Servo das contas'], ['som', 'Som e vídeo'], ['indicador', 'Indicador'], ['microfones', 'Microfones'], ['palco', 'Palco']),
 ].map((c, i) => ({ ...c, ordem: i }))
 
@@ -60,7 +61,7 @@ const ASSUNTOS: { t: string; ids: string[] }[] = [
   { t: 'Corpo de anciãos', ids: ['coordenador', 'secretario', 'superintendente-servico'] },
   { t: 'Grupos de serviço', ids: ['superintendente-grupo', 'ajudante-grupo'] },
   { t: 'Reuniões', ids: ['vida-ministerio', 'designacoes', 'sentinela', 'som', 'palco', 'microfones', 'indicador'] },
-  { t: 'Territórios e publicações', ids: ['territorios', 'testemunho-publico', 'publicacoes', 'contas'] },
+  { t: 'Territórios, publicações e salão', ids: ['territorios', 'testemunho-publico', 'publicacoes', 'contas', 'limpeza'] },
 ]
 export function porAssunto(cargos: Cargo[]): { t: string; cargos: Cargo[] }[] {
   const l = ordenarCargos(cargos), com = ASSUNTOS.map((a) => ({ t: a.t, cargos: l.filter((c) => a.ids.includes(c.id)) })), outras = l.filter((c) => !ASSUNTOS.some((a) => a.ids.includes(c.id)))
