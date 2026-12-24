@@ -5,6 +5,7 @@ import { deIso, diaSemana, diasEntre, inicioSemana, juntarPalavras, MESES, paraI
 import { noDia } from './disponivel'
 import { grupoDe, gruposPorOrdem } from './grupos'
 import { apanha, eDoFeriado, gruposDoLugar, reuniaoEmCima } from './horario'
+import { emTroca, faltas, quemFoi, type Falta } from './idas'
 import type { Dia, Pessoa, Estado, Mes, Nome, Saida } from './tipos'
 
 export const vazio = (n: Nome | undefined) => !n || (!n.d && !n.t?.trim())
@@ -38,14 +39,15 @@ export const dirigeEntre = (e: Pick<Estado, 'meses'>, pessoa: string, data: stri
 
 export interface Uso { data: string; diaId: string; saidaId: string; indice: number; hora: string }
 
-/** Todas as vezes que cada dirigente aparece, em todos os meses. Dias anulados não contam. */
+/** Todas as vezes que cada dirigente aparece, em todos os meses. Dias anulados não contam, e se foi outra pessoa conta essa. */
 export function usos(meses: Record<string, Mes>): Map<string, Uso[]> {
   const m = new Map<string, Uso[]>()
   for (const mes of Object.values(meses))
     for (const dia of mes.dias) {
       if (dia.anulado) continue
       for (const s of dia.saidas)
-        s.nomes.forEach((n, indice) => {
+        s.nomes.forEach((marcado, indice) => {
+          const n = quemFoi(mes, s.id, marcado)
           if (n.d) m.set(n.d, [...(m.get(n.d) ?? []), { data: dia.data, diaId: dia.id, saidaId: s.id, indice, hora: s.hora }])
         })
     }
@@ -348,6 +350,10 @@ export function distribuir(estado: Estado, chave: string, semente = 0): Resultad
   return { mes, preenchidos: postos.length, porResolver }
 }
 
+/** Volta mais cedo porque lhe marcaram outra em troca de uma a que não foi. A proposta não faz isto sozinha. */
+export const trocaDe = (e: Estado, n: Nome | undefined, data: string, todas = usos(e.meses), f: Map<string, Falta[]> = faltas(e.meses)) =>
+  n?.d && !n.a ? emTroca(f.get(n.d), (todas.get(n.d) ?? []).map((u) => u.data), data, (dias) => semDescanso(e, dias)) : undefined
+
 export interface Aviso { nivel: 'falta' | 'erro' | 'atencao'; texto: string; curto: string; diaId: string; saidaId?: string; indice?: number }
 
 const quando = (iso: string) => `dia ${deIso(iso).getDate()}`
@@ -356,7 +362,7 @@ const quando = (iso: string) => `dia ${deIso(iso).getDate()}`
 export function verificar(estado: Estado, chave: string, hoje = paraIso(new Date())): Aviso[] {
   const mes = estado.meses[chave]
   if (!mes) return []
-  const avisos: Aviso[] = [], todas = usos(estado.meses)
+  const avisos: Aviso[] = [], todas = usos(estado.meses), faltaram = faltas(estado.meses)
   const porPessoa = new Map<string, { data: string; hora: string; diaId: string; saidaId: string; indice: number; nome: string }[]>()
   for (const dia of mes.dias) {
     if (dia.anulado || dia.data < hoje) continue
@@ -382,7 +388,7 @@ export function verificar(estado: Estado, chave: string, hoje = paraIso(new Date
         if (meu && deles.length && !deles.includes(meu.id)) avisos.push({ nivel: 'atencao', texto: `${nome} é do ${meu.nome} e ${dia.locais[indice] || 'dali'} é ${deles.length === 1 ? 'do' : 'dos grupos'} ${juntarPalavras(gruposPorOrdem(estado).filter((g) => deles.includes(g.id)).map((g) => (deles.length === 1 ? g.nome : g.nome.replace(/^grupo /i, ''))))}, no ${quando(dia.data)}`, curto: `É do ${meu.nome}`, ...base })
         // A última antes desta, mesmo que tenha sido no mês anterior.
         const antes = n.d ? (todas.get(n.d) ?? []).filter((u) => u.data < dia.data).at(-1) : undefined, dias = antes ? diasEntre(antes.data, dia.data) : 0
-        if (antes && semDescanso(estado, dias)) avisos.push({ nivel: 'atencao', texto: `${nome} no ${quando(dia.data)}. Só ${dias === 1 ? 'passou' : 'passaram'} ${dizDias(dias)} desde a saída de ${diaCurto(antes.data)}`, curto: `${dizDias(dias)} depois da anterior`, ...base })
+        if (antes && semDescanso(estado, dias) && !trocaDe(estado, n, dia.data, todas, faltaram)) avisos.push({ nivel: 'atencao', texto: `${nome} no ${quando(dia.data)}. Só ${dias === 1 ? 'passou' : 'passaram'} ${dizDias(dias)} desde a saída de ${diaCurto(antes.data)}`, curto: `${dizDias(dias)} depois da anterior`, ...base })
         const k = n.d ?? nome.trim().toLocaleLowerCase('pt')
         porPessoa.set(k, [...(porPessoa.get(k) ?? []), { data: dia.data, hora: s.hora, nome, ...base }])
       })

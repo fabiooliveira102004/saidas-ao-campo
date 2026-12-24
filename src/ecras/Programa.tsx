@@ -6,6 +6,7 @@ import { chaveMes, criarMes, deIso, DIAS, diasNoMes, dizerFeriado, feriado, inic
 import { distribuir, dizSemanas, largarDaApp, semanasDescanso, textoNome, vazio, verificar, type Aviso } from '../dados/distribuir'
 import { costumeDe, eventosDoMes, eventosEm, linhaDoEvento } from '../dados/eventos'
 import { pausaEm, tirarPausa } from '../dados/horario'
+import { agoraMesmo, aindaSePergunta, idaDe, jaFoi, type Momento } from '../dados/idas'
 import { desfazer, mudar, useEstado, useLoja } from '../dados/loja'
 import type { Dia, Mes } from '../dados/tipos'
 import { tomDaHora } from '../folha/compor'
@@ -20,9 +21,10 @@ import { useNuvem } from '../dados/nuvem'
 import { ir, usePode } from '../rotas'
 import { Mudancas, RecuperarMes, VersoesAntigas } from './Mudancas'
 import { Partilhar } from './Partilhar'
+import { ConfirmarIdas, dizIda, porDizer, QuemFoi } from './QuemFoi'
 import { dizEvitados, PorqueProposta, QuemEvitar, Roda, useSorteio, type Sorteio } from './Proposta'
 
-type Aberto = { t: 'nome'; lugar: Lugar } | { t: 'dia'; id: string } | { t: 'partilhar' } | { t: 'mais' } | { t: 'mudancas' } | { t: 'antigos' } | { t: 'evitar' } | { t: 'porque' } | null
+type Aberto = { t: 'nome'; lugar: Lugar } | { t: 'foi'; lugar: Lugar } | { t: 'idas' } | { t: 'dia'; id: string } | { t: 'partilhar' } | { t: 'mais' } | { t: 'mudancas' } | { t: 'antigos' } | { t: 'evitar' } | { t: 'porque' } | null
 
 export function MudarMes({ chave, setChave }: { chave: string; setChave: (c: string) => void }) {
   return (
@@ -53,6 +55,7 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
   const faltas = avisos.filter((a) => a.nivel === 'falta')
   const alertas = avisos.filter((a) => a.nivel !== 'falta')
   const { sorteio, comecar, saltar } = useSorteio()
+  const agora = agoraMesmo(), faltaDizer = e.opcoes.calados?.includes('idas') ? 0 : porDizer(e, chave).length
   useEffect(() => { setVerAvisos(false); setAberto(null); saltar() }, [chave]) // eslint-disable-line react-hooks/exhaustive-deps
   /** Antes de o mês existir, quem não se quer na proposta. Depois fica guardado no próprio mês. */
   const [evitar, setEvitar] = useState<{ chave: string; l: string[] }>()
@@ -118,9 +121,14 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
   /** As que já passaram e ficaram em branco. Não são para resolver, mas também não se diz que estão todas. */
   const semNome = mes.dias.some((d) => !d.anulado && d.saidas.some((s) => s.nomes.some(vazio)))
   const daApp = mes.dias.some((d) => !d.anulado && d.saidas.some((s) => s.nomes.some((n) => n.a))), dirigem = e.pessoas.filter((p) => p.ativo && entra(p, SAIDAS)).map((p) => p.nome)
+  /** Numa saída que já passou o que interessa é se a pessoa foi. Antes disso é quem vai. */
+  const abrirNome = (lugar: Lugar) => {
+    const d = mes.dias.find((x) => x.id === lugar.diaId), s = d?.saidas.find((x) => x.id === lugar.saidaId)
+    setAberto({ t: d && s && !d.anulado && !vazio(s.nomes[lugar.indice]) && jaFoi(d.data, s.hora, agora) ? 'foi' : 'nome', lugar })
+  }
   const folha = (
     <Folha concelho={e.opcoes.feriado} eventos={e.eventos} mes={sorteio ? sorteio.mes(mes) : mes} pessoas={e.pessoas} cfg={e.folha} destaque={destaque}
-      tocar={(z) => { saltar(); setAberto(z.saidaId ? { t: 'nome', lugar: { diaId: z.diaId, saidaId: z.saidaId, indice: z.indice! } } : { t: 'dia', id: z.diaId }) }} />
+      tocar={(z) => { saltar(); if (z.saidaId) abrirNome({ diaId: z.diaId, saidaId: z.saidaId, indice: z.indice! }); else setAberto({ t: 'dia', id: z.diaId }) }} />
   )
 
   return (
@@ -156,6 +164,7 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
               <Icone n="aviso" t={20} />{alertas.length === 1 ? '1 aviso' : `${alertas.length} avisos`}<Icone n="baixo" t={18} />
             </button>
           )}
+          {faltaDizer > 0 && <button type="button" className="situacao" onClick={() => setAberto({ t: 'idas' })}>{faltaDizer === 1 ? '1 saída por confirmar' : `${faltaDizer} saídas por confirmar`}</button>}
           {como === 'rascunho' && dirigem.length > 0 && (
             <div className="da-proposta">
               {daApp && <button type="button" aria-label="Porquê estes nomes" onClick={() => setAberto({ t: 'porque' })}><Icone n="porque" t={18} />Porquê</button>}
@@ -177,7 +186,7 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
                   <h2>{intervalo(seg, dom)}</h2>
                   {s.map((d) => (
                     <LinhaDia key={d.id} dia={d} chave={chave} avisos={sorteio ? [] : alertas} sorteio={sorteio} dirigem={dirigem} piscar={piscar === d.id} destacar={setDestaque}
-                      nome={(saidaId, indice) => { saltar(); setAberto({ t: 'nome', lugar: { diaId: d.id, saidaId, indice } }) }} editar={() => setAberto({ t: 'dia', id: d.id })} />
+                      agora={agora} nome={(saidaId, indice) => { saltar(); abrirNome({ diaId: d.id, saidaId, indice }) }} editar={() => setAberto({ t: 'dia', id: d.id })} />
                   ))}
                 </section>
               )
@@ -192,6 +201,8 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
       {largo && <aside className="lado-folha">{folha}<p>Carrega num nome para ver sugestões e trocar, ou num dia para o mudar.</p></aside>}
 
       {aberto?.t === 'nome' && <EscolherNome chave={chave} lugar={aberto.lugar} fechar={() => setAberto(null)} />}
+      {aberto?.t === 'foi' && <QuemFoi chave={chave} lugar={aberto.lugar} fechar={() => setAberto(null)} emendar={() => setAberto({ t: 'nome', lugar: aberto.lugar })} />}
+      {aberto?.t === 'idas' && <ConfirmarIdas chave={chave} fechar={() => setAberto(null)} />}
       {aberto?.t === 'dia' && <EditarDia key={aberto.id} chave={chave} diaId={aberto.id} fechar={() => setAberto(null)} />}
       {aberto?.t === 'evitar' && <QuemEvitar chave={chave} valor={evitados} botao={daApp ? 'Refazer a proposta' : 'Fazer a proposta'} aceitar={semEles} fechar={() => setAberto(null)} />}
       {aberto?.t === 'porque' && <PorqueProposta chave={chave} abrir={(lugar) => setAberto({ t: 'nome', lugar })} fechar={() => setAberto(null)} />}
@@ -231,9 +242,9 @@ function intervalo(a: string, b: string) {
   return x.getMonth() === y.getMonth() ? `${x.getDate()} a ${y.getDate()} de ${MESES[y.getMonth()]}` : `${x.getDate()} de ${MESES[x.getMonth()]} a ${y.getDate()} de ${MESES[y.getMonth()]}`
 }
 
-function LinhaDia({ dia, chave, avisos, nome, editar, piscar, destacar, sorteio, dirigem }: { sorteio?: Sorteio; dirigem: string[]; dia: Dia; chave: string; avisos: Aviso[]; nome: (s: string, i: number) => void; editar: () => void; piscar: boolean; destacar: (id?: string) => void }) {
+function LinhaDia({ dia, chave, agora, avisos, nome, editar, piscar, destacar, sorteio, dirigem }: { sorteio?: Sorteio; dirigem: string[]; dia: Dia; chave: string; agora: Momento; avisos: Aviso[]; nome: (s: string, i: number) => void; editar: () => void; piscar: boolean; destacar: (id?: string) => void }) {
   const e = useEstado()
-  const f = feriado(dia.data, e.opcoes.feriado)
+  const f = feriado(dia.data, e.opcoes.feriado), calado = !!e.opcoes.calados?.includes('idas')
   const varios = dia.locais.length > 1
   // As mesmas cores da folha, para se ler da mesma maneira nos dois lados.
   const tom = (hora: string) => { const t = tomDaHora(e.folha, hora); return t && { background: t.forte, color: t.letra } }
@@ -255,12 +266,14 @@ function LinhaDia({ dia, chave, avisos, nome, editar, piscar, destacar, sorteio,
               {s.nomes.map((n, i) => {
                 if (sorteio?.porVir(s.id, i)) return <button type="button" key={i} className="nome-botao a-rodar" onClick={() => nome(s.id, i)}>{varios && <small>{dia.locais[i] || 'Sem local'}</small>}<Roda nomes={dirigem} /></button>
                 const alerta = avisos.find((a) => a.saidaId === s.id && a.indice === i)
-                const confirmou = !alerta && !!n.d && !!respostaDe(e.respostas, { data: dia.data, hora: s.hora, saida: s.id, indice: i }, n.d)?.pode
+                const passou = !vazio(n) && jaFoi(dia.data, s.hora, agora), ida = passou ? idaDe(e.meses[chave], s.id, n) : undefined
+                const confirmou = !alerta && !passou && !!n.d && !!respostaDe(e.respostas, { data: dia.data, hora: s.hora, saida: s.id, indice: i }, n.d)?.pode
                 return (
                   <button type="button" key={i} className={`nome-botao ${sorteio && n.a ? 'assentou' : ''} ${vazio(n) ? 'vazio' : ''} ${alerta ? alerta.nivel : ''}`} onClick={() => nome(s.id, i)}>
                     {varios && <small>{dia.locais[i] || 'Sem local'}</small>}
-                    <span key={textoNome(n, e.pessoas)} className="escrito-lista">{vazio(n) ? 'Escolher quem dirige' : textoNome(n, e.pessoas)}</span>
+                    <span key={textoNome(n, e.pessoas)} className={`escrito-lista ${ida && !ida.foi ? 'faltou' : ''}`}>{vazio(n) ? 'Escolher quem dirige' : textoNome(n, e.pessoas)}</span>
                     {alerta && <em><Icone n="aviso" t={16} />{alerta.curto}</em>}
+                    {ida ? <em className={ida.foi ? 'confirmou' : 'nao-foi'}><Icone n={ida.foi ? 'certo' : 'fechar'} t={16} />{dizIda(ida, e)}</em> : passou && !calado && aindaSePergunta(dia.data, agora) && <em className="por-confirmar">Por confirmar</em>}
                     {confirmou && <em className="confirmou"><Icone n="certo" t={16} />Confirmou</em>}
                   </button>
                 )

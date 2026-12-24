@@ -21,8 +21,8 @@ export async function abrirFicheiro(f: File): Promise<string | undefined> {
       mudar((x) => {
         if (primeira) x.folha = lido.folha
         for (const d of lido.mes.dias) for (const s of d.saidas) s.nomes = s.nomes.map((n) => { const q = n.t && x.pessoas.find((y) => simples(y.nome) === simples(n.t!)); return q ? { d: q.id } : n })
-        const tinha = x.meses[lido.mes.chave]?.publicado
-        x.meses[lido.mes.chave] = { chave: lido.mes.chave, dias: lido.mes.dias, ...(tinha && { publicado: tinha }) }
+        const { publicado: tinha, foram } = x.meses[lido.mes.chave] ?? {}
+        x.meses[lido.mes.chave] = { chave: lido.mes.chave, dias: lido.mes.dias, ...(foram && { foram }), ...(tinha && { publicado: tinha }) }
       })
       dizer(`${tituloMes(lido.mes.chave)} aberto do PDF.`, true)
       return lido.mes.chave

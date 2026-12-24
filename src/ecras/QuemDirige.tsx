@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { DIAS, deIso, maiuscula, nomeMes, numeroDia, paraIso, partesMes } from '../dados/calendario'
-import { dizNovo, type Uso } from '../dados/distribuir'
+import { dizNovo, textoNome, type Uso } from '../dados/distribuir'
+import { faltas, idaDe } from '../dados/idas'
 import { useEstado } from '../dados/loja'
 import { participacaoNasSaidas, type Comparado, type Linha } from '../dados/participacao'
 import { Botao, Janela, Opcoes, useLargo } from '../ui/base'
@@ -43,7 +44,7 @@ export function QuemDirige() {
         })}
         <small className="nota-quadro">É uma estimativa. Conta os dias em que cada um pode e as ausências, e reparte cada saída por quem podia nela.{q.outros > 0 && ` ${q.outros === 1 ? 'Há mais 1 saída' : `Há mais ${q.outros} saídas`} de quem já não entra na escolha.`}</small>
       </>}
-      {uma && <Detalhe l={uma} poucas={q.poucas} fechar={() => setAberta(undefined)} abrir={() => { setFicha(uma.pessoa.id); setAberta(undefined) }} />}
+      {uma && <Detalhe l={uma} de={q.de} poucas={q.poucas} fechar={() => setAberta(undefined)} abrir={() => { setFicha(uma.pessoa.id); setAberta(undefined) }} />}
       {ficha && <EditarPessoa id={ficha} fechar={() => setFicha(undefined)} trocar={setFicha} />}
     </section>
   )
@@ -65,18 +66,21 @@ function Barra({ l, max, abrir }: { l: Linha; max: number; abrir: () => void }) 
   )
 }
 
-function Detalhe({ l, poucas, fechar, abrir }: { l: Linha; poucas: boolean; fechar: () => void; abrir: () => void }) {
+function Detalhe({ l, de, poucas, fechar, abrir }: { l: Linha; de: string; poucas: boolean; fechar: () => void; abrir: () => void }) {
   const e = useEstado()
   const linha = (u: Uso) => {
     const d = e.meses[u.data.slice(0, 7)]?.dias.find((x) => x.id === u.diaId), x = deIso(u.data)
-    return <li key={u.saidaId + u.indice}><strong>{maiuscula(DIAS[x.getDay()])}, {numeroDia(u.data)} de {nomeMes(u.data.slice(0, 7))}</strong><small>{[u.hora, d?.locais[u.indice] ?? d?.locais[0]].filter(Boolean).join(', ')}</small></li>
+    const marcado = d?.saidas.find((s) => s.id === u.saidaId)?.nomes[u.indice], foi = marcado && marcado.d !== l.pessoa.id && idaDe(e.meses[u.data.slice(0, 7)], u.saidaId, marcado)
+    return <li key={u.saidaId + u.indice}><strong>{maiuscula(DIAS[x.getDay()])}, {numeroDia(u.data)} de {nomeMes(u.data.slice(0, 7))}</strong><small>{[u.hora, d?.locais[u.indice] ?? d?.locais[0], foi && `no lugar de ${textoNome(marcado, e.pessoas)}`].filter(Boolean).join(', ')}</small></li>
   }
+  const faltou = (faltas(e.meses).get(l.pessoa.id) ?? []).filter((x) => x.chave >= de).reverse()
   const n = l.feitas.length + l.marcadas.length
   return (
     <Janela titulo={l.pessoa.nome} sub={n ? [l.feitas.length && `Dirigiu ${vezes(l.feitas.length)}`, l.marcadas.length && `${l.feitas.length ? 'tem' : 'Tem'} ${l.marcadas.length} ${l.marcadas.length === 1 ? 'marcada' : 'marcadas'}`].filter(Boolean).join(' e ') : 'Não dirigiu nenhuma saída neste período'} fechar={fechar} rodape={<Botao tipo="leve" onClick={abrir}>Abrir a ficha</Botao>}>
       {l.novo ? <p>{dizNovo(l.novo)}, por isso ainda não se compara com os outros.</p> : !poucas && <p>Pelos dias em que pode, cabiam-lhe cerca de {inteiro(l.cabiam)}.{l.comparado === 'menos' ? ' Tem dirigido menos do que os outros.' : l.comparado === 'mais' ? ' Tem dirigido mais do que os outros.' : ''}</p>}
       {l.marcadas.length > 0 && <div className="datas-dele"><h3>Marcadas</h3><ul>{l.marcadas.map(linha)}</ul></div>}
       {l.feitas.length > 0 && <div className="datas-dele"><h3>Já dirigiu</h3><ul>{[...l.feitas].reverse().map(linha)}</ul></div>}
+      {faltou.length > 0 && <div className="datas-dele"><h3>Estava marcado e não foi</h3><ul>{faltou.map((x) => <li key={x.diaId + x.hora + x.indice}><strong>{maiuscula(DIAS[deIso(x.data).getDay()])}, {numeroDia(x.data)} de {nomeMes(x.chave)}</strong><small>{x.quem ? `Foi ${textoNome(x.quem, e.pessoas)}` : x.ninguem ? 'Não foi ninguém' : 'Falta dizer quem foi'}</small></li>)}</ul></div>}
     </Janela>
   )
 }

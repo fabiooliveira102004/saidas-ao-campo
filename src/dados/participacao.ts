@@ -1,6 +1,7 @@
 import { somarMeses } from './calendario'
 import { impedimento, ritmo, textoNome, usos, vazio, type Novo, type Uso } from './distribuir'
 import { eDoFeriado } from './horario'
+import { quemFoi } from './idas'
 import { entra, SAIDAS } from './participa'
 import type { Estado, Pessoa } from './tipos'
 
@@ -29,7 +30,8 @@ export function participacaoNasSaidas(e: Estado, meses: number, hoje: string): P
   let total = 0, outros = 0
   for (const k of chaves) {
     const noMes = new Map<string, number>()
-    for (const dia of dentro[k].dias) if (!dia.anulado) for (const s of dia.saidas) for (const n of s.nomes) {
+    for (const dia of dentro[k].dias) if (!dia.anulado) for (const s of dia.saidas) for (const marcado of s.nomes) {
+      const n = quemFoi(dentro[k], s.id, marcado)
       if (vazio(n) || !textoNome(n, e.pessoas)) continue
       if (!n.d || !cabe.has(n.d)) { outros++; continue }
       total++

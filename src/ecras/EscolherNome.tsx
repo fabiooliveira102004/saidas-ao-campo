@@ -5,7 +5,7 @@ import { mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
 import { entra, SAIDAS } from '../dados/participa'
 import { novaPessoa } from '../dados/pessoas'
-import { razoesDe, sugestoes, trocasExplicadas, type TrocaExplicada } from '../dados/porque'
+import { emTrocaDe, razoesDe, sugestoes, trocasExplicadas, type TrocaExplicada } from '../dados/porque'
 import type { Nome } from '../dados/tipos'
 import { usePode } from '../rotas'
 import { Botao, dizer, Janela, useLargo } from '../ui/base'
@@ -37,6 +37,7 @@ export function EscolherNome({ chave, lugar, fechar }: { chave: string; lugar: L
   const outros = e.pessoas.filter((p) => !entra(p, SAIDAS) && simples(p.nome).includes(simples(procura))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
   const esta = vazio(atual) ? undefined : textoNome(atual, e.pessoas), daApp = !!atual?.a && !!atual.d
   const avisos = verificar(e, chave).filter((a) => a.saidaId === saida.id && a.indice === lugar.indice && a.nivel !== 'falta')
+  const troca = emTrocaDe(e, atual, dia.data)
   const exato = e.pessoas.some((p) => simples(p.nome) === simples(procura))
 
   const lugarEm = (x: typeof e, l: Lugar) => x.meses[chave].dias.find((d) => d.id === l.diaId)!.saidas.find((s) => s.id === l.saidaId)!.nomes
@@ -75,7 +76,7 @@ export function EscolherNome({ chave, lugar, fechar }: { chave: string; lugar: L
         <div className="porque-este">
           <h3><small>Agora está</small>{esta}</h3>
           {avisos.map((a) => <p key={a.curto} className="contra"><Icone n="aviso" t={18} />{a.curto}</p>)}
-          <p className="razoes">{daApp ? <Razoes l={razoesDe(e, dia, saida, lugar.indice, lista)} /> : <span>{atual?.d ? 'Foi escolhido à mão' : 'Está escrito à mão e não é de nenhuma pessoa da lista'}</span>}</p>
+          <p className="razoes">{daApp ? <Razoes l={razoesDe(e, dia, saida, lugar.indice, lista)} /> : <><span>{atual?.d ? 'Foi escolhido à mão' : 'Está escrito à mão e não é de nenhuma pessoa da lista'}</span>{troca && <span>{troca}</span>}</>}</p>
           {daApp && <Botao tipo="leve" icone="certo" onClick={() => por({ d: atual!.d })}>Fixar este nome</Botao>}
         </div>
       )}

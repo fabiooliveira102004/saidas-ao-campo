@@ -29,7 +29,7 @@ export function VersoesAntigas({ chave, fechar }: { chave: string; fechar: () =>
   const [l, setL] = useState<{ numero: number; guardado: string; dados: unknown }[]>()
   const [erro, setErro] = useState('')
   useEffect(() => { pedir<typeof l & object>('GET', `/antigos/mes/${chave}`).then(setL, (x) => setErro((x as Error).message)) }, [chave])
-  const recuperar = (m: Mes) => { mudar((x) => { x.meses[chave] = { ...m, publicado: x.meses[chave]?.publicado ?? m.publicado } }); dizer('Versão recuperada.', true); fechar() }
+  const recuperar = (m: Mes) => { mudar((x) => { const agora = x.meses[chave]; x.meses[chave] = { ...m, publicado: agora?.publicado ?? m.publicado, ...(agora?.foram && { foram: agora.foram }) } }); dizer('Versão recuperada.', true); fechar() }
   return (
     <Janela titulo="Versões anteriores" sub={tituloMes(chave)} fechar={fechar}>
       {erro && <p className="nada">{erro}</p>}

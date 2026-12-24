@@ -65,10 +65,11 @@ export function Lembretes() {
       )}
       {lista('Mais tarde', maisTarde)}
       {lista('Já feitos', feitos)}
-      {programa && (servico || territorios) && (
+      {programa && (
         <section className="bloco">
           <h2>Avisos da app</h2>
           <p>Estes aparecem sozinhos no Início. Desliga os que não queres.</p>
+          <Interruptor rotulo="Saídas por confirmar" ajuda="Pergunta quem foi às das últimas quatro semanas." valor={!e.opcoes.calados?.includes('idas')} mudar={(v) => aviso('idas', v)} />
           {servico && <Interruptor rotulo="Grupo à espera de visita" ajuda="Quando não há nenhuma visita marcada." valor={!e.opcoes.calados?.includes('visitas')} mudar={(v) => aviso('visitas', v)} />}
           {territorios && <Interruptor rotulo="Territórios parados" ajuda="Há mais de quatro meses com a mesma pessoa." valor={!e.opcoes.calados?.includes('territorios')} mudar={(v) => aviso('territorios', v)} />}
         </section>

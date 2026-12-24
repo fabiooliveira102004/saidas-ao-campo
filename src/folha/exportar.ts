@@ -76,7 +76,8 @@ export interface MensagemPessoa { id: string; nome: string; telefone?: string; v
 
 export function mensagens(e: Estado, chave: string): MensagemPessoa[] {
   const mes = e.meses[chave]
-  const mapa = usos({ [chave]: mes })
+  // O que se manda é o programa como foi entregue. Quem foi mesmo não é para dizer a ninguém.
+  const mapa = usos({ [chave]: { ...mes, foram: undefined } })
   return e.pessoas.filter((d) => mapa.has(d.id)).map((d) => {
     const lista = mapa.get(d.id)!.sort((a, b) => a.data.localeCompare(b.data) || a.hora.localeCompare(b.hora))
     const linhas = lista.map((u) => {

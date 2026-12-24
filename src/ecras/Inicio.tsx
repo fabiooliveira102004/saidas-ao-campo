@@ -15,7 +15,9 @@ import { EditarLembrete } from './EditarLembrete'
 import { EditarEvento, LinhaEvento } from './Eventos'
 import { NoInicio } from './Meu'
 import { QuemDirige } from './QuemDirige'
+import { ConfirmarIdas, LinhaIda, porDizer, QuemFoi } from './QuemFoi'
 import { novoId } from '../dados/calendario'
+import type { PorConfirmar } from '../dados/idas'
 import type { Aviso } from '../dados/tipos'
 
 export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
@@ -37,7 +39,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
     ...(m.publicado && situacao(m) === 'mudado' ? [{ mes: m.chave, texto: `Há mudanças em ${nomeMes(m.chave)} por publicar`, ajuda: 'Quem tem o programa ainda não sabe' }] : []),
   ]) : []), [e, chave, hoje, n])
   const eu = n.sessao?.eu?.pessoa
-  const [lembrete, setLembrete] = useState<string>(), [evento, setEvento] = useState<string>()
+  const [lembrete, setLembrete] = useState<string>(), [evento, setEvento] = useState<string>(), [quemFoi, setQuemFoi] = useState<PorConfirmar | 'todas'>()
   // No mesmo dia pode haver saídas de sítios diferentes. O dia escreve-se uma vez só.
   const dias = agrupar(semRepetir(proximos(e.meses, hoje, 8)), (d) => d.data).slice(0, 4)
   const eventos = proximosEventos(e.eventos, hoje, 120).slice(0, 4), chegam = ve('programa') ? aPreparar(e.eventos, hoje) : []
@@ -54,6 +56,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   const pronto = passos.every((p) => p.feito)
   const calado = (a: Aviso) => !!e.opcoes.calados?.includes(a)
   const calar = (a: Aviso) => { mudar((x) => { x.opcoes.calados = [...(x.opcoes.calados ?? []), a] }); dizer('Este aviso já não aparece. Voltas a ligá-lo em Lembretes.', true) }
+  const idas = ve('programa') && !calado('idas') ? porDizer(e) : []
   const parados = ve('territorios') && !calado('territorios') ? e.territorios.filter((t) => situacaoTerritorio(t).parado) : []
   const visita = servico ? e.visitas.filter((v) => !v.feita && e.grupos.some((g) => g.id === v.grupo)).sort((a, b) => a.data.localeCompare(b.data))[0] : undefined
   const espera = servico && !visita && !calado('visitas') ? grupoSeguinte(e) : undefined, semVisita = espera && !proximaVisita(e, espera.id) ? espera : undefined
@@ -72,10 +75,12 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
     if (visita) deles.push({ dono: doServico!, texto: nomeVisita!, ajuda: quandoVisita!, abrir: () => ir('grupos') })
     if (semVisita) deles.push({ dono: doServico!, texto: `Marcar a visita ao ${semVisita.nome}`, ajuda: 'É o que espera há mais tempo', abrir: () => ir('grupos') })
   }
+  const textoIdas = idas.length === 1 ? '1 saída por confirmar' : `${idas.length} saídas por confirmar`
+  if (!servicoMeu && idas.length) deles.push({ dono: doServico!, texto: 'Dizer quem foi às saídas', ajuda: textoIdas, abrir: () => setQuemFoi('todas') })
   if (!servicoMeu) for (const v of chegam) deles.push({ dono: doServico!, texto: `Preparar, ${v.nome}`, ajuda: `${daqui(v, hoje)}, ${dizerQuando(v)}`, abrir: () => setEvento(v.id) })
   for (const x of tarefas) if (!eMeu(x.dono, eu)) deles.push({ dono: x.dono!, texto: x.tarefa.titulo, ajuda: x.quando, abrir: () => setLembrete(x.tarefa.id) })
   if (parados.length && !territoriosMeus) deles.push({ dono: dosTerritorios!, texto: textoParados, ajuda: 'Há mais de quatro meses com a mesma pessoa', abrir: () => ir('territorios') })
-  const ocartao = ve('programa') && servicoMeu, nadaMeu = !minhas.length && !(servicoMeu && (visita || semVisita || chegam.length)) && !(territoriosMeus && parados.length)
+  const ocartao = ve('programa') && servicoMeu, nadaMeu = !minhas.length && !(servicoMeu && (visita || semVisita || chegam.length || idas.length)) && !(territoriosMeus && parados.length)
 
   return (
     <div className="pagina inicio">
@@ -124,6 +129,8 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
                 <BotaoIcone icone="editar" rotulo={`Mudar ${t.tarefa.titulo}`} onClick={() => setLembrete(t.tarefa.id)} />
               </li>
             ))}
+            {servicoMeu && idas.length <= 2 && idas.map((x) => <LinhaIda key={x.saida.id + x.indice} x={x} comDia perguntar={setQuemFoi} />)}
+            {servicoMeu && idas.length > 2 && <li><button type="button" className="do-evento" onClick={() => setQuemFoi('todas')}><span>Dizer quem foi às saídas<small>{textoIdas}, das últimas quatro semanas</small></span><Icone n="direita" t={18} /></button><BotaoIcone icone="fechar" rotulo="Não perguntar quem foi às saídas" onClick={() => calar('idas')} /></li>}
             {servicoMeu && chegam.map((v) => (
               <li key={v.id}>
                 <label><input type="checkbox" checked={false} onChange={() => { mudar((x) => { x.eventos.find((y) => y.id === v.id)!.pronto = true }); dizer('Já está preparado.', true) }} /><span>Preparar, {v.nome}<small>{daqui(v, hoje)}, {dizerQuando(v)}</small></span></label>
@@ -152,6 +159,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
       </div>
       {ve('programa') && <QuemDirige />}
       {lembrete !== undefined && <EditarLembrete key={lembrete} id={lembrete || undefined} fechar={() => setLembrete(undefined)} />}
+      {quemFoi === 'todas' ? <ConfirmarIdas fechar={() => setQuemFoi(undefined)} /> : quemFoi && <QuemFoi chave={quemFoi.chave} lugar={{ diaId: quemFoi.dia.id, saidaId: quemFoi.saida.id, indice: quemFoi.indice }} naoFoi fechar={() => setQuemFoi(undefined)} />}
       {evento && <EditarEvento key={evento} id={evento} fechar={() => setEvento(undefined)} />}
       {n.ligacao === 'dentro' && eu && <NoInicio veOPrograma={ve('programa')} veOsLembretes={servico} />}
     </div>

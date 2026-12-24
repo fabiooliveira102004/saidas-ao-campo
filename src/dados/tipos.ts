@@ -128,9 +128,24 @@ export interface Dia {
   anulado?: { motivo: string; /** O motivo que alguém já tinha escrito antes de o evento ou o feriado tirar a saída. Volta se ele sair. */ antes?: string }
 }
 
+/** O que aconteceu mesmo numa saída. O programa fica como foi entregue, e isto diz se quem estava marcado foi. */
+export interface Ida {
+  id: string
+  saida: string
+  /** Quem estava marcado quando se disse isto. */
+  era: Nome
+  foi: boolean
+  /** Quem foi em vez dele. Sem ninguém aqui nem em baixo, ainda falta dizer. */
+  quem?: Nome
+  /** Não foi ninguém no lugar dele. */
+  ninguem?: true
+}
+
 export interface Mes {
   chave: string
   dias: Dia[]
+  /** Quem foi mesmo a cada saída. Só interessa a quem faz o programa, e nunca vai na versão publicada. */
+  foram?: Ida[]
   /** Quem a proposta deste mês deixa de fora. À mão pode-se escolher na mesma. */
   evitar?: string[]
   /** Como estava quando foi publicado. É isto que os outros veem, e não o rascunho. */
@@ -165,7 +180,7 @@ export interface Tarefa {
   quem?: Nome
 }
 /** Os avisos que a app faz sozinha e que se podem desligar. */
-export type Aviso = 'visitas' | 'territorios'
+export type Aviso = 'visitas' | 'territorios' | 'idas'
 
 /**
  * Uma escala que se repete, como o som ou os indicadores. Cada uma é também uma coisa em que as pessoas entram, e só

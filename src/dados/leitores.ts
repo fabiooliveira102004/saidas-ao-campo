@@ -2,7 +2,7 @@ import { novoId } from './calendario'
 import { TODOS_ACESSOS } from './cargos'
 import { CORES } from './cores'
 import { SAIDAS } from './participa'
-import type { Ausencia, Cargo, ConfigFolha, Dia, DiaSemana, Escala, Evento, Grupo, Local, Mes, Nome, Opcoes, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita } from './tipos'
+import type { Ausencia, Cargo, ConfigFolha, Dia, DiaSemana, Escala, Evento, Grupo, Ida, Local, Mes, Nome, Opcoes, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita } from './tipos'
 
 /*
  * Tudo o que vem de fora passa por aqui, seja de uma cópia, de um PDF ou do servidor. Cada função aceita qualquer coisa e
@@ -111,7 +111,7 @@ export function lerResposta(x: unknown): Resposta | undefined {
   return texto(r.saida) && texto(r.pessoa) && typeof r.pode === 'boolean' ? { id: id(r.id), mes: texto(r.mes), saida: texto(r.saida), indice: Math.trunc(Number(r.indice)) || 0, pessoa: texto(r.pessoa), pode: r.pode, ...(texto(r.data) && { data: texto(r.data) }), ...(texto(r.hora) && { hora: texto(r.hora) }) } : undefined
 }
 export function lerOpcoes(x: unknown): Opcoes {
-  const f = objeto(x) ? texto(x.feriado) : '', calados = (['visitas', 'territorios'] as const).filter((a) => objeto(x) && lista(x.calados).includes(a))
+  const f = objeto(x) ? texto(x.feriado) : '', calados = (['visitas', 'territorios', 'idas'] as const).filter((a) => objeto(x) && lista(x.calados).includes(a))
   const descanso = objeto(x) && typeof x.descanso === 'number' && [0, 1, 2, 3, 4].includes(x.descanso) ? x.descanso : undefined
   return { ...(/^\d{2}-\d{2}$/.test(f) && { feriado: f }), ...(calados.length && { calados }), ...(descanso !== undefined && { descanso }) }
 }
@@ -189,9 +189,17 @@ function lerDias(chave: string, x: unknown): Dia[] {
   })
 }
 
+function lerIda(x: unknown): Ida | undefined {
+  if (!objeto(x) || typeof x.saida !== 'string' || typeof x.foi !== 'boolean') return undefined
+  const nome = (n: unknown): Nome | undefined => { const { a: _, ...r } = lerNome(n); return r.d || r.t?.trim() ? r : undefined }
+  const era = nome(x.era), quem = x.foi ? undefined : nome(x.quem)
+  return era && { id: id(x.id), saida: id(x.saida), era, foi: x.foi, ...(quem ? { quem } : !x.foi && x.ninguem === true && { ninguem: true as const }) }
+}
+
 export function lerMes(chave: string, x: unknown): Mes {
   const m = objeto(x) ? x : {}
   const p = objeto(m.publicado) ? { quando: texto(m.publicado.quando), dias: lerDias(chave, m.publicado.dias), ...(texto(m.publicado.desde) && { desde: texto(m.publicado.desde) }) } : undefined
   const evitar = [...new Set(lista(m.evitar).map((i) => texto(i)).filter(Boolean))]
-  return { chave, dias: lerDias(chave, m.dias), ...(evitar.length && { evitar }), ...(p ? { publicado: p } : {}) }
+  const foram = semVazios(lista(m.foram).slice(0, 600).map(lerIda))
+  return { chave, dias: lerDias(chave, m.dias), ...(foram.length && { foram }), ...(evitar.length && { evitar }), ...(p ? { publicado: p } : {}) }
 }

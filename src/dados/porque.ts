@@ -1,11 +1,12 @@
 import { deIso, diaSemana, DIAS, diasEntre, inicioSemana, juntarPalavras, MESES, nomeMes, parteDoDia } from './calendario'
 import { costumes, nomeacaoDe, vagaDe, casaDe, type Costumes } from './costume'
 import { noDia } from './disponivel'
-import { ausenteEm, candidatos, dizNovo, dizPerto, dizSemanas, impedimento, ritmo, semanasDescanso, semDescanso, trocas, usos, type Candidato, type Novo, type Troca, type Uso } from './distribuir'
+import { ausenteEm, candidatos, dizNovo, dizPerto, dizSemanas, impedimento, ritmo, semanasDescanso, semDescanso, trocaDe, trocas, usos, type Candidato, type Novo, type Troca, type Uso } from './distribuir'
 import { grupoDe } from './grupos'
+import { dizDia, faltas, porCompensar, type Falta } from './idas'
 import { eDoFeriado, gruposDoLugar } from './horario'
 import { entra, SAIDAS } from './participa'
-import type { Dia, Estado, Pessoa, Saida } from './tipos'
+import type { Dia, Estado, Nome, Pessoa, Saida } from './tipos'
 
 /*
  * Porque é que a proposta escolheu cada um. Não é o registo das contas, é o que se confirma a olhar para o mês feito, e por
@@ -28,6 +29,12 @@ const doGrupo = (e: Estado, p: Pessoa, d: Dia, s: Saida, indice: number) => {
   return meu && gruposDoLugar(e, d, indice, s.hora).includes(meu.id) ? `É do ${meu.nome}, que sai ${d.locais[indice] ? `na ${d.locais[indice]}` : 'dali'}` : undefined
 }
 
+/** Uma saída que lhe calhava e a que não foi, se depois dela ainda não dirigiu outra. */
+const emFalta = (f: Falta[] | undefined, c: Candidato, data: string) => { const x = porCompensar(f, data, c.ultima); return x && `Estava marcado a ${dizDia(x.data)} e não foi` }
+
+/** Foi posto à mão, mais cedo do que o costume, para compensar uma a que não foi. */
+export const emTrocaDe = (e: Estado, n: Nome | undefined, data: string) => { const x = trocaDe(e, n, data); return x && `É em troca de ${dizDia(x.data)}, a que não foi` }
+
 export interface Sugestao { c: Candidato; /** Porque é boa ideia. */ razoes: string[]; /** O que convém saber antes de escolher. */ contra: string[] }
 /** O que convém saber desta pessoa neste lugar. */
 const cuidados = (c: Candidato, data: string): string[] => [
@@ -39,7 +46,7 @@ const cuidados = (c: Candidato, data: string): string[] => [
 
 /** Quem melhor podia ir para este lugar em vez de quem lá está, e porquê cada um. */
 export function sugestoes(e: Estado, d: Dia, s: Saida, indice: number, lista: Candidato[], mapa: Map<string, Uso[]>, quantas = 3): Sugestao[] {
-  const c = costumes(e, d.data.slice(0, 7)), casa = gruposDoLugar(e, d, indice, s.hora).length > 0, feriado = eDoFeriado(e, d, s.hora), mes = nomeMes(d.data.slice(0, 7))
+  const c = costumes(e, d.data.slice(0, 7)), casa = gruposDoLugar(e, d, indice, s.hora).length > 0, feriado = eDoFeriado(e, d, s.hora), mes = nomeMes(d.data.slice(0, 7)), f = faltas(e.meses)
   const livres = lista.filter((x) => !x.impedido && !x.mesmoDia), atual = s.nomes[indice]?.d
   const media = livres.length ? livres.reduce((n, x) => n + x.recentes, 0) / livres.length : 0
   // Quem foi há pouco, está a começar ou é da outra casa só se sugere se não houver mais ninguém. Continua na lista, mais abaixo.
@@ -51,7 +58,7 @@ export function sugestoes(e: Estado, d: Dia, s: Saida, indice: number, lista: Ca
       if (!x.ultima) r.push('Ainda não dirigiu nenhuma saída')
       else r.push(`${x.novo ? `${dizNovo(x.novo)}, e` : semanas >= 3 ? 'Já não dirige há' : 'Passaram'}${x.novo ? ' passaram' : ''} ${dizSemanas(semanas)}${semanas >= 3 && !x.novo ? '' : ' desde a última'}${seguinte ? `, e depois só vai a ${dia(seguinte)}` : ''}`)
     }
-    r.push(x.noMes ? undefined : `Ainda não vai nenhuma vez em ${mes}`)
+    r.push(emFalta(f.get(p.id), x, d.data), x.noMes ? undefined : `Ainda não vai nenhuma vez em ${mes}`)
     if (!x.novo && livres.length > 2 && x.recentes <= media - 1) r.push(`Em seis meses dirigiu ${vezes(x.recentes)}, menos do que os outros que podiam`)
     return { c: x, razoes: r.filter((t) => !!t) as string[], contra: [x.noMes ? `Fica com ${x.noMes + 1} saídas em ${mes}` : '', ...cuidados(x, d.data)].filter(Boolean) }
   })
@@ -97,6 +104,8 @@ export function razoesDe(e: Estado, d: Dia, s: Saida, indice: number, lista: Can
   else if (eu.novo) r.push(eu.cedo ? `${dizNovo(eu.novo)}, mas não havia ninguém mais indicado` : `${dizNovo(eu.novo)} e já passaram ${semanas} semanas desde a última`)
   else if (semanas >= 3) r.push(`Já não dirigia há ${semanas} semanas`)
   // Só se diz de quem vai pela segunda vez, senão aparecia nos dois lugares.
+  const troca = emTrocaDe(e, s.nomes[indice], d.data), falta = !troca && emFalta(faltas(e.meses).get(p.id), eu, d.data)
+  if (troca || falta) r.push((troca || falta) as string)
   if (eu.perto && eu.perto.data < d.data) r.push(livres.every((x) => x.perto || x.mesmaSemana) ? `${dizPerto(eu.perto, d.data)}, porque os outros que podiam também foram há pouco` : dizPerto(eu.perto, d.data))
 
   const media = livres.length ? livres.reduce((n, x) => n + x.recentes, 0) / livres.length : 0

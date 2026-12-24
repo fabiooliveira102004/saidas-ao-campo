@@ -14,7 +14,7 @@ public class RegistosTestes(Servidor s)
     private static object Mes(string pessoa, bool publicado = true, string rascunho = "rascunho")
     {
         object Dias(string d) => new[] { new { id = "d1", data = Este + "-12", locais = new[] { "Casa" }, saidas = new[] { new { id = "s1", hora = "09:30", nomes = new[] { new { d } } } } } };
-        return publicado ? new { chave = Este, dias = Dias(rascunho), publicado = new { quando = "2026-11-25", dias = Dias(pessoa) } } : new { chave = Este, dias = Dias(rascunho) };
+        return publicado ? new { chave = Este, dias = Dias(rascunho), publicado = new { quando = "2026-11-25", dias = Dias(pessoa) }, foram = new[] { new { id = "s1-0", saida = "s1", era = new { d = pessoa }, foi = false, quem = new { d = "segredo" } } } } : new { chave = Este, dias = Dias(rascunho) };
     }
     private static string[] Tipos(JsonNode r) => [.. r["novos"]!.AsArray().Select(x => $"{x!["tipo"]}/{x["id"]}").Order(StringComparer.Ordinal)];
 
@@ -71,7 +71,7 @@ public class RegistosTestes(Servidor s)
     {
         var a = s.NovoAparelho();
         await a.Criar();
-        await Task.WhenAll(Enumerable.Range(0, 12).Select(i => a.Bem(Post, "/sincronizar", new { desde = 0, formato = 7, mudancas = new[] { new { tipo = "pessoa", id = $"p{i}", @base = 0, dados = new { nome = $"P{i}" } } } })));
+        await Task.WhenAll(Enumerable.Range(0, 12).Select(i => a.Bem(Post, "/sincronizar", new { desde = 0, formato = 8, mudancas = new[] { new { tipo = "pessoa", id = $"p{i}", @base = 0, dados = new { nome = $"P{i}" } } } })));
         var novos = (await a.Trocar())["novos"]!.AsArray();
         Assert.Equal(12, novos.Count);
         Assert.Equal(12, novos.Select(x => (long)x!["versao"]!).Distinct().Count());
@@ -189,6 +189,8 @@ public class RegistosTestes(Servidor s)
         var t = r.ToJsonString();
         Assert.DoesNotContain("segredo", t, StringComparison.Ordinal);
         Assert.DoesNotContain("rascunho", t, StringComparison.Ordinal);
+        // Quem faltou a uma saída, e quem foi no lugar, é só para quem faz o programa.
+        Assert.DoesNotContain("foram", t, StringComparison.Ordinal);
         Assert.DoesNotContain("Nome fora", t, StringComparison.Ordinal);
         Assert.Equal(Este, (string)r["meses"]!.AsArray().Single()!["chave"]!);
         Assert.Equal(("7", "Rua de cima", "2026-03-01"), r["territorios"]!.AsArray().Select(x => ((string)x!["numero"]!, (string)x["nome"]!, (string)x["saiu"]!)).Single());
@@ -323,7 +325,8 @@ public class RegistosTestes(Servidor s)
         await ajuda.Trocar(("pessoa", "rui", v, null));
         var t = (await Novo(pai)).ToJsonString();
         Assert.DoesNotContain("\"rui\"", t, StringComparison.Ordinal);
-        Assert.Equal(3, t.Split("\"t\":\"Rui Dias\"").Length - 1);
+        // No rascunho, no publicado, no território e em quem estava marcado e não foi.
+        Assert.Equal(4, t.Split("\"t\":\"Rui Dias\"").Length - 1);
         Assert.Contains("\"ajudante\":\"ana\"", t, StringComparison.Ordinal);
     }
 

@@ -1,4 +1,5 @@
 import { diaSemana, feriado, parteDoDia, somarMeses } from './calendario'
+import { quemFoi } from './idas'
 import { simples } from './nomes'
 import { entra, SAIDAS } from './participa'
 import type { Cargo, Dia, DiaSemana, Estado, Parte, Pessoa } from './tipos'
@@ -31,7 +32,8 @@ export function costumes(e: Estado, chave: string): Costumes {
     for (const d of m.dias) {
       if (d.anulado) continue
       const livre = !!feriado(d.data, e.opcoes.feriado)
-      for (const s of d.saidas) s.nomes.forEach((n, i) => {
+      for (const s of d.saidas) s.nomes.forEach((marcado, i) => {
+        const n = quemFoi(m, s.id, marcado)
         const cargo = n.d && gente.get(n.d)
         if (!n.d || cargo === undefined) return
         if (livre) { c.feriados++; mais(c.nosFeriados, cargo); return }
