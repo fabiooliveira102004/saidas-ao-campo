@@ -2,6 +2,7 @@ import fontkit from '@pdf-lib/fontkit'
 import { PDFDocument, PDFHexString, PDFName, PDFString, PDFDict, LineCapStyle, rgb, type PDFFont } from 'pdf-lib'
 import { lerFolha, lerMes } from '../dados/leitores'
 import type { ConfigFolha, Mes } from '../dados/tipos'
+import { NOME } from '../nome'
 import type { Composicao } from './compor'
 
 export interface Letras { normal: ArrayBuffer | Uint8Array; negrito: ArrayBuffer | Uint8Array }
@@ -37,8 +38,8 @@ export async function gerarPdf(comp: Composicao | Composicao[], letras: Letras, 
   }
   pdf.setTitle(titulo, { showInWindowTitleBar: true })
   pdf.setLanguage('pt-PT')
-  pdf.setProducer('Saídas ao Campo')
-  pdf.setCreator('Saídas ao Campo')
+  pdf.setProducer(NOME)
+  pdf.setCreator(NOME)
   if (dados) {
     const info = pdf.context.lookup(pdf.context.trailerInfo.Info, PDFDict)
     info.set(CAMPO, PDFHexString.fromText(JSON.stringify(dados)))

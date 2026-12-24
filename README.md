@@ -1,6 +1,6 @@
-# Saídas ao Campo
+# Aves
 
-App para quem faz o programa mensal das saídas ao campo. Serve no telemóvel, no tablet e no computador, e instala-se a partir do navegador.
+App de uma congregação, com as saídas ao campo, as reuniões, as escalas, a limpeza e as designações de cada um. Começou por ser só o programa mensal das saídas ao campo, e é por isso que o repositório e o endereço ainda têm esse nome. Serve no telemóvel, no tablet e no computador, e instala-se a partir do navegador.
 
 - **Início** diz o que há para tratar, a começar pelo mês seguinte e pelo que correu mal no mês já entregue.
 - **Programa** mostra o mês ao lado da folha. Distribui quem dirige com pelo menos duas semanas de descanso entre saídas (o tempo muda-se em Evitar), com as saídas de cada um espalhadas e quase as mesmas para todos ao fim de um ano, faz outra proposta, publica e diz o que mudou desde então. Tocar num nome mostra quem o podia substituir, com quem podia trocar de dia e porquê. Sai em PDF, imagem, texto e Excel.

@@ -7,6 +7,7 @@ import { simples } from '../dados/nomes'
 import type { Acesso, Estado, Pessoa } from '../dados/tipos'
 import { verComo } from '../dados/ver-como'
 import { podePartilharTexto, partilharTexto } from '../folha/exportar'
+import { NOME } from '../nome'
 import { paginasCom } from '../rotas'
 import { Botao, Campo, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
 import { Icone } from '../ui/Icone'
@@ -94,7 +95,7 @@ function Formulario({ pessoa, conta, outras, porGuardar }: { pessoa: Pessoa; con
     porGuardar.current = pendente ? async () => { const nova = !conta, bem = await guardar(); if (bem && nova) dizer('Conta criada. Falta enviar o convite.'); return bem && !nova } : null
     return () => { porGuardar.current = null }
   })
-  const texto = convite && `Olá ${pessoa.nome.split(' ')[0]}. Já tens conta na app das saídas ao campo. Abre este link, escolhe uma palavra-passe e ficas a ver o programa.\n\n${enderecoConvite(convite)}\n\nO link é só teu e vale 14 dias.`
+  const texto = convite && `Olá ${pessoa.nome.split(' ')[0]}. Já tens conta na ${NOME}, a app da congregação. Abre este link, escolhe uma palavra-passe e ficas a ver o programa.\n\n${enderecoConvite(convite)}\n\nO link é só teu e vale 14 dias.`
 
   return (
     <div className="conta-pessoa">

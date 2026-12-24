@@ -31,6 +31,7 @@ import { emBaixo, ir, podeVer, ROTAS, useEcra, ZONAS, type Ecra, type Rota } fro
 import { Botao, BotaoIcone, dizer, EscolherFicheiro, Recado, useLargo } from './ui/base'
 import { Icone } from './ui/Icone'
 import { Marca } from './ui/Marca'
+import { NOME } from './nome'
 import { QuemSou } from './ui/QuemSou'
 
 interface DoEcra { chave: string; setChave: (c: string) => void; abrirMes: (c?: string) => void }
@@ -122,7 +123,7 @@ function Trabalho() {
     return (
       <main className="entrada">
         <Marca grande />
-        <h1>Saídas ao Campo</h1>
+        <h1>{NOME}</h1>
         <p>O programa do mês feito em poucos toques, pronto a imprimir e a enviar.</p>
         {loja.falhaLer && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />Não foi possível ler o que estava guardado. Se tiveres uma cópia, abre-a.</p>}
         <div className="botoes">
@@ -144,7 +145,7 @@ function Trabalho() {
     <div className="app">
       <nav aria-label="Principal" ref={menu}>
         <span className="pilha" aria-hidden="true" ref={pilha} />
-        <div className="marca"><Marca /><span>Saídas ao Campo</span></div>
+        <div className="marca"><Marca /><span>{NOME}</span></div>
         {quemSou('so-barra')}
         {/* No telemóvel e no tablet só os principais. No computador todos, arrumados por zonas. */}
         <div className="so-estreito menu-curto">

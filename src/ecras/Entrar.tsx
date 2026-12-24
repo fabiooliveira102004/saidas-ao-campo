@@ -6,6 +6,7 @@ import { entrou, limparAparelho, porSeguir, sincronizar, useNuvem } from '../dad
 import { Botao, Campo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { Marca } from '../ui/Marca'
+import { NOME } from '../nome'
 
 type Google = { accounts: { id: { initialize(o: object): void; renderButton(e: HTMLElement, o: object): void } } }
 
@@ -71,7 +72,7 @@ export function Entrar({ criar }: { criar: () => void }) {
   /** Outra pessoa a entrar por cima de uma sessão que acabou com coisas por enviar. */
   const confirmar = (quem?: string) => { const eu = n.sessao?.eu?.email; if (acabou && eu && porSeguir() && quem !== eu) throw new Error(`Há mudanças de ${eu} neste aparelho que ainda não seguiram. Entra primeiro com essa conta, ou toca em Não sou eu para as apagar.`) }
   return (
-    <Moldura titulo="Saídas ao Campo" texto={acabou ? 'A sessão acabou. Entra outra vez, e o que mudaste entretanto segue logo.' : 'Entra com o email que deste à congregação.'}>
+    <Moldura titulo={NOME} texto={acabou ? 'A sessão acabou. Entra outra vez, e o que mudaste entretanto segue logo.' : 'Entra com o email que deste à congregação.'}>
       <form className="formulario" onSubmit={(ev) => { ev.preventDefault(); void enviar(async () => { confirmar(email.trim().toLowerCase()); await pedir('POST', '/entrar', { email: email.trim(), senha }); await entrou() }) }}>
         <Campo rotulo="Email"><input type="email" value={email} required autoComplete="username" onChange={(ev) => setEmail(ev.target.value)} /></Campo>
         <Senha valor={senha} por={setSenha} />
@@ -145,7 +146,7 @@ export function AceitarConvite({ convite, acabar }: { convite: string; acabar: (
     acabar()
   })
   return (
-    <Moldura titulo={visto?.congregacao ?? 'Saídas ao Campo'} texto={visto ? (visto.novo ? 'Escolhe uma palavra-passe para entrares sempre que quiseres.' : 'Escolhe a palavra-passe nova.') : erro ? undefined : 'A abrir o convite. Se o servidor estiver a acordar, pode demorar um minuto.'}>
+    <Moldura titulo={visto?.congregacao ?? NOME} texto={visto ? (visto.novo ? 'Escolhe uma palavra-passe para entrares sempre que quiseres.' : 'Escolhe a palavra-passe nova.') : erro ? undefined : 'A abrir o convite. Se o servidor estiver a acordar, pode demorar um minuto.'}>
       {outra && <p className="faixa falta" role="status"><span>Neste aparelho está aberta a conta {outra}. Ao entrares com esta, a outra sai daqui.</span></p>}
       {visto && (
         <form className="formulario" onSubmit={(ev) => { ev.preventDefault(); void entrar(() => pedir('POST', '/convite/aceitar', { convite, senha })) }}>

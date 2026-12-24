@@ -11,7 +11,7 @@ const semRede = (): Plugin => ({
   name: 'sem-rede',
   apply: 'build',
   generateBundle(_, pacote) {
-    const ficheiros = ['./', ...Object.keys(pacote).filter((f) => f !== 'index.html').map((f) => `./${f}`), './icone.svg', './icone-180.png', './icone-512.png', './app.webmanifest']
+    const ficheiros = ['./', ...Object.keys(pacote).filter((f) => f !== 'index.html').map((f) => `./${f}`), './icone.svg', './icone-180.png', './icone-512.png', './icone-mascara-512.png', './app.webmanifest']
     const versao = createHash('sha1').update(ficheiros.join()).update(String(Date.now())).digest('hex').slice(0, 10)
     this.emitFile({
       type: 'asset', fileName: 'sw.js',
