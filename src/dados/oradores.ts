@@ -1,7 +1,7 @@
 import { deIso, diaSemana, DIAS, diasEntre, juntarPalavras, MESES, numeroDia, somarDias } from './calendario'
 import { ausenteEm, textoNome, vazio } from './distribuir'
 import { simples } from './nomes'
-import { dataDe, DISCURSO, encontroDe, escreverDiscurso, porqueNaoReune, quandoReune, respostaEm, semanaDe, type PorTratar } from './reunioes'
+import { visitaEm, dataDe, DISCURSO, encontroDe, escreverDiscurso, porqueNaoReune, quandoReune, respostaEm, semanaDe, type PorTratar } from './reunioes'
 import { arrumar, marcar } from './telefone'
 import type { Discurso, Encontro, Estado, Nome, Orador, Pessoa } from './tipos'
 
@@ -82,7 +82,7 @@ export interface Marcado {
 /** O discurso de um fim de semana. Quando já há programa conta o que lá está, porque quem recusa pela app sai só dele. */
 export function marcadoEm(e: Estado, semana: string): Marcado | undefined {
   const x = encontroDe(e, semana, 'fim'), q = x?.publicado ?? quandoReune(e, semana, 'fim')
-  const evento = e.eventos.find((v) => v.tipo === 'visita' && v.de <= somarDias(semana, 6) && v.ate >= semana)?.nome
+  const evento = visitaEm(e, semana)?.nome
   if (!q) { const naoHa = porqueNaoReune(e, semana, 'fim'); return naoHa ? { semana, data: somarDias(semana, 6), hora: '', local: '', nome: '', confirmado: false, naoHa } : undefined }
   const p = parteDe(x), d = discursoDe(e, semana), orador = e.oradores.find((o) => o.id === d?.orador), quem: Nome = p ? p.quem : orador ? { t: nomeDoOrador(orador) } : (d?.quem ?? {})
   const vale = !!d && !vazio(quem), aceitou = !!x && !!p && respostaEm(e.aceites, x, p.id, 0, quem.d) === 'aceitou'

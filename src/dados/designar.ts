@@ -257,11 +257,11 @@ export function deixarDeFazer(e: Estado, id: string, hoje: string, novoId: () =>
   }
 }
 
-export interface AvisoReuniao { nivel: 'falta' | 'erro' | 'atencao'; texto: string; parte?: string; lado?: number }
+export interface AvisoReuniao { nivel: 'falta' | 'erro' | 'atencao'; texto: string; parte?: string; lado?: number; /** Fica resolvido só com publicar outra vez. */ dia?: true }
 /** O que convém ver antes de publicar, e o que mudou depois. */
 export function verificarReuniao(e: Estado, x: Encontro): AvisoReuniao[] {
   const c = contexto(e, x), r: AvisoReuniao[] = [], q = quandoReune(e, x.semana, x.tipo)
-  if (x.publicado && q && (q.data !== x.publicado.data || q.hora !== x.publicado.hora)) r.push({ nivel: 'erro', texto: 'O dia ou a hora mudou depois de publicar. Publica outra vez para todos saberem.' })
+  if (x.publicado && q && (q.data !== x.publicado.data || q.hora !== x.publicado.hora)) r.push({ nivel: 'erro', dia: true, texto: `Passou para ${DIAS[deIso(q.data).getDay()]}, dia ${deIso(q.data).getDate()}, às ${q.hora}. Publica outra vez para todos saberem.` })
   for (const { parte, lado, nome } of postosDe(x)) {
     const o = { parte: parte.id, lado }, t = lado ? `${papelDe(parte.papel).par}, ${parte.titulo ?? papelDe(parte.papel).t}` : [parte.titulo ?? papelDe(parte.papel).t, parte.onde].filter(Boolean).join(', ')
     if (vazio(nome)) { r.push({ ...o, nivel: 'falta', texto: `Falta escolher ${t}` }); continue }

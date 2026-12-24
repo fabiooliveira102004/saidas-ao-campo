@@ -124,10 +124,10 @@ function lerDesignacao(x: unknown): Designacao | undefined {
 export function lerEncontro(x: unknown): Encontro | undefined {
   const r = objeto(x) ? x : {}, semana = data(r.semana), tipo = r.tipo === 'meio' || r.tipo === 'fim' ? r.tipo : undefined, p = objeto(r.publicado) ? r.publicado : undefined
   if (!semana || !tipo) return undefined
-  const evitar = [...new Set(lista(r.evitar).filter((i) => typeof i === 'string' && i))].slice(0, 200) as string[]
+  const evitar = [...new Set(lista(r.evitar).filter((i) => typeof i === 'string' && i))].slice(0, 200) as string[], assistencia = Math.min(9999, Math.trunc(Number(r.assistencia)) || 0)
   return {
     id: `${semana}-${tipo}`, semana, tipo, ...(texto(r.leitura).trim() && { leitura: curto(r.leitura) }), canticos: lista(r.canticos).slice(0, 5).map((c) => curto(c, 120)),
-    partes: semVazios(lista(r.partes).slice(0, 60).map(lerDesignacao)), ...(evitar.length && { evitar }),
+    partes: semVazios(lista(r.partes).slice(0, 60).map(lerDesignacao)), ...(evitar.length && { evitar }), ...(assistencia > 0 && { assistencia }),
     ...(p && data(p.data) && { publicado: { quando: curto(p.quando, 40), data: texto(p.data), hora: HORA.test(texto(p.hora)) ? texto(p.hora) : '', local: curto(p.local) } }),
   }
 }

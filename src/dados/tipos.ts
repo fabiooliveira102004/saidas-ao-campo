@@ -232,6 +232,8 @@ export interface Encontro {
   canticos: string[]
   partes: Designacao[]
   evitar?: string[]
+  /** Quantos estiveram, contando com quem ligou. Só o vê quem faz as designações. */
+  assistencia?: number
   /** Desde que se publica, cada um vê a sua parte e responde. O dia e a hora são os que lhes foram ditos. */
   publicado?: { quando: string; data: string; hora: string; local: string }
 }

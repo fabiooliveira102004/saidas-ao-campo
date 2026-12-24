@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { novoId, paraIso } from '../dados/calendario'
 import { valeLimite } from '../dados/designar'
 import { mudar, useEstado } from '../dados/loja'
-import { PAPEIS, papelDe } from '../dados/papeis'
+import { DA_CONGREGACAO, papelDe } from '../dados/papeis'
 import type { Estado, Limite } from '../dados/tipos'
 import { Abre, Botao, BotaoIcone, Campo, CampoData, Grupo, Interruptor, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
@@ -39,7 +39,7 @@ export function LimitesDaPessoa({ id }: { id: string }) {
         </ul>
       </Grupo>
       <Grupo rotulo="Não faz estas partes">
-        <div className="opcoes miudas">{PAPEIS.map((p) => <button type="button" key={p.v} aria-pressed={papeis.includes(p.v)} onClick={() => { const l = papeis.includes(p.v) ? papeis.filter((y) => y !== p.v) : [...papeis, p.v]; por('papeis', l.length ? { papeis: l } : undefined) }}>{nomeDoPapel(p.v)}</button>)}</div>
+        <div className="opcoes miudas">{DA_CONGREGACAO.map((p) => <button type="button" key={p.v} aria-pressed={papeis.includes(p.v)} onClick={() => { const l = papeis.includes(p.v) ? papeis.filter((y) => y !== p.v) : [...papeis, p.v]; por('papeis', l.length ? { papeis: l } : undefined) }}>{nomeDoPapel(p.v)}</button>)}</div>
       </Grupo>
       <Campo rotulo="Nota" ajuda="Só para não esquecer. A app não a usa para escolher."><input type="text" value={nota} onChange={(ev) => por('nota', ev.target.value ? { nota: ev.target.value } : undefined, 'nota')} /></Campo>
       {comQuem && <EscolherPessoa titulo={`${eu} não fica na mesma parte com`} podeCriar={false} ativas={pares.map((l) => (l.pessoa === id ? l.com! : l.pessoa))} fechar={() => setComQuem(false)} escolher={(outra) => { if (outra !== id && !pares.some((l) => l.pessoa === outra || l.com === outra)) mudar((x) => { x.limites.push({ id: novoId(), pessoa: id, tipo: 'par', com: outra }) }) }} />}

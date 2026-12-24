@@ -9,6 +9,7 @@ import { diferencas, situacao } from '../dados/publicar'
 import { DAS_DESIGNACOES, DO_SERVICO, DOS_TERRITORIOS, donoDaTarefa, donoDoCargo, eMeu, type Dono } from '../dados/responsavel'
 import { discursosPorTratar } from '../dados/oradores'
 import { reunioesPorTratar, type PorTratar } from '../dados/reunioes'
+import { semAvanco } from '../dados/semanas'
 import { dataParaVisita, grupoSeguinte, marcarTarefa, mesATratar, proximaVisita, proximos, situacaoTerritorio, tarefasDoMes } from '../dados/servico'
 import { emBaixo, podeVer, ROTAS, ir, usePode, type Ecra } from '../rotas'
 import { Botao, BotaoIcone, dizer, useLargo } from '../ui/base'
@@ -19,7 +20,7 @@ import { EditarEvento, LinhaEvento } from './Eventos'
 import { NoInicio } from './Meu'
 import { QuemDirige } from './QuemDirige'
 import { abrirDiscurso } from './Oradores'
-import { abrirReuniao } from './Reunioes'
+import { abrirReuniao, abrirVarias } from './Reunioes'
 import { ConfirmarIdas, LinhaIda, porDizer, QuemFoi } from './QuemFoi'
 import { novoId } from '../dados/calendario'
 import type { PorConfirmar } from '../dados/idas'
@@ -53,8 +54,8 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   const doServico = donoDoCargo(e, DO_SERVICO), dosTerritorios = donoDoCargo(e, DOS_TERRITORIOS)
   const servicoMeu = eMeu(doServico, eu), territoriosMeus = eMeu(dosTerritorios, eu)
   const fazReunioes = usePode('designacoes'), dasReunioes = donoDoCargo(e, DAS_DESIGNACOES), reunioesMinhas = eMeu(dasReunioes, eu)
-  const reunioes = useMemo(() => (fazReunioes ? [...reunioesPorTratar(e, hoje), ...discursosPorTratar(e, hoje)] : []), [e, hoje, fazReunioes])
-  const abrirPorTratar = (r: PorTratar) => (r.discurso ? abrirDiscurso(r.semana) : abrirReuniao(r.semana, r.tipo))
+  const reunioes = useMemo(() => (fazReunioes ? [...reunioesPorTratar(e, hoje), ...semAvanco(e, hoje), ...discursosPorTratar(e, hoje)] : []), [e, hoje, fazReunioes])
+  const abrirPorTratar = (r: PorTratar) => (r.discurso ? abrirDiscurso(r.semana) : (r.varias ? abrirVarias : abrirReuniao)(r.semana, r.tipo))
 
   const passos: { feito: boolean; texto: string; mau?: boolean }[] = [
     { feito: !!mes, texto: mes ? `${mes.dias.length} dias criados pelo horário` : 'Criar os dias pelo horário' },

@@ -6,17 +6,18 @@ import { largarPropostos, porSuplentes, verificarReuniao } from '../dados/design
 import { textoNome, vazio } from '../dados/distribuir'
 import { comIndicacoes, perguntasDaReuniao, proporComIndicacoes, useIndicacoes, useSaber } from '../dados/indicacoes'
 import { mudar, useEstado } from '../dados/loja'
-import { lerManual, porManual } from '../dados/manual'
+import { lerManual, lerSentinela, paginaDaSemana, porManual, porSentinela, semanaDoTexto, type DaSentinela, type DoManual } from '../dados/manual'
 import { veIndicacoes, useNuvem } from '../dados/nuvem'
 import { DA_EQUIPA, PAPEIS, papelDe, podeFazer, SECCOES, sexoDe } from '../dados/papeis'
 import { diaDaReuniao, recadosDaReuniao } from '../dados/recados'
 import { DAS_DESIGNACOES, donoDoCargo } from '../dados/responsavel'
-import { contasDe, DISCURSO, dizerLado, dizerSemana, encontroDe, encontroNovo, idEncontro, juntarParte, porqueNaoReune, postosDe, quandoReune, recusasDe, respostaEm, semanaDe, type Quando } from '../dados/reunioes'
+import { acertarVisita, contasDe, DISCURSO, dizerLado, dizerSemana, encontroDe, encontroNovo, idEncontro, juntarParte, porAcertarVisita, porqueNaoReune, postosDe, quandoReune, recusasDe, respostaEm, semanaDe, type Quando } from '../dados/reunioes'
 import type { Encontro, Estado, TipoReuniao } from '../dados/tipos'
 import { ir, usePode } from '../rotas'
 import { Abre, AoLado, Botao, BotaoIcone, dizer, Janela, largarPaineis, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { parado, transicao } from '../ui/movimento'
+import { Assistencia, MediasAssistencia } from './Assistencia'
 import { Avisar, AvisarReuniao } from './AvisarReuniao'
 import { EscolherCantico } from './EscolherCantico'
 import { EditarParte, EscolherParte } from './EscolherParte'
@@ -27,15 +28,19 @@ import { Limites, nomeDoPapel } from './Limites'
 import { useMeu } from './Meu'
 import { CabecaReuniao, ProgramaReuniao, type Lugar } from './ProgramaReuniao'
 import { Roda } from './Proposta'
+import { Quadro } from './Quadro'
 import { QuemDiscursa } from './QuemDiscursa'
+import { VariasSemanas } from './VariasSemanas'
 import { SaidasDaSemana, VerReunioes } from './VerReunioes'
 
 export type Aba = TipoReuniao | 'saidas'
 export const ABAS: { v: Aba; t: string }[] = [{ v: 'meio', t: 'Meio da semana' }, { v: 'fim', t: 'Fim de semana' }, { v: 'saidas', t: 'Saídas' }]
 
-let pedida: { semana: string; aba: Aba } | undefined
+let pedida: { semana: string; aba: Aba; varias?: true } | undefined
 /** Abre o ecrã das reuniões já na semana certa. */
 export const abrirReuniao = (semana: string, aba: Aba) => { pedida = { semana, aba }; ir('reunioes') }
+/** Abre logo a janela de fazer várias semanas. */
+export const abrirVarias = (semana: string, aba: Aba) => { pedida = { semana, aba, varias: true }; ir('reunioes') }
 
 /** Quem faz as designações trabalha aqui. Os outros veem o que está publicado. */
 export function Reunioes() {
@@ -74,12 +79,12 @@ export function SemanaEAbas({ semana, aba, mudar: ir, quando, saidas = true, por
   )
 }
 
-type Aberta = 'evitar' | 'enviar' | 'colar' | 'juntar' | 'sexo' | 'equipa' | 'limites' | 'responsavel' | 'publicar'
+type Aberta = 'evitar' | 'enviar' | 'colar' | 'juntar' | 'sexo' | 'equipa' | 'limites' | 'responsavel' | 'publicar' | 'varias' | 'quadro' | 'assistencia'
 
 function Fazer() {
   const e = useIndicacoes(useEstado()), n = useNuvem(), comIndic = veIndicacoes(n), veSaidas = usePode('programa'), podePessoas = usePode('pessoas')
   const [{ semana, aba }, setOnde] = useState(() => pedida ?? ondeComecar((s, t) => quandoReune(e, s, t)?.data))
-  const [lugar, setLugar] = useState<Lugar>(), [aberta, setAberta] = useState<Aberta>(), [cantico, setCantico] = useState<number>(), [previa, setPrevia] = useState<Lugar & { nome: string }>()
+  const [lugar, setLugar] = useState<Lugar>(), [aberta, setAberta] = useState<Aberta | undefined>(() => (pedida?.varias ? 'varias' : undefined)), [cantico, setCantico] = useState<number>(), [previa, setPrevia] = useState<Lugar & { nome: string }>()
   const [piscar, setPiscar] = useState<string[]>([]), [lado, setLado] = useState<HTMLElement | null>(null)
   const [aPropor, setAPropor] = useState(false), largo = useLargo(1100), { porVir, comecar, saltar, aEscolher } = useEscolhas()
   const tipo: TipoReuniao = aba === 'fim' ? 'fim' : 'meio', x = aba === 'saidas' ? undefined : encontroDe(e, semana, tipo), q = quandoReune(e, semana, tipo)
@@ -123,7 +128,21 @@ function Fazer() {
     dizer(n.ligacao === 'dentro' ? 'Publicada. Cada um já pode aceitar ou recusar a sua.' : 'Está pronta a enviar.', true)
   }
 
-  const contas = x && contasDe(e, x), avisos = useMemo(() => (x ? verificarReuniao(e, x) : []), [e, x]), graves = avisos.filter((a) => a.nivel !== 'falta')
+  /** O que se colou pode ser de outra semana. Vai para a semana dele, e o ecrã vai atrás. */
+  const usarTexto = (m: Colado) => {
+    const s = m.semana ?? semana, t: TipoReuniao = m.manual ? 'meio' : 'fim'
+    mudar((est) => {
+      if (!encontroDe(est, s, t)) est.encontros.push(encontroNovo(est, s, t))
+      const y = encontroDe(est, s, t)!
+      if (m.manual) porManual(y, m.manual); else porSentinela(y, m.sentinela!)
+      if (y.publicado) porSuplentes(comIndicacoes(est), y)
+    })
+    dizer(m.manual ? 'Os títulos da semana já lá estão.' : 'O tema e os cânticos já lá estão.', true)
+    setAberta(undefined)
+    if (s !== semana || t !== aba) mudarOnde(s, t)
+  }
+
+  const contas = x && contasDe(e, x), avisos = useMemo(() => (x ? verificarReuniao(e, x) : []), [e, x]), graves = avisos.filter((a) => a.nivel !== 'falta'), pesam = graves.filter((a) => !a.dia)
   const mudouDia = !!x?.publicado && !!q && (q.data !== x.publicado.data || q.hora !== x.publicado.hora)
   const semSexo = e.pessoas.filter((p) => p.ativo && !sexoDe(p)), recusas = x ? recusasDe(e.aceites, x) : [], recados = x ? recadosDaReuniao(e, x, link) : []
   const vagos = x ? postosDe(x).filter((p) => vazio(p.nome)) : [], porPropor = vagos.filter((p) => p.lado || !papelDe(p.parte.papel).aMao)
@@ -136,13 +155,14 @@ function Fazer() {
       {!x && semSexo.length > 0 && aba === 'meio' && <SemSexo n={semSexo.length} abrir={() => setAberta('sexo')} />}
       {!x && semGente.length > 0 && <SemEquipa quais={semGente} abrir={() => setAberta('equipa')} />}
       {x && contas && <>
+        {quando && quando.data <= paraIso(new Date()) && <Assistencia key={x.id} valor={x.assistencia} guardar={(v) => alterar((y) => { if (v) y.assistencia = v; else delete y.assistencia })} verMeses={() => setAberta('assistencia')} />}
         <section>
           <h2>{contas.vazios ? (contas.vazios === 1 ? 'Falta 1 nome' : `Faltam ${contas.vazios} nomes`) : !x.publicado ? 'Está completa' : contas.recusados ? 'Há quem não possa' : contas.espera ? (contas.espera === 1 ? 'Falta 1 resposta' : `Faltam ${contas.espera} respostas`) : 'Todos aceitaram'}</h2>
           <Barra c={contas} publicada={!!x.publicado} />
           <div className="botoes">
             {contas.vazios > 0 && !porPropor.length && <Botao tipo="forte" onClick={() => setLugar({ parte: vagos[0].parte.id, lado: vagos[0].lado })}>Escolher quem falta</Botao>}
             {porPropor.length > 0 && <Botao tipo="forte" icone="distribuir" disabled={aPropor} onClick={() => void fazerProposta(x, 0, 'Os lugares vazios ficaram preenchidos.')}>{contas.vazios === contas.lugares ? 'Propor nomes' : 'Preencher os que faltam'}</Botao>}
-            {q && (!x.publicado || mudouDia) && <Botao tipo={contas.vazios ? 'normal' : 'forte'} icone="publicar" onClick={() => (contas.vazios || graves.length ? setAberta('publicar') : publicar())}>{x.publicado ? 'Publicar outra vez' : 'Publicar'}</Botao>}
+            {q && (!x.publicado || mudouDia) && <Botao tipo={contas.vazios ? 'normal' : 'forte'} icone="publicar" onClick={() => (contas.vazios || pesam.length ? setAberta('publicar') : publicar())}>{x.publicado ? 'Publicar outra vez' : 'Publicar'}</Botao>}
             {x.publicado && <Botao icone="enviar" onClick={() => setAberta('enviar')}>Enviar</Botao>}
           </div>
           {x.publicado && n.ligacao === 'dentro' && <p className="nada">O que mudares aqui vê-se logo em todos os telemóveis.</p>}
@@ -157,18 +177,27 @@ function Fazer() {
           ) })}</ul>
         </section>}
         {graves.length > 0 && <section><h3>A ver</h3><ul className="tratar">{graves.map((a, i) => <li key={i}><button type="button" className={a.nivel === 'erro' ? 'mau' : ''} onClick={() => a.parte && setLugar({ parte: a.parte, lado: (a.lado ?? 0) as 0 | 1 })}><Icone n="aviso" t={20} /><span>{a.texto}</span></button></li>)}</ul></section>}
+        {porAcertarVisita(e, x) && <Visita tipo={tipo} acertar={() => { alterar((y) => acertarVisita(y)); dizer('A reunião está como é na visita.', true) }} />}
         {semSexo.length > 0 && tipo === 'meio' && <SemSexo n={semSexo.length} abrir={() => setAberta('sexo')} />}
         {semGente.length > 0 && <SemEquipa quais={semGente} abrir={() => setAberta('equipa')} />}
       </>}
   </>
   const opcoes = <>
+      <section>
+        <h3>O programa</h3>
+        <ul className="acoes-lista">
+          <li><button type="button" onClick={() => setAberta('varias')}><Icone n="copias" /><span>Fazer várias semanas<small>As próximas 4, 8 ou 12 de uma vez</small></span></button></li>
+          <li><button type="button" onClick={() => setAberta('quadro')}><Icone n="imprimir" /><span>Folha para o quadro<small>Um PDF para imprimir e afixar</small></span></button></li>
+          {e.encontros.some((y) => y.assistencia) && <li><button type="button" onClick={() => setAberta('assistencia')}><Icone n="pessoas" /><span>Assistência<small>A média de cada mês</small></span></button></li>}
+        </ul>
+      </section>
       {x && <>
         <section>
           <h3>Mudar a proposta</h3>
           <ul className="acoes-lista">
             <li><button type="button" onClick={outra}><Icone n="distribuir" /><span>Outra proposta<small>O que escolheste à mão fica</small></span></button></li>
             <li><button type="button" onClick={() => setAberta('evitar')}><Icone n="evitar" /><span>Evitar alguém nesta reunião<small>{x.evitar?.length ? x.evitar.map((id) => textoNome({ d: id }, e.pessoas)).filter(Boolean).join(', ') : 'Ninguém'}</small></span></button></li>
-            {tipo === 'meio' && <li><button type="button" onClick={() => setAberta('colar')}><Icone n="texto" /><span>Trazer os títulos do manual<small>Copia a semana do jw.org e cola aqui</small></span></button></li>}
+            <li><button type="button" onClick={() => setAberta('colar')}><Icone n="texto" /><span>{tipo === 'meio' ? 'Trazer os títulos do manual' : 'Trazer o tema de A Sentinela'}<small>Copia a semana do jw.org e cola aqui</small></span></button></li>
             <li><button type="button" onClick={() => setAberta('juntar')}><Icone n="mais" /><span>Juntar uma parte<small>Um relatório, uma entrevista, outro posto</small></span></button></li>
             {podePessoas && <li><button type="button" onClick={() => setAberta('equipa')}><Icone n="escala" /><span>Som, vídeo e indicadores<small>Quem pode ficar em cada posto</small></span></button></li>}
             {comIndic && <li><button type="button" onClick={() => setAberta('limites')}><Icone n="cadeado" /><span>Indicações dos anciãos<small>Só anciãos e administrador</small></span></button></li>}
@@ -212,11 +241,14 @@ function Fazer() {
       {x && lugar && aFazer?.papel !== DISCURSO && <EscolherParte key={x.id} x={x} lugar={lugar} sub={quando ? maiuscula(diaDaReuniao(quando.data)) : dizerSemana(semana)} link={link} ver={setPrevia} alterar={alterar} mudou={mostrar} abrir={setLugar} verEquipa={() => { setLugar(undefined); setAberta('equipa') }} fechar={() => setLugar(undefined)} />}
       {x && aberta === 'evitar' && <EscolherPessoa titulo="Evitar nesta reunião" sub="Só conta para as propostas. À mão podes pôr quem quiseres." varias podeCriar={false} ativas={x.evitar ?? []} fechar={() => setAberta(undefined)} escolher={(id) => alterar((y) => { const l = y.evitar ?? []; y.evitar = l.includes(id) ? l.filter((z) => z !== id) : [...l, id]; if (!y.evitar.length) delete y.evitar })} />}
       {x && aberta === 'enviar' && <AvisarReuniao x={x} sub={quando ? maiuscula(diaDaReuniao(quando.data)) : ''} link={link} fechar={() => setAberta(undefined)} />}
-      {x && aberta === 'colar' && <Colar tem={x} usar={(m) => { alterar((y) => porManual(y, m)); dizer('Os títulos da semana já lá estão.', true); setAberta(undefined) }} fechar={() => setAberta(undefined)} />}
+      {x && aberta === 'colar' && <Colar tem={x} usar={usarTexto} fechar={() => setAberta(undefined)} />}
+      {aberta === 'varias' && <VariasSemanas abrir={(r) => { setAberta(undefined); mudarOnde(r.semana, r.tipo) }} fechar={() => setAberta(undefined)} />}
+      {aberta === 'assistencia' && <MediasAssistencia fechar={() => setAberta(undefined)} />}
+      {aberta === 'quadro' && <Quadro fechar={() => setAberta(undefined)} />}
       {x && aberta === 'juntar' && <Juntar tipo={x.tipo} escolher={(papel) => { let l: Lugar | undefined; alterar((y, est) => { l = { parte: juntarParte(y, papel).id, lado: 0 }; if (papel === DISCURSO && discursoDe(est, y.semana)) acertarDiscurso(est, y.semana) }); setAberta(undefined); if (l) { mostrar([l]); setLugar(l) } }} fechar={() => setAberta(undefined)} />}
-      {x && aberta === 'publicar' && <Janela titulo="Publicar assim" sub={quando ? maiuscula(diaDaReuniao(quando.data)) : ''} fim={null} fechar={() => setAberta(undefined)} rodape={<><Botao tipo="leve" onClick={() => setAberta(undefined)}>Voltar</Botao><Botao tipo="forte" icone="publicar" onClick={publicar}>Publicar assim</Botao></>}>
+      {x && aberta === 'publicar' && <Janela titulo="Publicar assim" sub={q ? maiuscula(diaDaReuniao(q.data)) : ''} fim={null} fechar={() => setAberta(undefined)} rodape={<><Botao tipo="leve" onClick={() => setAberta(undefined)}>Voltar</Botao><Botao tipo="forte" icone="publicar" onClick={publicar}>Publicar assim</Botao></>}>
         <p>Podes publicar e tratar disto depois. O que mudares vê-se logo.</p>
-        <ul className="lista-avisos">{avisos.filter((a) => a.nivel !== 'falta').map((a, i) => <li key={i}><Icone n="aviso" t={20} />{a.texto}</li>)}{contas!.vazios > 0 && <li><Icone n="aviso" t={20} />{contas!.vazios === 1 ? 'Falta escolher 1 nome' : `Falta escolher ${contas!.vazios} nomes`}</li>}</ul>
+        <ul className="lista-avisos">{pesam.map((a, i) => <li key={i}><Icone n="aviso" t={20} />{a.texto}</li>)}{contas!.vazios > 0 && <li><Icone n="aviso" t={20} />{contas!.vazios === 1 ? 'Falta escolher 1 nome' : `Falta escolher ${contas!.vazios} nomes`}</li>}</ul>
       </Janela>}
       {aberta === 'sexo' && <IrmaosIrmas fechar={() => setAberta(undefined)} />}
       {aberta === 'equipa' && <Equipa fechar={() => setAberta(undefined)} />}
@@ -227,6 +259,8 @@ function Fazer() {
 }
 
 const SemSexo = ({ n, abrir }: { n: number; abrir: () => void }) => <section className="faixa falta"><Icone n="pessoas" t={22} /><span>{n === 1 ? 'Falta dizer se 1 pessoa é irmão ou irmã.' : `Falta dizer se ${n} pessoas são irmãos ou irmãs.`} Até lá não entram nas propostas.</span><Botao onClick={abrir}>Dizer agora</Botao></section>
+
+const Visita = ({ tipo, acertar }: { tipo: TipoReuniao; acertar: () => void }) => <section className="faixa aviso-leve"><Icone n="evento" t={22} /><span>{tipo === 'meio' ? 'É a semana da visita do superintendente de circuito. O discurso de serviço dele fica no lugar do estudo bíblico.' : 'É a semana da visita do superintendente de circuito. Costuma ser ele a fazer o discurso público e outro no fim, e o estudo fica com 30 minutos e sem leitor.'}</span><Botao onClick={acertar}>Pôr assim</Botao></section>
 
 const ONDE: Record<string, string> = { som: 'no som e no vídeo', palco: 'no palco', microfones: 'nos microfones', indicador: 'como indicador' }
 const SemEquipa = ({ quais, abrir }: { quais: string[]; abrir: () => void }) => <section className="faixa falta"><Icone n="escala" t={22} /><span>Ainda não disseste quem fica {juntarPalavras(quais.map((c) => ONDE[c]))}. Esses lugares ficam vazios até lá.</span><Botao onClick={abrir}>Dizer quem</Botao></section>
@@ -259,14 +293,21 @@ function useEscolhas() {
   return { comecar, saltar, aEscolher: ativo, porVir: (k: string) => { const o = s?.ordem.get(k); return o !== undefined && o >= Math.max(0, s!.feitos) } }
 }
 
-/** O texto da semana copiado do jw.org. Mostra o que percebeu antes de mudar alguma coisa. */
-function Colar({ tem, usar, fechar }: { tem: Encontro; usar: (m: NonNullable<ReturnType<typeof lerManual>>) => void; fechar: () => void }) {
-  const [t, setT] = useState(''), m = useMemo(() => lerManual(t), [t]), comNomes = postosDe(tem).some((p) => !vazio(p.nome))
+interface Colado { /** De que semana é, se o texto a trouxer. */ semana?: string; manual?: DoManual; sentinela?: DaSentinela }
+/** O texto da semana copiado do jw.org, do manual ou de A Sentinela. Mostra o que percebeu antes de mudar alguma coisa. */
+function Colar({ tem, usar, fechar }: { tem: Encontro; usar: (m: Colado) => void; fechar: () => void }) {
+  const e = useEstado(), [t, setT] = useState('')
+  const m = useMemo<Colado | undefined>(() => { const manual = lerManual(t), sentinela = manual ? undefined : lerSentinela(t); return manual || sentinela ? { semana: semanaDoTexto(t, tem.semana), manual, sentinela } : undefined }, [t, tem.semana])
+  const la = m && encontroDe(e, m.semana ?? tem.semana, m.manual ? 'meio' : 'fim'), outra = m?.semana && m.semana !== tem.semana ? m.semana : undefined
   return (
-    <Janela titulo="Trazer do manual" sub="Abre a semana no jw.org ou na JW Library, copia tudo e cola aqui." fechar={fechar} fim={null} rodape={<><Botao tipo="leve" onClick={fechar}>Cancelar</Botao><Botao tipo="forte" disabled={!m} onClick={() => m && usar(m)}>Usar estes títulos</Botao></>}>
-      <textarea className="colar" rows={m ? 3 : 9} value={t} autoFocus placeholder="Cola aqui o texto da semana" aria-label="Texto da semana" onChange={(ev) => setT(ev.target.value)} />
+    <Janela titulo="Trazer do jw.org" sub={tem.tipo === 'meio' ? 'Abre o manual desta semana, copia a página toda e cola aqui.' : 'Abre o estudo de A Sentinela desta semana, copia a página toda e cola aqui.'} fechar={fechar} fim={null} rodape={<><Botao tipo="leve" onClick={fechar}>Cancelar</Botao><Botao tipo="forte" disabled={!m} onClick={() => m && usar(m)}>{m?.sentinela ? 'Usar este tema' : 'Usar estes títulos'}</Botao></>}>
+      <a className="botao" href={paginaDaSemana(tem.semana)} target="_blank" rel="noopener noreferrer"><Icone n="direita" t={20} />Abrir a semana de {dizerSemana(tem.semana)}</a>
+      <textarea className="colar" rows={m ? 3 : 8} value={t} placeholder="Cola aqui o texto da página" aria-label="Texto da semana" onChange={(ev) => setT(ev.target.value)} />
       {t.trim() && !m && <p className="faixa falta"><Icone n="aviso" t={20} />Não encontrei as partes. Copia a página toda, desde a data até ao último cântico.</p>}
-      {m && <><CabecaReuniao leitura={m.leitura} canticos={m.canticos.filter(Boolean)} /><ul className="do-manual">{m.partes.map((p, i) => <li key={i} data-seccao={papelDe(p.papel).seccao}><strong>{p.titulo}</strong><small>{[p.minutos && `${p.minutos} min`, p.nota].filter(Boolean).join(', ')}</small></li>)}</ul>{comNomes && <p className="nada">Quem já está numa parte igual continua nela.</p>}</>}
+      {outra && <p className="faixa aviso-leve"><Icone n="semana" t={20} /><span>Este texto é da semana de {dizerSemana(outra)}. Fica nessa semana.</span></p>}
+      {m?.manual && <><CabecaReuniao leitura={m.manual.leitura} canticos={m.manual.canticos.filter(Boolean)} /><ul className="do-manual">{m.manual.partes.map((p, i) => <li key={i} data-seccao={papelDe(p.papel).seccao}><strong>{p.titulo}</strong><small>{[p.minutos && `${p.minutos} min`, p.nota].filter(Boolean).join(', ')}</small></li>)}</ul></>}
+      {m?.sentinela && <ul className="do-manual"><li data-seccao="sentinela"><strong>{m.sentinela.titulo}</strong><small>{`Cântico ${m.sentinela.canticos.filter(Boolean).join(' e cântico ')}`}</small></li></ul>}
+      {la && postosDe(la).some((p) => !vazio(p.nome)) && <p className="nada">Quem já está numa parte igual continua nela.</p>}
     </Janela>
   )
 }

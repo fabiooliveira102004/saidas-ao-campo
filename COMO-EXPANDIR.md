@@ -22,13 +22,13 @@ Muita coisa nova não precisa de código.
 
 ## Uma área nova, do princípio ao fim
 
-O exemplo é uma lista de discursos. São seis sítios, sempre por esta ordem, e não se mexe no servidor nem na base de dados.
+O exemplo é quem convida para comer os irmãos que vêm de fora. São seis sítios, sempre por esta ordem, e não se mexe no servidor nem na base de dados.
 
 ### 1. `acessos.json`, quem pode
 
 ```json
-"acessos":  { "discursos": { "nome": "Marcar os discursos", "ajuda": "Oradores e temas de cada domingo" } },
-"registos": { "discurso": { "ler": ["discursos"], "escrever": ["discursos"] } }
+"acessos":  { "refeicoes": { "nome": "Marcar as refeições", "ajuda": "Quem recebe os irmãos que vêm de fora" } },
+"registos": { "refeicao": { "ler": ["refeicoes"], "escrever": ["refeicoes"] } }
 ```
 
 O servidor e a app leem este mesmo ficheiro. O acesso novo aparece sozinho na ficha das pessoas. As contas que já existem não o recebem, quem administra as contas é que o dá.
@@ -40,19 +40,19 @@ Sobe também o número `formato`, no cimo do ficheiro, sempre que um registo gan
 ### 2. `src/dados/tipos.ts`, como é
 
 ```ts
-export interface Discurso { id: string; data: string; tema: string; orador: Nome }
+export interface Refeicao { id: string; data: string; nota: string; casa: Nome }
 // e em Estado
-discursos: Discurso[]
+refeicoes: Refeicao[]
 ```
 
-Para pessoas usa-se sempre o tipo `Nome`. Assim, juntar duas fichas ou tirar alguém da lista já conta com os discursos.
+Para pessoas usa-se sempre o tipo `Nome`. Assim, juntar duas fichas ou tirar alguém da lista já conta com as refeições.
 
 ### 3. `src/dados/leitores.ts`, como se lê
 
 ```ts
-export function lerDiscurso(x: unknown): Discurso | undefined {
+export function lerRefeicao(x: unknown): Refeicao | undefined {
   const s = objeto(x) ? x : {}, d = data(s.data)
-  return d ? { id: id(s.id), data: d, tema: curto(s.tema), orador: lerNome(s.orador) } : undefined
+  return d ? { id: id(s.id), data: d, nota: curto(s.nota), casa: lerNome(s.casa) } : undefined
 }
 ```
 
@@ -61,7 +61,7 @@ Tudo o que vem de fora passa por aqui. Aceita qualquer coisa e devolve só o que
 ### 4. `src/dados/listas.ts`, uma linha
 
 ```ts
-discurso: { campo: 'discursos', ler: lerDiscurso },
+refeicao: { campo: 'refeicoes', ler: lerRefeicao },
 ```
 
 A partir daqui já se guarda no aparelho, vai nas cópias, sincroniza, junta mudanças de duas pessoas e tem Desfazer.
@@ -69,12 +69,12 @@ A partir daqui já se guarda no aparelho, vai nas cópias, sincroniza, junta mud
 ### 5. `src/rotas.ts`, onde aparece
 
 ```ts
-{ v: 'discursos', t: 'Discursos', i: 'folha', zona: 'servico', ajuda: 'Oradores e temas de cada domingo', precisa: ['discursos'] },
+{ v: 'refeicoes', t: 'Refeições', i: 'folha', zona: 'servico', ajuda: 'Quem recebe os irmãos que vêm de fora', precisa: ['refeicoes'] },
 ```
 
 Entra no menu do computador e no do telemóvel, e só para quem tem o acesso.
 
-### 6. `src/ecras/Discursos.tsx`, o ecrã, e a linha dele em `ECRAS`, no `App.tsx`
+### 6. `src/ecras/Refeicoes.tsx`, o ecrã, e a linha dele em `ECRAS`, no `App.tsx`
 
 Lê-se com `useEstado()` e muda-se com `mudar((x) => { … })`. Os botões, os campos e as janelas estão em `src/ui/base.tsx` e o `EscolherPessoa` serve para qualquer lista. O ecrã mais simples para copiar é o `Lembretes.tsx`.
 

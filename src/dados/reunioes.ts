@@ -50,7 +50,28 @@ const PARTES: Record<TipoReuniao, () => Designacao[]> = {
 const soLugar = (d: Designacao): Designacao => ({ ...parte(d.papel), ...(d.onde && { onde: d.onde }), ...(!d.com && { com: undefined }) })
 const semVazias = (d: Designacao): Designacao => { if (!d.com) delete d.com; return d }
 
-export const DISCURSO = 'discurso-publico'
+export const DISCURSO = 'discurso-publico', SERVICO = 'discurso-servico'
+export const visitaEm = (e: Pick<Estado, 'eventos'>, semana: string) => e.eventos.find((v) => v.tipo === 'visita' && v.de <= somarDias(semana, 6) && v.ate >= semana)
+const SUPERINTENDENTE = 'Superintendente de circuito'
+/** Falta pôr esta reunião como é na semana da visita. */
+export const porAcertarVisita = (e: Pick<Estado, 'eventos'>, x: Encontro) => !!visitaEm(e, x.semana) && !x.partes.some((p) => p.papel === (x.tipo === 'meio' ? SERVICO : 'discurso-final'))
+/**
+ * Na visita do superintendente de circuito, o discurso de serviço fica no lugar do estudo bíblico. No fim de semana o discurso
+ * público é dele, o estudo de A Sentinela leva meia hora e não se leem os parágrafos, e ele termina com outro discurso.
+ */
+export function acertarVisita(x: Encontro) {
+  const dele = () => ({ t: SUPERINTENDENTE }), novo = (papel: string) => ({ ...parte(papel), quem: dele() })
+  if (x.tipo === 'meio') {
+    const i = x.partes.findIndex((p) => p.papel === 'estudo')
+    if (i >= 0) x.partes[i] = novo(SERVICO); else juntarParte(x, SERVICO, { quem: dele() })
+    return
+  }
+  const i = x.partes.findIndex((p) => p.papel === 'sentinela'), d = x.partes.find((p) => p.papel === DISCURSO)
+  if (d && vazio(d.quem)) d.quem = dele()
+  if (i < 0) return
+  x.partes[i] = { ...x.partes[i], minutos: 30 }; delete x.partes[i].com
+  x.partes.splice(i + 1, 0, novo('discurso-final'))
+}
 /** Escreve no programa quem está marcado para o discurso público, com o tema e a congregação de onde vem. */
 export function escreverDiscurso(p: Designacao, d: Discurso | undefined, oradores: Orador[]) {
   const o = oradores.find((x) => x.id === d?.orador)
@@ -61,12 +82,14 @@ export function escreverDiscurso(p: Designacao, d: Discurso | undefined, oradore
 }
 
 /** As partes de uma reunião nova. A equipa é a da última vez, porque cada congregação tem os seus postos. */
-export function encontroNovo(e: Pick<Estado, 'encontros' | 'discursos' | 'oradores'>, semana: string, tipo: TipoReuniao): Encontro {
+export function encontroNovo(e: Pick<Estado, 'encontros' | 'discursos' | 'oradores' | 'eventos'>, semana: string, tipo: TipoReuniao): Encontro {
   const antes = e.encontros.filter((x) => x.semana <= semana && x.partes.some((p) => papelDe(p.papel).equipa)).sort((a, b) => b.semana.localeCompare(a.semana) || Number(b.tipo === tipo) - Number(a.tipo === tipo))[0]
   const equipa = antes ? antes.partes.filter((p) => papelDe(p.papel).equipa).map(soLugar) : [...EQUIPA.map((p) => parte(p)), parte('indicador', { onde: 'Entrada' }), parte('indicador', { onde: 'Auditório' })]
   const x: Encontro = { id: idEncontro(semana, tipo), semana, tipo, canticos: [], partes: [...PARTES[tipo](), ...equipa].map(semVazias) }
   const d = tipo === 'fim' && e.discursos.find((y) => y.id === semana), p = d && x.partes.find((y) => y.papel === DISCURSO)
   if (d && p) escreverDiscurso(p, d, e.oradores)
+  // No fim de semana pergunta-se, porque nem sempre é igual.
+  if (tipo === 'meio' && visitaEm(e, semana)) acertarVisita(x)
   return x
 }
 
@@ -141,7 +164,10 @@ export function contasDe(e: Pick<Estado, 'aceites'>, x: Encontro): Contas {
   return c
 }
 
-export interface PorTratar { semana: string; tipo: TipoReuniao; texto: string; ajuda: string; mau?: boolean; /** É dos oradores, e trata-se no ecrã deles. */ discurso?: boolean }
+/** Falta só o nome do discurso público, que se escolhe à mão e muitas vezes vem de fora. */
+const soOrador = (x: Encontro) => postosDe(x).every((p) => !vazio(p.nome) || (p.parte.papel === DISCURSO && !p.lado))
+
+export interface PorTratar { semana: string; tipo: TipoReuniao; texto: string; ajuda: string; mau?: boolean; /** É dos oradores, e trata-se no ecrã deles. */ discurso?: boolean; /** São várias, e tratam-se todas juntas. */ varias?: boolean }
 /** O que falta nas próximas reuniões, para o Início de quem as faz. Só começa quando a congregação já usa isto. */
 export function reunioesPorTratar(e: Estado, hoje: string): PorTratar[] {
   if (!e.encontros.length) return []
@@ -153,7 +179,7 @@ export function reunioesPorTratar(e: Estado, hoje: string): PorTratar[] {
     // Quem entrou no lugar de outro e ainda não respondeu. Sai daqui quando responder.
     const novas = x?.publicado ? recusasDe(e.aceites, x).filter((r) => r.entrou.d && respostaEm(e.aceites, x, r.parte.id, r.lado, r.entrou.d) === 'espera') : []
     if (!x) { if (q.data <= somarDias(hoje, 9)) l.push({ semana, tipo, texto: nome, ajuda: 'Ainda não está feita', mau: perto }); continue }
-    if (c!.vazios) l.push({ semana, tipo, texto: nome, ajuda: `${c!.vazios === 1 ? 'Falta 1 nome' : `Faltam ${c!.vazios} nomes`}${x.publicado ? ', porque alguém não pode' : ''}`, mau: !!x.publicado || perto })
+    if (c!.vazios) l.push({ semana, tipo, texto: nome, ajuda: soOrador(x) ? 'Falta o orador' : `${c!.vazios === 1 ? 'Falta 1 nome' : `Faltam ${c!.vazios} nomes`}${recusasDe(e.aceites, x).some((r) => vazio(r.entrou)) ? ', porque alguém não pode' : ''}`, mau: !!x.publicado || perto })
     else if (!x.publicado) l.push({ semana, tipo, texto: nome, ajuda: 'Está pronta. Falta publicar', mau: perto })
     else if (c!.recusados) l.push({ semana, tipo, texto: nome, ajuda: 'Há quem não possa', mau: true })
     else if (novas.length) l.push({ semana, tipo, texto: nome, ajuda: novas.length === 1 ? `${curto(novas[0].aceite.pessoa)} não pode. Entrou ${curto(novas[0].entrou.d)}, falta avisar` : `Entraram ${novas.length} pessoas no lugar de quem não pode, falta avisar` })

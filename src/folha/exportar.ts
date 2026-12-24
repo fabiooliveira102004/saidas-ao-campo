@@ -7,6 +7,7 @@ import { mesComNomes, textoNome, usos, vazio } from '../dados/distribuir'
 import { temWhatsApp } from '../dados/telefone'
 import type { Estado } from '../dados/tipos'
 import { compor, tituloFolha } from './compor'
+import { comporReunioes, type OpcoesQuadro, type ReuniaoNaFolha } from './comporReunioes'
 import { bytesLetras, familia, medidor } from './letras'
 
 export const nomeFicheiro = (chave: string, ext: string) => `Saídas ao campo - ${tituloMes(chave)}.${ext}`
@@ -17,6 +18,13 @@ export async function pdfDoMes(e: Estado, chave: string): Promise<File> {
   const comp = compor(mes, e.pessoas, e.folha, medidor(e.folha.letra), e.opcoes.feriado, e.eventos)
   const bytes = await gerarPdf(comp, await bytesLetras(e.folha.letra), tituloFolha(e.folha.titulo, chave), { app: 'saidas-ao-campo', versao: 1, mes: mesComNomes(mes, e), folha: e.folha })
   return new File([bytes as BlobPart], nomeFicheiro(chave, 'pdf'), { type: 'application/pdf' })
+}
+
+/** As páginas da folha das reuniões, para ver no ecrã e para o PDF. São as mesmas. */
+export const paginasDoQuadro = (e: Estado, reunioes: ReuniaoNaFolha[], o: OpcoesQuadro) => comporReunioes(reunioes, e.pessoas, o, medidor('sans'))
+export async function pdfDoQuadro(e: Estado, reunioes: ReuniaoNaFolha[], o: OpcoesQuadro, nome: string): Promise<File> {
+  const { gerarPdf } = await import('./pdf')
+  return new File([(await gerarPdf(paginasDoQuadro(e, reunioes, o), await bytesLetras('sans'), o.titulo)) as BlobPart], `${nome}.pdf`, { type: 'application/pdf' })
 }
 
 export async function excelDoMes(e: Estado, chave: string): Promise<File> {

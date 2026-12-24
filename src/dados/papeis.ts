@@ -32,6 +32,8 @@ export interface Papel {
   equipa?: true
   /** A app não escolhe, porque muitas vezes vem alguém de fora. */
   aMao?: true
+  /** É do superintendente de circuito. Aparece só na semana da visita e nunca na ficha de ninguém. */
+  visita?: true
   minutos?: number
 }
 export const PAPEIS: Papel[] = [
@@ -43,12 +45,15 @@ export const PAPEIS: Papel[] = [
   { v: 'leitura', t: 'Leitura da Bíblia', seccao: 'tesouros', de: 'meio', quem: 'irmaos', minutos: 4 },
   { v: 'demonstracao', t: 'Demonstração', seccao: 'ministerio', de: 'meio', quem: 'irmas', par: 'Ajudante', minutos: 4 },
   { v: 'discurso-ministerio', t: 'Discurso no Ministério', seccao: 'ministerio', de: 'meio', quem: 'irmaos', minutos: 5 },
+  { v: 'debate', t: 'O que diria?', seccao: 'ministerio', de: 'meio', quem: 'nomeados', minutos: 5 },
   { v: 'vida', t: 'Parte de Viver como Cristãos', seccao: 'vida', de: 'meio', quem: 'anciaos', minutos: 15 },
   { v: 'estudo', t: 'Estudo bíblico de congregação', seccao: 'vida', de: 'meio', quem: 'anciaos', par: 'Leitor', minutos: 30 },
   { v: 'leitor-estudo', t: 'Leitor do estudo bíblico', seccao: 'vida', de: 'meio', quem: 'nomeados' },
+  { v: 'discurso-servico', t: 'Discurso de serviço', seccao: 'vida', de: 'meio', quem: 'anciaos', aMao: true, visita: true, minutos: 30 },
   { v: 'discurso-publico', t: 'Discurso público', seccao: 'publico', de: 'fim', quem: 'nomeados', aMao: true, minutos: 30 },
   { v: 'sentinela', t: 'Dirigente de A Sentinela', seccao: 'sentinela', de: 'fim', quem: 'anciaos', par: 'Leitor', minutos: 60 },
   { v: 'leitor-sentinela', t: 'Leitor de A Sentinela', seccao: 'sentinela', de: 'fim', quem: 'nomeados' },
+  { v: 'discurso-final', t: 'Discurso final', seccao: 'sentinela', de: 'fim', quem: 'anciaos', aMao: true, visita: true, minutos: 30 },
   { v: 'oracao-final', t: 'Oração final', seccao: 'fecho', quem: 'anciaos' },
   { v: 'audio', t: 'Áudio', seccao: 'equipa', quem: 'cargo', cargo: 'som', equipa: true },
   { v: 'video', t: 'Vídeo', seccao: 'equipa', quem: 'cargo', cargo: 'som', equipa: true },
@@ -56,6 +61,8 @@ export const PAPEIS: Papel[] = [
   { v: 'microfone', t: 'Microfones', seccao: 'equipa', quem: 'cargo', cargo: 'microfones', equipa: true },
   { v: 'indicador', t: 'Indicador', seccao: 'equipa', quem: 'cargo', cargo: 'indicador', equipa: true },
 ]
+/** As que são de alguém da congregação. */
+export const DA_CONGREGACAO = PAPEIS.filter((p) => !p.visita)
 const POR_ID = new Map(PAPEIS.map((p) => [p.v, p]))
 export const papelDe = (v: string): Papel => POR_ID.get(v) ?? { v, t: 'Outra parte', seccao: 'vida', quem: 'anciaos' }
 const SEGUNDOS: Record<string, string | undefined> = regras.partes.segundos

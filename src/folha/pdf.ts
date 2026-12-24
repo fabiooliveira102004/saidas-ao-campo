@@ -11,26 +11,28 @@ export interface DadosPdf { app: 'saidas-ao-campo'; versao: 1; mes: Mes; folha: 
 const CAMPO = PDFName.of('SaidasAoCampo')
 const cor = (hex: string) => rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255)
 
-export async function gerarPdf(comp: Composicao, letras: Letras, titulo: string, dados?: DadosPdf): Promise<Uint8Array> {
+export async function gerarPdf(comp: Composicao | Composicao[], letras: Letras, titulo: string, dados?: DadosPdf): Promise<Uint8Array> {
   const pdf = await PDFDocument.create()
   pdf.registerFontkit(fontkit)
   const normal = await pdf.embedFont(letras.normal, { subset: true })
   const negrito = await pdf.embedFont(letras.negrito, { subset: true })
-  const pagina = pdf.addPage([comp.largura, comp.altura])
-  const H = comp.altura
-  for (const e of comp.elementos) {
-    if (e.t === 'ret') pagina.drawRectangle({ x: e.x, y: H - e.y - e.h, width: e.w, height: e.h, color: cor(e.cor) })
-    else if (e.t === 'texto') {
-      const font: PDFFont = e.negrito ? negrito : normal
-      pagina.drawText(e.txt, { x: e.x, y: H - e.y, size: e.tam, font, color: cor(e.cor) })
-    } else if (e.t === 'traco') {
-      pagina.drawSvgPath(e.d, { x: e.x, y: H - e.y, scale: e.escala, borderColor: cor(e.cor), borderWidth: e.esp, borderLineCap: LineCapStyle.Round })
-    } else {
-      const bytes = Uint8Array.from(atob(e.src.split(',')[1]), (ch) => ch.charCodeAt(0))
-      const img = e.src.startsWith('data:image/png') ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes)
-      const k = Math.min(e.w / img.width, e.h / img.height)
-      const w = img.width * k, h = img.height * k
-      pagina.drawImage(img, { x: e.x + (e.w - w) / 2, y: H - e.y - e.h + (e.h - h) / 2, width: w, height: h })
+  for (const c of Array.isArray(comp) ? comp : [comp]) {
+    const pagina = pdf.addPage([c.largura, c.altura])
+    const H = c.altura
+    for (const e of c.elementos) {
+      if (e.t === 'ret') pagina.drawRectangle({ x: e.x, y: H - e.y - e.h, width: e.w, height: e.h, color: cor(e.cor) })
+      else if (e.t === 'texto') {
+        const font: PDFFont = e.negrito ? negrito : normal
+        pagina.drawText(e.txt, { x: e.x, y: H - e.y, size: e.tam, font, color: cor(e.cor) })
+      } else if (e.t === 'traco') {
+        pagina.drawSvgPath(e.d, { x: e.x, y: H - e.y, scale: e.escala, borderColor: cor(e.cor), borderWidth: e.esp, borderLineCap: LineCapStyle.Round })
+      } else {
+        const bytes = Uint8Array.from(atob(e.src.split(',')[1]), (ch) => ch.charCodeAt(0))
+        const img = e.src.startsWith('data:image/png') ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes)
+        const k = Math.min(e.w / img.width, e.h / img.height)
+        const w = img.width * k, h = img.height * k
+        pagina.drawImage(img, { x: e.x + (e.w - w) / 2, y: H - e.y - e.h + (e.h - h) / 2, width: w, height: h })
+      }
     }
   }
   pdf.setTitle(titulo, { showInWindowTitleBar: true })
