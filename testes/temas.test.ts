@@ -78,6 +78,7 @@ describe('escolher o tema pelo número', () => {
     e.discursos = [{ id: '2026-12-07', orador: 'a', tema: '12. O rio claro', confirmado: true }, { id: '2027-01-11', orador: 'a', tema: '12', confirmado: false }]
     const v = vezesDosTemas(e, '2027-01-02')
     expect(v.get('5')).toEqual({ ultima: '2026-11-01' }); expect(v.get('12')).toEqual({ ultima: '2026-12-13', proxima: '2027-01-17' }); expect(v.get('50')).toBeUndefined()
+    expect(vezesDosTemas(e, '2027-01-02', '2027-01-11').get('12')).toEqual({ ultima: '2026-12-13' })
     expect(temaRepetido(e, '5', '2027-01-04')).toBe('2026-11-01'); expect(temaRepetido(e, '50', '2027-01-04')).toBeUndefined()
   })
   it('uma lista nova muda os títulos e guarda as datas', () => {

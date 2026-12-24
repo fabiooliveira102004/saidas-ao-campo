@@ -110,7 +110,7 @@ function Tema({ m, mudar: por }: { m: Marcado; mudar: (v: string) => void }) {
   const e = useEstado(), tem = m.orador?.temas ?? [], temas = [...tem.filter((t) => !temaRepetido(e, t, m.semana)), ...tem.filter((t) => temaRepetido(e, t, m.semana))], [todos, setTodos] = useState(false), repetido = temaRepetido(e, m.tema ?? '', m.semana), hoje = paraIso(new Date())
   return (
     <div className="o-tema">
-      <CampoTema valor={m.tema ?? ''} mudar={por} />
+      <CampoTema valor={m.tema ?? ''} semana={m.semana} mudar={por} />
       {repetido && <p className="contra"><Icone n="aviso" t={18} />{repetido < m.data ? 'Este discurso já foi feito' : 'Este discurso está marcado'} a {diaEMes(repetido, hoje)}.</p>}
       {temas.length > 0 && <div className="opcoes miudas temas" role="group" aria-label="Discursos que tem">{(todos ? temas : temas.slice(0, TEMAS)).map((t) => { const feito = temaRepetido(e, t, m.semana); return <button type="button" key={t} aria-pressed={t === m.tema} onClick={() => por(t === m.tema ? '' : t)}><span>{t}{feito && <small>{`Ouvido a ${diaEMes(feito, hoje)}`}</small>}</span></button> })}{!todos && temas.length > TEMAS && <button type="button" className="outro" onClick={() => setTodos(true)}>Mais {temas.length - TEMAS}</button>}</div>}
     </div>

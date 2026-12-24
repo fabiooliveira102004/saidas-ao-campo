@@ -78,7 +78,8 @@ describe('quem se convida para o discurso', () => {
   it('no Início aparece o que falta convidar e confirmar', () => {
     const e = comecar(); marcarDiscurso(e, S, { orador: 'a' })
     const l = discursosPorTratar(e, HOJE)
-    expect(l[0]).toMatchObject({ semana: '2026-12-28', ajuda: 'Falta convidar quem o faz', mau: true }); expect(l[1]).toMatchObject({ semana: S, ajuda: 'Orador a ainda não confirmou' })
+    // Vários por convidar são uma linha só, que abre no primeiro.
+    expect(l[0]).toMatchObject({ semana: '2026-12-28', texto: '4 discursos por convidar', ajuda: 'O primeiro é já a 3 de janeiro', mau: true }); expect(l).toHaveLength(2); expect(l[1]).toMatchObject({ semana: S, ajuda: 'Orador a ainda não confirmou' })
     e.oradores = []; expect(discursosPorTratar(e, HOJE)).toEqual([])
   })
   it('o convite leva o dia, a hora e o tema', () => {

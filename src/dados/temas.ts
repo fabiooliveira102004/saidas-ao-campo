@@ -19,8 +19,8 @@ export function procurarTemas(e: Pick<Estado, 'temas'>, t: string): Tema[] {
   return e.temas.filter((x) => simples(escrito(x)).includes(p) || (n && x.id === n && simples(escrito(x)).startsWith(p)))
 }
 
-/** Quando se ouviu cada discurso pela última vez, e quando se vai ouvir. */
-export function vezesDosTemas(e: Estado, hoje: string): Map<string, { ultima?: string; proxima?: string }> {
+/** Quando se ouviu cada discurso pela última vez, e quando se vai ouvir. A semana que se está a tratar não conta. */
+export function vezesDosTemas(e: Estado, hoje: string, menos?: string): Map<string, { ultima?: string; proxima?: string }> {
   const m = new Map<string, { ultima?: string; proxima?: string }>()
   const juntar = (n: string | undefined, d: string) => {
     if (!n) return
@@ -29,7 +29,7 @@ export function vezesDosTemas(e: Estado, hoje: string): Map<string, { ultima?: s
     m.set(n, v)
   }
   for (const t of e.temas) if (t.feito) juntar(t.id, t.feito)
-  for (const f of discursosFeitos(e)) juntar(numeroDoTema(f.tema), f.data)
+  for (const f of discursosFeitos(e)) if (f.semana !== menos) juntar(numeroDoTema(f.tema), f.data)
   return m
 }
 

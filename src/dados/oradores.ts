@@ -141,12 +141,14 @@ export function conviteDe(m: Marcado): string {
 /** O que falta tratar com os oradores, para o Início. Só começa quando a congregação já os tem aqui. */
 export function discursosPorTratar(e: Estado, hoje: string): PorTratar[] {
   if (!e.oradores.length) return []
-  const perto = somarDias(hoje, 14)
-  return proximosDiscursos(e, hoje, 5).filter((m) => !m.naoHa && !m.confirmado && !(m.evento && !m.nome)).flatMap((m): PorTratar[] => {
-    const texto = `Discurso de ${DIAS[diaSemana(m.data)]}, dia ${numeroDia(m.data)}`, mau = m.data <= perto
-    // Nesta semana e na próxima, com o programa feito, o lugar vazio já conta na reunião.
-    if (!m.nome && encontroDe(e, m.semana, 'fim') && m.semana <= somarDias(semanaDe(hoje), 7)) return []
-    if (!m.nome) return [{ semana: m.semana, tipo: 'fim', texto, ajuda: 'Falta convidar quem o faz', mau, discurso: true }]
-    return mau && m.orador ? [{ semana: m.semana, tipo: 'fim', texto, ajuda: `${m.nome} ainda não confirmou`, discurso: true }] : []
-  })
+  const perto = somarDias(hoje, 14), vem = proximosDiscursos(e, hoje, 5).filter((m) => !m.naoHa && !m.confirmado)
+  // Nesta semana e na próxima, com o programa feito, o lugar vazio já conta na reunião.
+  const vazios = vem.filter((m) => !m.nome && !m.evento && !(encontroDe(e, m.semana, 'fim') && m.semana <= somarDias(semanaDe(hoje), 7))), espera = vem.filter((m) => m.orador && m.data <= perto), dia = (m: Marcado) => `Discurso de ${DIAS[diaSemana(m.data)]}, dia ${numeroDia(m.data)}`
+  const linha = (m: Marcado, texto: string, ajuda: string, mau?: boolean): PorTratar => ({ semana: m.semana, tipo: 'fim', texto, ajuda, discurso: true, ...(mau && { mau }) })
+  // Vários por convidar fazem uma linha só, senão enchiam o Início.
+  const [um, ...mais] = vazios
+  return [
+    ...(um ? [mais.length ? linha(um, `${vazios.length} discursos por convidar`, `${um.data <= perto ? 'O primeiro é já' : 'O primeiro é'} a ${diaEMes(um.data, hoje)}`, um.data <= perto) : linha(um, dia(um), 'Falta convidar quem o faz', um.data <= perto)] : []),
+    ...espera.map((m) => linha(m, dia(m), `${m.nome} ainda não confirmou`)),
+  ]
 }

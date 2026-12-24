@@ -389,4 +389,25 @@ public class RegistosTestes(Servidor s)
         var contas = await a.ComConta(s, "adm", "contas");
         Assert.DoesNotContain("900 000 001", (await contas.Trocar()).ToJsonString());
     }
+
+    [Fact]
+    public async Task Os_oradores_e_os_temas_sao_so_de_quem_faz_as_designacoes()
+    {
+        var a = s.NovoAparelho();
+        await a.Criar();
+        (string, string, long, object?) orador = ("orador", "or1", 0, new { nome = "Quem Vem", telefone = "900 000 002", congregacao = "Monte Verde", nota = "segredo-nota" }), discurso = ("discurso", "2026-12-28", 0, new { orador = "or1", tema = "7. Tema segredo", confirmado = true }), tema = ("tema", "7", 0, new { titulo = "Tema segredo" });
+        await a.Trocar(orador, discurso, tema);
+        foreach (var (quem, cargo) in new[] { ("ver", (string?)null), ("adm", "contas") })
+        {
+            var ele = cargo is null ? await a.ComConta(s, quem) : await a.ComConta(s, quem, cargo);
+            var texto = (await ele.Bem(Get, "/meu")).ToJsonString() + (cargo is null ? "" : (await ele.Trocar()).ToJsonString());
+            foreach (var segredo in new[] { "Quem Vem", "900 000 002", "segredo-nota", "Tema segredo" }) Assert.DoesNotContain(segredo, texto, StringComparison.Ordinal);
+        }
+        var faz = await a.ComConta(s, "faz", "designacoes");
+        var tudo = (await faz.Trocar()).ToJsonString();
+        Assert.Contains("900 000 002", tudo); Assert.Contains("Tema segredo", tudo);
+        await faz.Trocar(("tema", "8", 0, new { titulo = "Outro" }));
+        a.Ate = 0;
+        Assert.Contains((await a.Trocar())["novos"]!.AsArray(), r => (string?)r!["tipo"] == "tema" && (string?)r["id"] == "8");
+    }
 }

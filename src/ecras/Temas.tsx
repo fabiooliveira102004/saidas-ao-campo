@@ -10,7 +10,7 @@ import { Icone } from '../ui/Icone'
 
 const SUGESTOES = 6
 
-const useVezes = () => { const e = useEstado(), hoje = paraIso(new Date()); return useMemo(() => { const m = vezesDosTemas(e, hoje); return { m, diz: (n: string | undefined) => { const v = n ? m.get(n) : undefined; return v?.proxima ? `Marcado para ${diaEMes(v.proxima, hoje)}` : v?.ultima ? `Ouvido a ${diaEMes(v.ultima, hoje)}` : '' } } }, [e, hoje]) }
+const useVezes = (menos?: string) => { const e = useEstado(), hoje = paraIso(new Date()); return useMemo(() => { const m = vezesDosTemas(e, hoje, menos); return { m, diz: (n: string | undefined) => { const v = n ? m.get(n) : undefined; return v?.proxima ? `Marcado para ${diaEMes(v.proxima, hoje)}` : v?.ultima ? `Ouvido a ${diaEMes(v.ultima, hoje)}` : '' } } }, [e, hoje, menos]) }
 
 /** Traz os temas do ficheiro da JW Library. É lido aqui no aparelho. */
 export function TrazerTemas({ children }: { children: string }) {
@@ -26,20 +26,20 @@ export function TrazerTemas({ children }: { children: string }) {
   return <EscolherFicheiro aceita=".jwpub,.txt" icone="texto" escolher={(f) => void ler(f)}>{aLer ? 'A ler o ficheiro' : children}</EscolherFicheiro>
 }
 
-function Sugestoes({ l, escolher }: { l: Tema[]; escolher: (t: Tema) => void }) {
-  const { diz } = useVezes()
+function Sugestoes({ l, semana, escolher }: { l: Tema[]; semana?: string; escolher: (t: Tema) => void }) {
+  const { diz } = useVezes(semana)
   // O campo não pode perder o foco antes do toque, senão a lista fechava-se por baixo do dedo.
   return l.length ? <ul className="sugestoes-tema" onPointerDown={(ev) => ev.preventDefault()}>{l.map((t) => <li key={t.id}><button type="button" onClick={() => escolher(t)}><b>{t.id}</b><span>{t.titulo}{diz(t.id) && <small>{diz(t.id)}</small>}</span></button></li>)}</ul> : null
 }
 
 /** O tema de um discurso. Escreve-se o número ou uma palavra e toca-se no certo. */
-export function CampoTema({ valor, mudar: por }: { valor: string; mudar: (v: string) => void }) {
+export function CampoTema({ valor, semana, mudar: por }: { valor: string; semana: string; mudar: (v: string) => void }) {
   const e = useEstado(), [aberto, setAberto] = useState(false), l = aberto && valor.trim() && !e.temas.some((t) => escrito(t) === valor) ? procurarTemas(e, valor).slice(0, SUGESTOES) : []
   return (
     <div className="campo-tema">
       <Campo rotulo="Tema"><input type="text" value={valor} maxLength={210} autoComplete="off" placeholder={e.temas.length ? 'Escreve o número ou uma palavra' : 'Número ou título do discurso'} onFocus={() => setAberto(true)} onChange={(ev) => { setAberto(true); por(ev.target.value) }}
         onBlur={() => { setAberto(false); const v = porExtenso(e, valor); if (v !== valor) por(v) }} onKeyDown={(ev) => { if (ev.key === 'Enter' && l[0]) { ev.preventDefault(); por(escrito(numeroDoTema(valor) === l[0].id ? l[0] : (l.find((t) => t.id === numeroDoTema(valor)) ?? l[0]))) } }} /></Campo>
-      <Sugestoes l={l} escolher={(t) => por(escrito(t))} />
+      <Sugestoes l={l} semana={semana} escolher={(t) => por(escrito(t))} />
     </div>
   )
 }
