@@ -21,7 +21,7 @@ export function DataEvento({ v }: { v: Evento }) {
 
 /** Um evento numa lista curta, como a do Início e a de quem só vê o programa. */
 export function LinhaEvento({ v, hoje, abrir }: { v: Evento; hoje: string; abrir?: () => void }) {
-  const dentro = <><DataEvento v={v} /><span><strong>{v.nome}</strong><small>{maiuscula(dizerQuando(v))}{v.local && `, ${v.local}`}</small><small className="daqui">{daqui(v, hoje)}</small></span></>
+  const dentro = <><DataEvento v={v} /><span><strong>{v.nome}</strong>{v.nota && <small>{v.nota}</small>}<small>{maiuscula(dizerQuando(v))}{v.local && `, ${v.local}`}</small><small className="daqui">{daqui(v, hoje)}</small></span></>
   return <li>{abrir ? <button type="button" onClick={abrir}>{dentro}<Icone n="direita" t={18} /></button> : <div>{dentro}</div>}</li>
 }
 
@@ -39,6 +39,7 @@ export function Eventos() {
         <DataEvento v={v} />
         <span className="do-evento">
           <strong>{v.nome}</strong>
+          {v.nota && <small className="nota-evento">{v.nota}</small>}
           <small>{maiuscula(dizerQuando(v))}{v.local && `, ${v.local}`}</small>
           {oQueFaz(v).length > 0 && <span className="faz">{oQueFaz(v).map((t) => <i key={t}>{t}</i>)}</span>}
           {v.ate >= hoje && <small className={preparar.has(v.id) ? 'daqui chegar' : 'daqui'}>{daqui(v, hoje)}{preparar.has(v.id) ? ', falta preparar' : v.pronto ? ', já preparado' : ''}</small>}
@@ -85,7 +86,7 @@ export function EditarEvento({ id, tipo, dia, fechar }: { id?: string; tipo?: Ti
   const comecar = (t: TipoEvento) => { const x = eventoNovo(t, novoId()); return dia ? mudarInicio(e, x, dia) : x }
   const [v, setV] = useState<Evento | undefined>(() => (guardado ? structuredClone(guardado) : tipo && comecar(tipo)))
   const [tirar, setTirar] = useState(false)
-  const limpo = v && { ...v, nome: v.nome.trim() || costumeDe(v.tipo).t, ...(v.local !== undefined && { local: v.local.trim() || undefined }) }
+  const limpo = v && { ...v, nome: v.nome.trim() || costumeDe(v.tipo).t, ...(v.local !== undefined && { local: v.local.trim() || undefined }), ...(v.nota !== undefined && { nota: v.nota.trim() || undefined }) }
   const mudou = !!limpo && !!limpo.de && !igual(limpo, guardado)
   const previsto = useMemo(() => {
     if (!tirar && !mudou) return []
@@ -120,6 +121,7 @@ export function EditarEvento({ id, tipo, dia, fechar }: { id?: string; tipo?: Ti
       rodape={id ? <Botao tipo="perigo" icone="lixo" onClick={() => setTirar(true)}>Eliminar</Botao> : <Botao tipo="forte" disabled={!v.de || (v.tipo === 'outro' && !v.nome.trim())} onClick={() => { guardar(); fechar() }}>{v.de ? 'Juntar evento' : 'Escolhe o dia'}</Botao>}
     >
       {(v.tipo === 'outro' || v.de) && <Campo rotulo="Nome"><input type="text" maxLength={80} value={v.nome} placeholder="Por exemplo, limpeza do salão" onChange={(ev) => setV({ ...v, nome: ev.target.value })} /></Campo>}
+      {v.de && <Campo rotulo="Nota" ajuda="Se quiseres. Aparece por baixo do nome e toda a gente a vê."><input type="text" maxLength={120} value={v.nota ?? ''} placeholder="Por exemplo, com o superintendente de circuito" onChange={(ev) => setV({ ...v, nota: ev.target.value })} /></Campo>}
       <div className="duas-datas do-evento-datas">
         <CampoData rotulo={varios || c.dias > 1 ? 'Primeiro dia' : 'Dia'} valor={v.de} mudar={(d) => { if (d) setV(mudarInicio(e, v, d)) }} />
         {v.de && (varios || c.dias > 1) && <CampoData rotulo="Último dia" valor={v.ate} min={v.de} mudar={(d) => { if (d) ateDia(d) }} />}

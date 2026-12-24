@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { TODOS_ACESSOS } from './dados/cargos'
 import { podeTudo, useNuvem, type Nuvem } from './dados/nuvem'
 import type { Acesso } from './dados/tipos'
 import type { NomeIcone } from './ui/Icone'
 import { transicao } from './ui/movimento'
 
 type Zona = 'topo' | 'programas' | 'congregacao' | 'calendario' | 'definicoes'
-interface Entrada { v: string; /** O nome diz por si o que lá está. */ t: string; /** Onde há pouco espaço, como em baixo no telemóvel. */ curto?: string; i: NomeIcone; zona: Zona; ajuda: string; /** O lugar no menu do telemóvel e do tablet. Os que não têm ficam em Mais. */ baixo?: number; /** Basta ter um destes acessos. Vêm de acessos.json. */ precisa?: Acesso[]; /** Mexe em todas as listas ao mesmo tempo. */ precisaTudo?: boolean; soComConta?: boolean }
+interface Entrada { v: string; /** O nome diz por si o que lá está. */ t: string; /** Onde há pouco espaço, como em baixo no telemóvel. */ curto?: string; i: NomeIcone; zona: Zona; ajuda: string; /** O lugar no menu do telemóvel e do tablet. Os que não têm ficam em Mais. */ baixo?: number; /** Basta ter um destes acessos. Vêm de acessos.json. */ precisa?: Acesso[]; /** Mexe em todas as listas ao mesmo tempo. */ precisaTudo?: boolean; soComConta?: boolean; /** Toda a gente abre a página, mas só com um destes acessos é que a muda. */ muda?: Acesso[]; /** Quem tem um destes acessos já vê o mesmo numa página completa. */ menosCom?: Acesso[] }
 
 /** As partes do menu, pela ordem em que se veem. A primeira não precisa de título. */
 export const ZONAS: { v: Zona; t: string }[] = [{ v: 'topo', t: '' }, { v: 'programas', t: 'Programas' }, { v: 'congregacao', t: 'Congregação' }, { v: 'calendario', t: 'Calendário' }, { v: 'definicoes', t: 'Definições' }]
@@ -17,13 +18,15 @@ const TODAS = [
   { v: 'inicio', t: 'Início', i: 'inicio', zona: 'topo', baixo: 1, ajuda: 'O que há para tratar' },
   { v: 'designacoes', t: 'As minhas designações', curto: 'Designações', i: 'designacao', zona: 'topo', baixo: 4, ajuda: 'O que te calhou, para aceitar ou recusar', soComConta: true },
   { v: 'programa', t: 'Saídas ao campo', curto: 'Saídas', i: 'programa', zona: 'programas', baixo: 2, ajuda: 'Quem dirige em cada dia do mês, e o PDF', precisa: ['programa'] },
-  { v: 'reunioes', t: 'Reuniões', i: 'reuniao', zona: 'programas', baixo: 3, ajuda: 'O programa de cada semana e quem faz cada parte' },
+  { v: 'reunioes', t: 'Reuniões', i: 'reuniao', zona: 'programas', baixo: 3, ajuda: 'O programa de cada semana e quem faz cada parte', muda: ['designacoes'] },
   { v: 'oradores', t: 'Oradores convidados', curto: 'Oradores', i: 'orador', zona: 'programas', baixo: 6, ajuda: 'Quem vem fazer o discurso público, e quando', precisa: ['designacoes'] },
   { v: 'publico', t: 'Testemunho público', i: 'turno', zona: 'programas', ajuda: 'Turnos com o expositor', precisa: ['servico'] },
   { v: 'escalas', t: 'Outras escalas', i: 'escala', zona: 'programas', ajuda: 'Limpeza, indicadores e o que mais se reparte por todos', precisa: ['escalas'] },
   { v: 'meses', t: 'Programas antigos', i: 'historico', zona: 'programas', ajuda: 'Os meses que já passaram, e trazer PDFs antigos', precisa: ['programa'] },
   { v: 'pessoas', t: 'Pessoas', i: 'pessoas', zona: 'congregacao', baixo: 5, ajuda: 'Toda a gente, os cargos e quando cada um pode', precisa: ['pessoas', 'programa'] },
   { v: 'grupos', t: 'Grupos de serviço', i: 'grupos', zona: 'congregacao', ajuda: 'Quem está em cada grupo, quem cuida dele e as visitas', precisa: ['pessoas', 'servico'] },
+  { v: 'congregacao', t: 'O meu grupo', i: 'grupos', zona: 'congregacao', ajuda: 'Quem cuida do teu grupo e com quem falar sobre cada coisa', soComConta: true, menosCom: ['pessoas', 'servico'] },
+  { v: 'assistencia', t: 'Assistência às reuniões', curto: 'Assistência', i: 'assistencia', zona: 'congregacao', ajuda: 'Quantos estiveram e a média de cada mês', precisa: ['designacoes'] },
   { v: 'territorios', t: 'Territórios', i: 'territorio', zona: 'congregacao', ajuda: 'Quem tem cada um e há quanto tempo', precisa: ['territorios'] },
   { v: 'semana', t: 'Horários e locais', i: 'semana', zona: 'calendario', ajuda: 'Dias, horas e sítios das reuniões e das saídas, e os feriados', precisa: ['programa'] },
   { v: 'eventos', t: 'Assembleias e eventos', i: 'evento', zona: 'calendario', ajuda: 'Assembleias, congresso, Celebração e visitas', precisa: ['programa'] },
@@ -41,10 +44,13 @@ export const ROTAS: readonly Rota[] = TODAS
 
 export const podeVer = (r: Rota, n: Nuvem) => {
   if (r.soComConta && n.ligacao !== 'dentro') return false
+  if (r.menosCom?.some((a) => n.sessao?.eu?.pode.includes(a))) return false
   if (r.precisaTudo) return podeTudo(n)
   if (n.ligacao !== 'dentro' || !r.precisa) return true
   return r.precisa.some((a) => n.sessao?.eu?.pode.includes(a))
 }
+/** As páginas que uma conta com estes acessos abre, além do que toda a gente tem. */
+export const paginasCom = (pode: Acesso[]) => (pode.length ? ROTAS.filter((r) => (r.precisaTudo ? TODOS_ACESSOS.every((a) => pode.includes(a)) : (r.precisa ?? r.muda)?.some((a) => pode.includes(a)))).map((r) => r.t) : [])
 /** No telemóvel cabem cinco em baixo, a contar com Mais. Os que não couberem vão para lá, a começar pelos últimos. */
 export const emBaixo = (n: Nuvem, fone: boolean) => ROTAS.filter((r) => r.baixo && podeVer(r, n)).sort((a, b) => a.baixo! - b.baixo!).slice(0, fone ? 4 : undefined)
 /** O resto, arrumado pelas mesmas zonas do computador. */

@@ -19,7 +19,7 @@ export const cargosPadrao = (): Cargo[] => [
   ...lista('situacao', ['publicador', 'Publicador'], ['nao-batizado', 'Publicador não batizado'], ['pioneiro-auxiliar', 'Pioneiro auxiliar'], ['pioneiro-regular', 'Pioneiro regular'], ['pioneiro-especial', 'Pioneiro especial']),
   ...lista('nomeacao', ['anciao', 'Ancião'], ['servo', 'Servo ministerial']),
   ...lista('funcao',
-    ['superintendente-servico', 'Superintendente de serviço', TODOS_ACESSOS], ['coordenador', 'Coordenador do corpo de anciãos'], ['secretario', 'Secretário'],
+    ['superintendente-servico', 'Superintendente de serviço', TODOS_ACESSOS], ['coordenador', 'Coordenador do corpo de anciãos', ['designacoes']], ['secretario', 'Secretário', ['pessoas']],
     ['superintendente-grupo', 'Superintendente de grupo'], ['ajudante-grupo', 'Ajudante de grupo'],
     ['vida-ministerio', 'Superintendente da reunião Vida e Ministério', ['designacoes']], ['designacoes', 'Responsável pelas designações', ['designacoes']], ['sentinela', 'Dirigente do estudo de A Sentinela'],
     ['territorios', 'Encarregado dos territórios', ['territorios']], ['testemunho-publico', 'Encarregado do testemunho público', ['servico']],

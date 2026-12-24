@@ -110,6 +110,8 @@ export interface Evento {
   ate: string
   hora?: string
   local?: string
+  /** Uma linha por baixo do nome, por exemplo quem vem. */
+  nota?: string
   /** Nesses dias não há saída nenhuma. */
   semSaida: boolean
   /** O que acontece às reuniões dessa semana. "nao" é que não há, e uma data é o dia para onde passa. */
@@ -165,7 +167,7 @@ export interface Grupo { id: string; nome: string; responsavel?: string; ajudant
 export interface Visita { id: string; grupo: string; data: string; feita: boolean }
 
 export interface Entrega { id: string; quem: Nome; saiu: string; voltou?: string }
-export interface Territorio { id: string; numero: string; nome: string; entregas: Entrega[] }
+export interface Territorio { id: string; numero: string; nome: string; /** Palavras que ajudam a escolher, por exemplo Fácil. Quem o leva também as vê. */ etiquetas?: string[]; entregas: Entrega[] }
 
 /** Testemunho público, com expositor. */
 export interface Turno { id: string; data: string; de: string; ate: string; local: string; nomes: Nome[] }
@@ -199,6 +201,8 @@ export interface Escala {
   /** Um por cada pessoa que faz falta, por exemplo Mesa e Microfones. */
   lugares: string[]
   dias: DiaSemana[]
+  /** Reparte-se pelos grupos de serviço de campo em vez de pelas pessoas, como a limpeza. Em `feita` o d é o do grupo. */
+  grupos?: boolean
   /** Segue os dias das reuniões, e muda quando eles mudarem. Nesse caso os dias de cima não contam. */
   reunioes?: boolean
   /** Quem está em cada data, pela ordem dos lugares. */
@@ -237,6 +241,8 @@ export interface Encontro {
   /** Desde que se publica, cada um vê a sua parte e responde. O dia e a hora são os que lhes foram ditos. */
   publicado?: { quando: string; data: string; hora: string; local: string }
 }
+/** Um sítio onde fica um indicador. As reuniões novas trazem um lugar por cada um. */
+export interface Indicador { id: string; nome: string; ordem: number }
 /** O que cada um respondeu sobre a sua parte numa reunião. */
 export interface Aceite { id: string; encontro: string; parte: string; /** 0 é quem faz, 1 é quem ajuda. */ lado: number; pessoa: string; pode: boolean; data?: string }
 /** Alguém de outra congregação que se pode convidar para o discurso público. */
@@ -361,5 +367,6 @@ export interface Estado {
   oradores: Orador[]
   discursos: Discurso[]
   temas: Tema[]
+  indicadores: Indicador[]
   ultimaCopia?: string
 }

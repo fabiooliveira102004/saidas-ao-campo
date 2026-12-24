@@ -18,7 +18,7 @@ export function ContaEu({ nome: dado }: { nome?: string }) {
   const fazer = async (f: () => Promise<void>) => { setErro(''); setAEnviar(true); try { await f() } catch (x) { setErro((x as Error).message) } finally { setAEnviar(false) } }
   return (
     <div className="pagina estreita">
-      <header className="cabeca-pagina"><h1>{nome || 'A minha conta'}</h1><p>{eu.email}, {n.sessao?.congregacao}. {resumoAcesso(eu.pode.filter((a) => a !== 'anciao'))}.</p></header>
+      <header className="cabeca-pagina"><h1>{nome || 'A minha conta'}</h1><p>{eu.email}, {n.sessao?.congregacao}. {resumoAcesso(eu.pode.filter((a) => a !== 'anciao'), 'Vês o que é teu e os programas publicados')}.</p></header>
       {erro && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />{erro}</p>}
       <section className="bloco">
         <h2>Palavra-passe</h2>

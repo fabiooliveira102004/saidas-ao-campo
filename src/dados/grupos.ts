@@ -1,3 +1,4 @@
+import { paraIso } from './calendario'
 import { alternarCargo } from './cargos'
 import { corNumero, type Cor } from './cores'
 import type { Cargo, Estado, Grupo, Pessoa } from './tipos'
@@ -77,13 +78,14 @@ export function trocarCargo(e: Estado, pessoa: string, cargo: Cargo) {
   if (!p.cargos.includes(cargo.id)) { if (g[papel.v] === pessoa) delete g[papel.v] } else if (!g[papel.v]) darPapel(e, g.id, papel.v, pessoa)
 }
 
-/** O grupo acaba. As pessoas passam para outro ou ficam sem grupo. */
-export function acabarGrupo(e: Estado, id: string, para?: string, fichas = true) {
+/** O grupo acaba. As pessoas passam para outro ou ficam sem grupo. Nas escalas dos grupos, o que já passou fica escrito. */
+export function acabarGrupo(e: Estado, id: string, para?: string, fichas = true, escalas = true, hoje = paraIso(new Date())) {
   const g = e.grupos.find((x) => x.id === id)
   if (!g) return
   const gente = pessoasDoGrupo(e, g)
   e.grupos = e.grupos.filter((x) => x.id !== id)
   e.visitas = e.visitas.filter((v) => v.grupo !== id)
+  if (escalas) for (const s of e.escalas) if (s.grupos) for (const [d, l] of Object.entries(s.feita)) s.feita[d] = l.map((n) => (n.d !== id ? n : d < hoje ? { t: g.nome } : {}))
   if (!fichas) return
   for (const p of gente) p.grupo = para
   cargoCerto(e, g.responsavel)

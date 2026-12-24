@@ -45,6 +45,19 @@ describe('quem pode fazer cada parte', () => {
 })
 
 describe('a proposta', () => {
+  it('ninguém fica à porta e no auditório ao mesmo tempo, mesmo que falte gente', () => {
+    const e = congregacao(); for (const p of e.pessoas) if (!['servo0', 'irmao0'].includes(p.id)) p.cargos = p.cargos.filter((c) => c !== 'indicador')
+    e.indicadores = ['Entrada', 'Auditório', 'Rés-do-chão', 'Zoom'].map((nome, ordem) => ({ id: nome, nome, ordem }))
+    const x = feito(e), sao = x.partes.filter((p) => p.papel === 'indicador').map((p) => p.quem.d)
+    expect(sao).toHaveLength(4)
+    expect(sao.filter(Boolean).sort()).toEqual(['irmao0', 'servo0'])
+  })
+  it('as duas orações são de pessoas diferentes, a não ser que só haja uma', () => {
+    const e = congregacao()
+    for (let i = 0; i < 12; i++) for (const tipo of ['meio', 'fim'] as const) { const x = feito(e, semanaMais(i), tipo); expect(quem(x, 'oracao-inicial')).not.toBe(quem(x, 'oracao-final')) }
+    const so = congregacao(); so.pessoas = so.pessoas.filter((p) => !p.cargos.includes('anciao') || p.id === 'anciao0')
+    const x = feito(so); expect([quem(x, 'oracao-inicial'), quem(x, 'oracao-final')]).toEqual(['anciao0', 'anciao0'])
+  })
   it('preenche tudo sem dar duas partes à mesma pessoa', () => {
     const e = congregacao(), { encontro: x, faltam } = propor(e, encontroNovo(e, SEGUNDA, 'meio'))
     expect(faltam).toEqual([])

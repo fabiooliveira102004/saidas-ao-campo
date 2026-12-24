@@ -3,12 +3,15 @@ import { deIso, MESES, novoId, paraIso } from '../dados/calendario'
 import { textoNome } from '../dados/distribuir'
 import { mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
+import { DOS_TERRITORIOS, donoDoCargo } from '../dados/responsavel'
 import { livres, porNumero, situacaoTerritorio } from '../dados/servico'
+import { corDaEtiqueta, etiquetasUsadas, lerLinhaDeTerritorio } from '../dados/territorios'
 import type { Territorio } from '../dados/tipos'
 import { usePode } from '../rotas'
 import { Botao, BotaoIcone, Campo, dizer, Grupo, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { EscolherPessoa } from './EscolherPessoa'
+import { EscolherEtiquetas, EtiquetasDoTerritorio } from './Etiquetas'
 
 const curta = (iso: string) => { const d = deIso(iso); return `${d.getDate()} de ${MESES[d.getMonth()]}${d.getFullYear() === new Date().getFullYear() ? '' : ` de ${d.getFullYear()}`}` }
 const tempo = (n: number) => (n < 1 ? 'desde hoje' : n === 1 ? 'há 1 dia' : n < 31 ? `há ${n} dias` : n < 61 ? 'há 1 mês' : `há ${Math.floor(n / 30.4)} meses`)
@@ -22,22 +25,22 @@ export function Territorios() {
   const [procura, setProcura] = useState('')
   const [entregar, setEntregar] = useState<string>()
   const [aberto, setAberto] = useState<string>()
-  const [novo, setNovo] = useState('')
-  const p = simples(procura)
+  const [novo, setNovo] = useState(''), [etiqueta, setEtiqueta] = useState<string>()
+  const p = simples(procura), etiquetas = etiquetasUsadas(e), so = etiquetas.some((x) => x.t === etiqueta) ? etiqueta : undefined, dono = donoDoCargo(e, DOS_TERRITORIOS)
   const passa = (t: Territorio, f: string) => { const s = situacaoTerritorio(t); return f === 'todos' || (f === 'fora' ? !!s.entrega : f === 'livres' ? !s.entrega : s.parado) }
   const base = filtro === 'livres' ? livres(e) : [...e.territorios].sort(porNumero)
-  const lista = base.filter((t) => passa(t, filtro)).filter((t) => { const s = situacaoTerritorio(t); return !p || simples(`${t.numero} ${t.nome} ${s.entrega ? textoNome(s.entrega.quem, e.pessoas) : ''}`).includes(p) })
+  const lista = base.filter((t) => passa(t, filtro) && (!so || t.etiquetas?.includes(so))).filter((t) => { const s = situacaoTerritorio(t); return !p || simples(`${t.numero} ${t.nome} ${t.etiquetas?.join(' ') ?? ''} ${s.entrega ? textoNome(s.entrega.quem, e.pessoas) : ''}`).includes(p) })
   const criar = () => {
     const linhas = novo.split(/\n|;/).map((x) => x.trim()).filter(Boolean)
     if (!linhas.length) return
-    mudar((x) => { for (const l of linhas) { const m = l.match(/^(\S*\d\S*)[\s.,-]*(.*)$/); x.territorios.push({ id: novoId(), numero: m ? m[1].replace(/[.,-]$/, '') : String(x.territorios.length + 1), nome: m ? m[2] : l, entregas: [] }) } })
+    mudar((x) => { for (const l of linhas) x.territorios.push({ id: novoId(), ...lerLinhaDeTerritorio(l, x.territorios.length + 1), entregas: [] }) })
     setNovo('')
     dizer(linhas.length === 1 ? 'Território junto.' : `${linhas.length} territórios juntos.`, true)
   }
   const receber = (t: Territorio) => { mudar((x) => { for (const y of x.territorios.find((z) => z.id === t.id)!.entregas) if (!y.voltou) y.voltou = hoje }); dizer(`Território ${t.numero} recebido.`, true) }
   return (
     <div className="pagina">
-      <header className="cabeca-pagina"><h1>Territórios</h1><p>Quem tem cada um e desde quando. Ao fim de quatro meses com a mesma pessoa aparece como parado.</p></header>
+      <header className="cabeca-pagina"><h1>Territórios</h1><p>Quem tem cada um e desde quando. Ao fim de quatro meses com a mesma pessoa aparece como parado.{dono && ` Quem trata disto é ${dono.nome}.`}</p></header>
       <form className="juntar dupla" onSubmit={(ev) => { ev.preventDefault(); criar() }}>
         <input type="text" value={novo} placeholder="12 Rua da Escola" aria-label="Número e nome do território" onChange={(ev) => setNovo(ev.target.value)} onPaste={(ev) => { const t = ev.clipboardData.getData('text'); if (/\n/.test(t.trim())) { ev.preventDefault(); setNovo(t.trim().replace(/\r?\n/g, '; ')) } }} />
         <Botao type="submit" icone="mais" disabled={!novo.trim()}>Juntar</Botao>
@@ -46,7 +49,8 @@ export function Territorios() {
       {e.territorios.length > 0 ? (
         <>
           <div className="filtros">
-            <div className="opcoes" role="group" aria-label="Mostrar">{FILTROS.map((f) => <button type="button" key={f.v} aria-pressed={filtro === f.v} onClick={() => setFiltro(f.v)}>{f.t} {e.territorios.filter((t) => passa(t, f.v)).length}</button>)}</div>
+            <div className="opcoes vista estados" role="group" aria-label="Mostrar">{FILTROS.map((f) => <button type="button" key={f.v} aria-pressed={filtro === f.v} onClick={() => setFiltro(f.v)}>{f.t}<small>{e.territorios.filter((t) => passa(t, f.v)).length}</small></button>)}</div>
+            {etiquetas.length > 0 && <div className="opcoes miudas numa-linha" role="group" aria-label="Só com esta etiqueta">{etiquetas.map((x) => <button type="button" key={x.t} data-cor={corDaEtiqueta(x.t)} aria-pressed={x.t === so} onClick={() => setEtiqueta(x.t === so ? undefined : x.t)}>{x.t}<small>{x.n}</small></button>)}</div>}
             {e.territorios.length > 8 && <input type="search" value={procura} placeholder="Procurar" aria-label="Procurar território ou pessoa" onChange={(ev) => setProcura(ev.target.value)} />}
           </div>
           <ul className="lista">
@@ -56,7 +60,7 @@ export function Territorios() {
                 <li key={t.id}>
                   <button type="button" onClick={() => setAberto(t.id)}>
                     <span className="numero">{t.numero}</span>
-                    <span><strong>{t.nome || 'Sem nome'}</strong><small className={s.parado ? 'fora' : ''}>{s.entrega ? `${textoNome(s.entrega.quem, e.pessoas)}, ${tempo(s.dias)}` : s.ultima ? `Livre, voltou ${tempo(s.dias)}` : 'Livre, nunca entregue'}</small></span>
+                    <span><strong>{t.nome || 'Sem nome'}</strong><small className={s.parado ? 'fora' : ''}>{s.entrega ? `${textoNome(s.entrega.quem, e.pessoas)}, ${tempo(s.dias)}` : s.ultima ? `Livre, voltou ${tempo(s.dias)}` : 'Livre, nunca entregue'}</small><EtiquetasDoTerritorio l={t.etiquetas} /></span>
                   </button>
                   {s.entrega ? <Botao onClick={() => receber(t)}>Receber</Botao> : <Botao tipo="forte" onClick={() => setEntregar(t.id)}>Entregar</Botao>}
                 </li>
@@ -86,6 +90,7 @@ function EditarTerritorio({ id, fechar }: { id: string; fechar: () => void }) {
         <Campo rotulo="Número"><input type="text" value={t.numero} onChange={(ev) => alterar((x) => { x.numero = ev.target.value }, 'num')} /></Campo>
         <Campo rotulo="Zona"><input type="text" value={t.nome} onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
       </div>
+      <EscolherEtiquetas t={t} />
       <Grupo rotulo="Entregas">
         {entregas.map((x) => {
           const mexer = (f: (y: typeof x) => void) => alterar((z) => f(z.entregas.find((y) => y.id === x.id)!), x.id)

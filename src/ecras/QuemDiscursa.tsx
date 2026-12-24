@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { maiuscula, minuscula, novoId, paraIso } from '../dados/calendario'
 import { acompanhar, anotarResposta, contexto, porSuplentes, possiveis, razoes } from '../dados/designar'
 import { textoNome } from '../dados/distribuir'
+import { mapaDe } from '../dados/horario'
 import { comIndicacoes, perguntasDe, useIndicacoes, useSaber } from '../dados/indicacoes'
 import { mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
@@ -100,7 +101,7 @@ export function QuemDiscursa({ semana, ver, mudou, fechar, children }: { semana:
 
 /** Abre a conversa com o convite já escrito. Quem o envia é quem está a usar a app. */
 function Convidar({ m }: { m: Marcado }) {
-  const t = conviteDe(m), tel = m.orador?.telefone ?? m.pessoa?.telefone
+  const e = useEstado(), t = conviteDe(m, mapaDe(e, m.local)), tel = m.orador?.telefone ?? m.pessoa?.telefone
   return temWhatsApp(tel)
     ? <a className="botao" href={paraWhatsApp(tel!, t)} target="_blank" rel="noopener noreferrer"><Icone n="mensagem" t={20} />Convidar</a>
     : <Botao icone="copiar" onClick={() => void copiar(t, 'Convite copiado.')}>Copiar convite</Botao>

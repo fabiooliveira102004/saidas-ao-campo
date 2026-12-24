@@ -2,7 +2,7 @@ import { novoId } from './calendario'
 import { TODOS_ACESSOS } from './cargos'
 import { CORES } from './cores'
 import { SAIDAS } from './participa'
-import type { Aceite, Ausencia, Cargo, ConfigFolha, Designacao, Dia, DiaSemana, Discurso, Encontro, Escala, Evento, Grupo, Ida, Limite, Local, Mes, Nome, Opcoes, Orador, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita, Tema } from './tipos'
+import type { Aceite, Ausencia, Cargo, ConfigFolha, Designacao, Dia, DiaSemana, Discurso, Encontro, Escala, Evento, Grupo, Ida, Indicador, Limite, Local, Mes, Nome, Opcoes, Orador, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita, Tema } from './tipos'
 
 /*
  * Tudo o que vem de fora passa por aqui, seja de uma cópia, de um PDF ou do servidor. Cada função aceita qualquer coisa e
@@ -78,9 +78,9 @@ export function lerVisita(x: unknown): Visita | undefined {
   return d && texto(v.grupo) ? { id: id(v.id), grupo: texto(v.grupo), data: d, feita: v.feita === true } : undefined
 }
 export function lerTerritorio(x: unknown): Territorio {
-  const t = objeto(x) ? x : {}
+  const t = objeto(x) ? x : {}, etiquetas = [...new Set(linhas(t.etiquetas, 12).map((l) => curto(l, 24).trim()))].slice(0, 6)
   return {
-    id: id(t.id), numero: curto(t.numero, 20), nome: curto(t.nome),
+    id: id(t.id), numero: curto(t.numero, 20), nome: curto(t.nome), ...(etiquetas.length && { etiquetas }),
     entregas: semVazios(lista(t.entregas).filter(objeto).map((e) => { const saiu = data(e.saiu); return saiu ? { id: id(e.id), quem: lerNome(e.quem), saiu, voltou: data(e.voltou) } : undefined })),
   }
 }
@@ -104,7 +104,7 @@ export function lerEscala(x: unknown): Escala {
   return {
     id: id(s.id), nome: curto(s.nome, 60), lugares: lugares.length ? lugares : [''],
     dias: [...new Set(lista(s.dias))].filter((n) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 6) as Escala['dias'],
-    ...(s.reunioes === true && { reunioes: true }),
+    ...(s.grupos === true && { grupos: true }), ...(s.reunioes === true && { reunioes: true }),
     feita: objeto(s.feita) ? Object.fromEntries(Object.entries(s.feita).filter(([d]) => DATA.test(d)).map(([d, n]) => [d, lista(n).slice(0, 12).map(lerNome)])) : {},
   }
 }
@@ -153,6 +153,10 @@ export function lerOrador(x: unknown): Orador {
     semanas: [1, 2, 3, 4, 5].filter((n) => lista(o.semanas).includes(n)), fora: semVazios(lista(o.fora).map(lerAusencia)).slice(0, 60), ...(data(o.veio) && { veio: texto(o.veio) }), ...(texto(o.nota).trim() && { nota: curto(o.nota, 400) }),
   }
 }
+export function lerIndicador(x: unknown): Indicador {
+  const i = objeto(x) ? x : {}
+  return { id: id(i.id), nome: curto(i.nome, 60), ordem: Math.trunc(Number(i.ordem)) || 0 }
+}
 export function lerTema(x: unknown): Tema | undefined {
   const t = objeto(x) ? x : {}, n = texto(t.id), titulo = curto(t.titulo, 200).trim()
   return /^[1-9]\d{0,2}$/.test(n) && titulo ? { id: n, titulo, ...(data(t.feito) && { feito: texto(t.feito) }) } : undefined
@@ -190,7 +194,7 @@ export function lerEvento(x: unknown): Evento | undefined {
   const reunioes = Object.fromEntries((['meio', 'fim'] as const).flatMap((t) => (r[t] === 'nao' || data(r[t]) ? [[t, texto(r[t])]] : []))), avisar = Math.trunc(Number(v.avisar)) || 0
   return {
     id: id(v.id), tipo: DOS_EVENTOS.find((t) => t === v.tipo) ?? 'outro', nome: curto(v.nome, 80).trim() || 'Evento', de, ate: ate && ate >= de ? ate : de,
-    ...(HORA.test(texto(v.hora)) && { hora: texto(v.hora) }), ...(texto(v.local).trim() && { local: curto(v.local).trim() }),
+    ...(HORA.test(texto(v.hora)) && { hora: texto(v.hora) }), ...(texto(v.local).trim() && { local: curto(v.local).trim() }), ...(texto(v.nota).trim() && { nota: curto(v.nota).trim() }),
     semSaida: v.semSaida === true, ...(Object.keys(reunioes).length && { reunioes }), ...(avisar > 0 && { avisar: Math.min(avisar, 365) }), ...(v.pronto === true && { pronto: true }),
   }
 }

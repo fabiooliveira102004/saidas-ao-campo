@@ -1,3 +1,4 @@
+import type { Contada } from './assistencia'
 import type { Acesso, Dia, Nomeado } from './tipos'
 
 /** Um pedido que o servidor recusou. A mensagem já vem escrita para a pessoa ler. */
@@ -8,8 +9,12 @@ export class SemApi extends ErroDoServidor {}
 export class SemRede extends Error {}
 
 const ESPERA = 75_000
+let aVerComoOutra = false
+/** Quem administra pode ver a app como outra pessoa. O que é dela só se lê, toque-se onde se tocar. */
+export const soLer = (sim: boolean) => { aVerComoOutra = sim }
 
 export async function pedir<T>(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', caminho: string, corpo?: unknown): Promise<T> {
+  if (aVerComoOutra && metodo !== 'GET' && caminho.startsWith('/meu/')) throw new ErroDoServidor(409, 'Estás só a ver como fica. Daqui nada é enviado.')
   let r: Response
   try {
     r = await fetch(`./api${caminho}`, {
@@ -34,6 +39,7 @@ export interface Sessao {
   eu?: { pessoa: string; email: string; pode: (Acesso | Nomeado)[]; temSenha: boolean }
 }
 export interface Conta { pessoa: string; email: string; pode: Acesso[]; convite: boolean; ultimaEntrada: string | null }
+export interface OMeuGrupo { nome: string; ordem: number; superintendente?: string | null; ajudante?: string | null; sou: boolean; /** Só para quem cuida do grupo e para os anciãos. */ pessoas?: string[] | null }
 export interface OMeu {
   pessoa: string
   folha?: unknown
@@ -50,11 +56,17 @@ export interface OMeu {
   /** Os lembretes de que esta pessoa trata, ou de que trata quem tem a responsabilidade dela. */
   lembretes?: unknown[]
   /** Os territórios que esta pessoa tem agora. */
-  territorios?: { numero: string; nome: string; saiu?: string | null }[]
+  territorios?: { numero: string; nome: string; etiquetas?: string[] | null; saiu?: string | null }[]
   /** Onde ficam os sítios dos programas publicados. */
   locais?: { id: string; nome: string; mapa?: string | null; /** Quantas. Pedem-se uma a uma e ficam guardadas no aparelho. */ fotos?: number; versao?: number }[]
   /** O grupo desta pessoa e quem o superintende. A ordem dá a cor. */
-  grupo?: { nome: string; ordem: number; superintendente?: string | null; sou: boolean } | null
+  grupo?: OMeuGrupo | null
+  /** Todos os grupos, com quem lá está. Só chega aos anciãos. */
+  grupos?: OMeuGrupo[] | null
+  /** Quantos estiveram em cada reunião. Só chega aos anciãos. */
+  assistencia?: Contada[] | null
+  /** Com quem se fala sobre cada coisa. */
+  falar?: { sobre: string; nomes: string[] }[]
   /** O que a congregação tem marcado. É de todos, por isso toda a gente vê. */
   eventos?: unknown[]
   /** O feriado do concelho, MM-DD. */

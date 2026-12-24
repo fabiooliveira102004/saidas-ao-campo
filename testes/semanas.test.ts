@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { PDFDocument } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { assistenciaPorMes } from '../src/dados/assistencia'
+import { assistenciaPorAno } from '../src/dados/assistencia'
 import { estadoVazio } from '../src/dados/inicial'
 import { lerEncontro } from '../src/dados/leitores'
 import { lerManual, lerSentinela, paginaDaSemana, porManual, porSentinela, semanaDoTexto } from '../src/dados/manual'
@@ -164,7 +164,7 @@ describe('a assistência', () => {
   it('faz a média de cada mês, à parte para cada reunião', () => {
     const e = congregacao(), por = (semana: string, tipo: 'meio' | 'fim', n?: number) => { e.encontros.push({ ...encontroNovo(e, semana, tipo), ...(n && { assistencia: n }) }) }
     por('2027-01-04', 'meio', 80); por('2027-01-11', 'meio', 91); por('2027-01-18', 'meio'); por('2027-01-04', 'fim', 110); por('2027-01-25', 'fim', 100); por('2027-02-01', 'meio', 70)
-    expect(assistenciaPorMes(e)).toEqual([{ chave: '2027-02', meio: { reunioes: 1, media: 70 }, fim: undefined }, { chave: '2027-01', meio: { reunioes: 2, media: 86 }, fim: { reunioes: 2, media: 105 } }])
+    expect(assistenciaPorAno(e)[0].meses).toEqual([{ chave: '2027-02', meio: { reunioes: 1, media: 70 }, fim: undefined }, { chave: '2027-01', meio: { reunioes: 2, media: 86 }, fim: { reunioes: 2, media: 105 } }])
   })
   it('só aceita números que façam sentido', () => {
     const ler = (assistencia: unknown) => lerEncontro({ semana: HOJE, tipo: 'meio', assistencia })!.assistencia

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { abrirFicheiro, Copias } from './ecras/Copias'
 import { AspetoFolha } from './ecras/AspetoFolha'
+import { PaginaAssistencia } from './ecras/Assistencia'
 import { ContaEu } from './ecras/ContaEu'
 import { PaginaContas } from './ecras/Contas'
 import { AceitarConvite, CriarCongregacao, Entrar } from './ecras/Entrar'
@@ -11,7 +12,7 @@ import { Horario } from './ecras/Horario'
 import { Inicio, Porta } from './ecras/Inicio'
 import { Lembretes } from './ecras/Lembretes'
 import { Meses } from './ecras/Meses'
-import { AsMinhas, grupoDoMeu, Meu, useMeu } from './ecras/Meu'
+import { AsMinhas, grupoDoMeu, Meu, MeuGrupoECongregacao, useMeu, VerComoOutra } from './ecras/Meu'
 import { Oradores } from './ecras/Oradores'
 import { Pessoas } from './ecras/Pessoas'
 import { Programa } from './ecras/Programa'
@@ -24,6 +25,7 @@ import { oMeuGrupo } from './dados/grupos'
 import { eExemplo, estadoExemplo, estadoVazio, regrasPadrao, tarefasPadrao } from './dados/inicial'
 import { desfazer, mudar, refazer, useLoja } from './dados/loja'
 import { editor, podeTudo, sincronizar, soContas, useNuvem, verSessao } from './dados/nuvem'
+import { useVerComo } from './dados/ver-como'
 import { emBaixo, ir, podeVer, ROTAS, useEcra, ZONAS, type Ecra, type Rota } from './rotas'
 import { Botao, BotaoIcone, dizer, EscolherFicheiro, Recado, useLargo } from './ui/base'
 import { Icone } from './ui/Icone'
@@ -37,6 +39,8 @@ const ECRAS: Record<Ecra, ComponentType<DoEcra>> = {
   reunioes: () => <Reunioes />,
   designacoes: () => <AsMinhas />,
   oradores: () => <Oradores />,
+  congregacao: () => <MeuGrupoECongregacao />,
+  assistencia: () => <PaginaAssistencia />,
   conta: () => <ContaEu />,
   contas: () => <PaginaContas />,
   meses: ({ abrirMes }) => <Meses abrir={abrirMes} />,
@@ -49,7 +53,7 @@ const doConvite = () => new URLSearchParams(location.hash.slice(1)).get('convite
 export function App() {
   const n = useNuvem()
   const loja = useLoja()
-  const [convite, setConvite] = useState(doConvite)
+  const [convite, setConvite] = useState(doConvite), comoOutra = useVerComo()
   const [criar, setCriar] = useState(false)
   useEffect(() => {
     const f = () => { const c = doConvite(); if (c) setConvite(c) }
@@ -67,6 +71,7 @@ export function App() {
   if (n.aReceber) return n.estado === 'sem-rede' || n.estado === 'erro'
     ? <main className="entrada"><Marca grande /><h1>Falta trazer o programa</h1><p>{n.estado === 'erro' ? `O servidor não respondeu bem. ${n.erro ?? ''}` : 'Entraste, mas a internet falhou antes de chegar o que está guardado. Assim que voltar, abre.'}</p><Botao tipo="forte" onClick={() => void sincronizar()}>Tentar outra vez</Botao></main>
     : <main className="entrada"><Marca grande /><p>A trazer o programa para este aparelho.</p></main>
+  if (comoOutra && n.ligacao === 'dentro') return <VerComoOutra key={comoOutra.pessoa} quem={comoOutra} />
   return <Trabalho />
 }
 

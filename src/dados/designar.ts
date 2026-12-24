@@ -82,11 +82,15 @@ const LEITOR_ESTUDO = 'leitor-estudo'
 /** Os anciãos fazem falta onde só eles podem estar. Se alguém o faz por costume, diz-se na ficha e deixa de contar. */
 const guardar = (p: Pessoa, papel: string) => (!p.cargos.includes('anciao') || p.faz?.[papel] ? 0 : papel === LEITOR_ESTUDO ? SO_SE_FALTAR : papelDe(papel).equipa ? 90 : 0)
 
+const eOracao = (papel: string) => papel.startsWith('oracao-')
+
 /** Como fica esta pessoa neste lugar. Quanto menor o custo, mais indicada. */
 export function avaliar(c: Contexto, pessoa: Pessoa, parte: Designacao, lado: number): Possivel {
   const { e, x, data } = c, papel = papelDoLado(parte.papel, lado), equipa = !!papelDe(papel).equipa
   const par = nomeEm(parte, 1 - lado).d, companhia = parte.com ? par : undefined
   const ca = postosDe(x).filter((o) => o.nome.d === pessoa.id && !(o.parte.id === parte.id && o.lado === lado))
+  // Ninguém está à porta e no auditório ao mesmo tempo, por isso dois lugares de indicador também chocam.
+  const noutroSitio = junta(papel) && equipa ? ca.find((o) => o.parte.papel === papel) : undefined
   const choca = ca.find((o) => o.parte.id === parte.id || (!junta(papel) && !junta(papelDoLado(o.parte.papel, o.lado))))
   const parceiro = companhia && eAjudante(parte.papel, 1) ? e.pessoas.find((p) => p.id === companhia) : undefined
   // As demonstrações são das irmãs. Quando se põe um irmão à mão, quem o acompanha é outro irmão.
@@ -94,6 +98,7 @@ export function avaliar(c: Contexto, pessoa: Pessoa, parte: Designacao, lado: nu
   const ausente = ausenteEm(pessoa, data), limite = limiteQueImpede(e.limites, pessoa.id, papel, companhia, data)
   const impedido = !pessoa.ativo ? 'Em pausa'
     : ausente ? 'Ausente neste dia'
+      : noutroSitio ? `Já está ${noutroSitio.parte.onde ? `em ${noutroSitio.parte.onde}` : 'noutro sítio'} nesta reunião`
       : choca ? `Já tem ${papelDe(papelDoLado(choca.parte.papel, choca.lado)).t.toLocaleLowerCase('pt')} nesta reunião`
         : limite ? (!limite.id ? SALTAR : limite.tipo === 'par' ? 'Os anciãos pediram para não juntar estas duas pessoas' : 'Os anciãos pediram para não dar esta parte')
           : c.recusou.has(pessoa.id) ? 'Disse que não pode nesta reunião'
@@ -114,6 +119,8 @@ export function avaliar(c: Contexto, pessoa: Pessoa, parte: Designacao, lado: nu
   if (!equipa && x.tipo === 'fim' && l.some((v) => papelDe(v.papel).equipa && v.encontro.startsWith(x.semana))) custo += 150
   // Quem já tem uma parte pode fazer a oração ou ser indicador, mas só quando faz falta.
   if (ca.length) custo += equipa || ca.some((o) => papelDe(o.parte.papel).equipa) ? 260 : 60
+  // As duas orações são de pessoas diferentes, a não ser que não haja mesmo mais ninguém.
+  if (eOracao(papel) && ca.some((o) => eOracao(o.parte.papel))) custo += SO_SE_FALTAR
   if (companhia && l.some((v) => v.com === companhia && Math.abs(diasEntre(v.data, data)) < 120)) custo += 70
   if (parte.papel === 'demonstracao' && l.some((v) => v.papel === papel && v.lado === lado)) custo += 10
   custo += calhas(`${c.semente} ${x.id} ${pessoa.id} ${papel}`) * (c.semente ? 60 : 8)

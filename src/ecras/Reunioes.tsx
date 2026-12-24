@@ -11,18 +11,19 @@ import { veIndicacoes, useNuvem } from '../dados/nuvem'
 import { DA_EQUIPA, PAPEIS, papelDe, podeFazer, SECCOES, sexoDe } from '../dados/papeis'
 import { diaDaReuniao, recadosDaReuniao } from '../dados/recados'
 import { DAS_DESIGNACOES, donoDoCargo } from '../dados/responsavel'
-import { acertarVisita, contasDe, DISCURSO, dizerLado, dizerSemana, encontroDe, encontroNovo, idEncontro, juntarParte, porAcertarVisita, porqueNaoReune, postosDe, quandoReune, recusasDe, respostaEm, semanaDe, type Quando } from '../dados/reunioes'
+import { acertarVisita, contasDe, DISCURSO, dizerLado, dizerSemana, encontroDe, encontroNovo, estadoDaSemana, idEncontro, juntarParte, porAcertarVisita, porqueNaoReune, postosDe, quandoReune, recusasDe, respostaEm, semanaDe, sitiosDosIndicadores, type Quando } from '../dados/reunioes'
 import type { Encontro, Estado, TipoReuniao } from '../dados/tipos'
 import { ir, usePode } from '../rotas'
 import { Abre, AoLado, Botao, BotaoIcone, dizer, Janela, largarPaineis, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { parado, transicao } from '../ui/movimento'
-import { Assistencia, MediasAssistencia } from './Assistencia'
+import { Assistencia } from './Assistencia'
 import { Avisar, AvisarReuniao } from './AvisarReuniao'
 import { EscolherCantico } from './EscolherCantico'
 import { EditarParte, EscolherParte } from './EscolherParte'
 import { EscolherPessoa } from './EscolherPessoa'
 import { Equipa } from './Equipa'
+import { SitiosDosIndicadores } from './Indicadores'
 import { IrmaosIrmas } from './IrmaosIrmas'
 import { Limites, nomeDoPapel } from './Limites'
 import { useMeu } from './Meu'
@@ -59,14 +60,16 @@ export function ondeComecar(quando: (semana: string, tipo: TipoReuniao) => strin
   return { semana: esta, aba: 'meio' }
 }
 
-export function SemanaEAbas({ semana, aba, mudar: ir, quando, saidas = true, porPublicar }: { semana: string; aba: Aba; mudar: (s: string, a: Aba) => void; quando: (t: TipoReuniao) => Pick<Quando, 'data' | 'hora'> | undefined; saidas?: boolean; /** Para quem só vê, falta publicar em vez de não haver. */ porPublicar?: boolean }) {
-  const esta = semanaDe(paraIso(new Date()))
+export function SemanaEAbas({ semana, aba, mudar: ir, quando, saidas = true, porPublicar, semanas }: { semana: string; aba: Aba; mudar: (s: string, a: Aba) => void; quando: (t: TipoReuniao) => Pick<Quando, 'data' | 'hora'> | undefined; saidas?: boolean; /** Para quem só vê, falta publicar em vez de não haver. */ porPublicar?: boolean; /** As semanas para escolher de uma vez, com o que se sabe de cada uma. */ semanas: { v: string; t?: string }[] }) {
+  const esta = semanaDe(paraIso(new Date())), lista = (semanas.some((s) => s.v === semana) ? semanas : [...semanas, { v: semana }]).sort((a, b) => a.v.localeCompare(b.v))
   const andar = (n: number) => void transicao(() => ir(somarDias(semana, n * 7), aba), n > 0 ? 'frente' : 'tras')
   return (
     <>
       <div className="mudar-semana">
         <BotaoIcone icone="esquerda" rotulo="Semana anterior" onClick={() => andar(-1)} />
-        <h1>{dizerSemana(semana)}</h1>
+        <h1 className="escolher-semana"><span>{dizerSemana(semana)}</span><Icone n="baixo" t={20} />
+          <select aria-label="Escolher outra semana" value={semana} onChange={(ev) => { const s = ev.target.value; void transicao(() => ir(s, aba), s > semana ? 'frente' : 'tras') }}>{lista.map((s) => <option key={s.v} value={s.v}>{[dizerSemana(s.v), s.v === esta && 'esta semana', s.t].filter(Boolean).join(', ')}</option>)}</select>
+        </h1>
         <BotaoIcone icone="direita" rotulo="Semana seguinte" onClick={() => andar(1)} />
         {semana !== esta && <Botao tipo="leve" onClick={() => transicao(() => ir(esta, aba), semana < esta ? 'frente' : 'tras')}>Esta semana</Botao>}
       </div>
@@ -79,7 +82,9 @@ export function SemanaEAbas({ semana, aba, mudar: ir, quando, saidas = true, por
   )
 }
 
-type Aberta = 'evitar' | 'enviar' | 'colar' | 'juntar' | 'sexo' | 'equipa' | 'limites' | 'responsavel' | 'publicar' | 'varias' | 'quadro' | 'assistencia'
+type Aberta = 'evitar' | 'enviar' | 'colar' | 'juntar' | 'sexo' | 'equipa' | 'limites' | 'responsavel' | 'publicar' | 'varias' | 'quadro' | 'indicadores'
+
+const PARA_TRAS = 8, PARA_A_FRENTE = 27
 
 function Fazer() {
   const e = useIndicacoes(useEstado()), n = useNuvem(), comIndic = veIndicacoes(n), veSaidas = usePode('programa'), podePessoas = usePode('pessoas')
@@ -90,6 +95,7 @@ function Fazer() {
   const tipo: TipoReuniao = aba === 'fim' ? 'fim' : 'meio', x = aba === 'saidas' ? undefined : encontroDe(e, semana, tipo), q = quandoReune(e, semana, tipo)
   useSaber(e, x, x ? perguntasDaReuniao(x) : [])
   const quando = x?.publicado ?? q, link = n.ligacao === 'dentro' ? `${location.origin}${location.pathname}#designacoes` : undefined
+  const semanas = useMemo(() => { const esta = semanaDe(paraIso(new Date())); return Array.from({ length: PARA_TRAS + PARA_A_FRENTE }, (_, i) => { const v = somarDias(esta, (i - PARA_TRAS) * 7); const t = estadoDaSemana(e, v); return { v, t: v < esta && t !== 'publicada' ? '' : t } }) }, [e])
   const nomes = useMemo(() => e.pessoas.filter((p) => p.ativo).map((p) => p.nome), [e.pessoas])
   useEffect(() => { pedida = undefined }, [])
   useEffect(() => { setLugar(undefined); setCantico(undefined); setPiscar([]); saltar() }, [semana, aba]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -155,7 +161,7 @@ function Fazer() {
       {!x && semSexo.length > 0 && aba === 'meio' && <SemSexo n={semSexo.length} abrir={() => setAberta('sexo')} />}
       {!x && semGente.length > 0 && <SemEquipa quais={semGente} abrir={() => setAberta('equipa')} />}
       {x && contas && <>
-        {quando && quando.data <= paraIso(new Date()) && <Assistencia key={x.id} valor={x.assistencia} guardar={(v) => alterar((y) => { if (v) y.assistencia = v; else delete y.assistencia })} verMeses={() => setAberta('assistencia')} />}
+        {quando && quando.data <= paraIso(new Date()) && <Assistencia key={x.id} valor={x.assistencia} guardar={(v) => alterar((y) => { if (v) y.assistencia = v; else delete y.assistencia })} />}
         <section>
           <h2>{contas.vazios ? (contas.vazios === 1 ? 'Falta 1 nome' : `Faltam ${contas.vazios} nomes`) : !x.publicado ? 'Está completa' : contas.recusados ? 'Há quem não possa' : contas.espera ? (contas.espera === 1 ? 'Falta 1 resposta' : `Faltam ${contas.espera} respostas`) : 'Todos aceitaram'}</h2>
           <Barra c={contas} publicada={!!x.publicado} />
@@ -188,7 +194,7 @@ function Fazer() {
         <ul className="acoes-lista">
           <li><button type="button" onClick={() => setAberta('varias')}><Icone n="copias" /><span>Fazer várias semanas<small>As próximas 4, 8 ou 12 de uma vez</small></span></button></li>
           <li><button type="button" onClick={() => setAberta('quadro')}><Icone n="imprimir" /><span>Folha para o quadro<small>Um PDF para imprimir e afixar</small></span></button></li>
-          {e.encontros.some((y) => y.assistencia) && <li><button type="button" onClick={() => setAberta('assistencia')}><Icone n="pessoas" /><span>Assistência<small>A média de cada mês</small></span></button></li>}
+          <li><button type="button" onClick={() => setAberta('indicadores')}><Icone n="porta" /><span>Onde ficam os indicadores<small>{sitiosDosIndicadores(e).map((s) => s.nome).join(', ')}</small></span></button></li>
         </ul>
       </section>
       {x && <>
@@ -213,7 +219,7 @@ function Fazer() {
       <div className={`com-resumo ${aba === 'saidas' ? 'sozinho' : ''}`}>
         <div className="lado-reuniao">
           <p className="nome-pagina">Reuniões da semana</p>
-          <SemanaEAbas semana={semana} aba={aba} mudar={mudarOnde} quando={(t) => encontroDe(e, semana, t)?.publicado ?? quandoReune(e, semana, t)} saidas={veSaidas} />
+          <SemanaEAbas semana={semana} aba={aba} mudar={mudarOnde} quando={(t) => encontroDe(e, semana, t)?.publicado ?? quandoReune(e, semana, t)} saidas={veSaidas} semanas={semanas} />
           {aba === 'saidas' ? <SaidasDaSemana dias={Object.values(e.meses).flatMap((m) => m.dias).filter((d) => d.data >= semana && d.data <= somarDias(semana, 6))} pessoas={e.pessoas} concelho={e.opcoes.feriado} abrir={() => ir('programa')} />
             : x ? (
               <div className="folha-reuniao" key={x.id}>
@@ -244,7 +250,7 @@ function Fazer() {
       {x && aberta === 'enviar' && <AvisarReuniao x={x} sub={quando ? maiuscula(diaDaReuniao(quando.data)) : ''} link={link} fechar={() => setAberta(undefined)} />}
       {x && aberta === 'colar' && <Colar tem={x} usar={usarTexto} fechar={() => setAberta(undefined)} />}
       {aberta === 'varias' && <VariasSemanas abrir={(r) => { setAberta(undefined); mudarOnde(r.semana, r.tipo) }} fechar={() => setAberta(undefined)} />}
-      {aberta === 'assistencia' && <MediasAssistencia fechar={() => setAberta(undefined)} />}
+      {aberta === 'indicadores' && <SitiosDosIndicadores fechar={() => setAberta(undefined)} />}
       {aberta === 'quadro' && <Quadro fechar={() => setAberta(undefined)} />}
       {x && aberta === 'juntar' && <Juntar tipo={x.tipo} escolher={(papel) => { let l: Lugar | undefined; alterar((y, est) => { l = { parte: juntarParte(y, papel).id, lado: 0 }; if (papel === DISCURSO && discursoDe(est, y.semana)) acertarDiscurso(est, y.semana) }); setAberta(undefined); if (l) { mostrar([l]); setLugar(l) } }} fechar={() => setAberta(undefined)} />}
       {x && aberta === 'publicar' && <Janela titulo="Publicar assim" sub={q ? maiuscula(diaDaReuniao(q.data)) : ''} fim={null} fechar={() => setAberta(undefined)} rodape={<><Botao tipo="leve" onClick={() => setAberta(undefined)}>Voltar</Botao><Botao tipo="forte" icone="publicar" onClick={publicar}>Publicar assim</Botao></>}>

@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { pedir, type Conta } from '../dados/api'
 import { ACESSOS, acessoSugerido } from '../dados/cargos'
 import { estadoAtual, useEstado } from '../dados/loja'
-import { sincronizar, soContas, useNuvem } from '../dados/nuvem'
+import { podeTudo, sincronizar, soContas, useNuvem } from '../dados/nuvem'
 import { simples } from '../dados/nomes'
-import type { Acesso, Pessoa } from '../dados/tipos'
+import type { Acesso, Estado, Pessoa } from '../dados/tipos'
+import { verComo } from '../dados/ver-como'
 import { podePartilharTexto, partilharTexto } from '../folha/exportar'
+import { paginasCom } from '../rotas'
 import { Botao, Campo, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
@@ -27,17 +29,20 @@ export function useContas(ligado: boolean): { contas?: Conta[]; falhou: boolean 
 export const esquecerContas = () => { guardadas = undefined }
 
 /** Os três casos do costume. O resto escolhe-se um a um. */
-const PERFIS: { v: string; t: string; pode: Acesso[] }[] = [{ v: 'ver', t: 'Só ver o programa', pode: [] }, { v: 'contas', t: 'Só gerir as contas', pode: ['contas'] }, { v: 'tudo', t: 'Administrador', pode: ACESSOS.map((a) => a.v) }]
+const PERFIS: { v: string; t: string; pode: Acesso[] }[] = [{ v: 'ver', t: 'Ver o que é seu', pode: [] }, { v: 'contas', t: 'Só gerir as contas', pode: ['contas'] }, { v: 'tudo', t: 'Administrador', pode: ACESSOS.map((a) => a.v) }]
 const mesmos = (a: Acesso[], b: Acesso[]) => [...a].sort().join() === [...b].sort().join()
 
-export const resumoAcesso = (pode: Acesso[]) => (pode.length === ACESSOS.length ? 'Administrador, vê e trata de tudo' : mesmos(pode, ['contas']) ? 'Só gere as contas e vê os nomes' : pode.length ? ACESSOS.filter((a) => pode.includes(a.v)).map((a) => a.t).join(', ') : 'Só vê os programas publicados')
+export const resumoAcesso = (pode: Acesso[], semNenhum = 'Vê o que é seu e os programas publicados') => (pode.length === ACESSOS.length ? 'Administrador, vê e trata de tudo' : mesmos(pode, ['contas']) ? 'Só gere as contas e vê os nomes' : pode.length ? ACESSOS.filter((a) => pode.includes(a.v)).map((a) => a.t).join(', ') : semNenhum)
+/** Quem não trata de nada pode ver mais do que os outros, pela nomeação ou por cuidar de um grupo. */
+const oQueVe = (e: Estado, p: Pessoa) => (p.cargos.includes('anciao') ? 'Vê o que é seu e, por ser ancião, todos os grupos e a assistência' : e.grupos.some((g) => g.responsavel === p.id || g.ajudante === p.id) ? 'Vê o que é seu e quem está no grupo de que cuida' : undefined)
 const enderecoConvite = (t: string) => `${location.origin}${location.pathname}#convite=${t}`
 
 export function EscolherAcesso({ pode, mudar }: { pode: Acesso[]; mudar: (p: Acesso[]) => void }) {
   return (
-    <Grupo rotulo="O que pode fazer na app" ajuda="Toda a gente vê os programas publicados e as suas saídas, e diz quando não pode.">
+    <Grupo rotulo="O que pode fazer na app" ajuda="Toda a gente vê o que é seu e os programas publicados. Isto é só para quem trata de alguma coisa.">
       <Opcoes rotulo="O que pode fazer" opcoes={PERFIS.map((p) => ({ v: p.v, t: p.t }))} ativas={PERFIS.filter((p) => mesmos(p.pode, pode)).map((p) => p.v)} escolher={(v) => mudar([...PERFIS.find((p) => p.v === v)!.pode])} />
       {ACESSOS.map((a) => <Interruptor key={a.v} rotulo={a.t} ajuda={a.ajuda} valor={pode.includes(a.v)} mudar={(v) => mudar(v ? [...pode, a.v] : pode.filter((x) => x !== a.v))} />)}
+      {pode.length > 0 && <div className="paginas-que-ve"><h3>Além do que é seu, abre</h3><p>{paginasCom(pode).map((t) => <i key={t}>{t}</i>)}</p></div>}
     </Grupo>
   )
 }
@@ -100,6 +105,7 @@ function Formulario({ pessoa, conta, outras, porGuardar }: { pessoa: Pessoa; con
       {semPrograma && <p className="faixa falta"><Icone n="aviso" t={20} />Assim ninguém fica a fazer o programa. Dá primeiro esse acesso a outra pessoa, e espera que ela entre.</p>}
       {erro && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />{erro}</p>}
       {(conta || email.trim()) && mudou && <Botao tipo="forte" disabled={aEnviar || !email.trim()} onClick={guardar}>{aEnviar ? 'A guardar' : conta ? 'Guardar a conta' : 'Criar a conta'}</Botao>}
+      {podeTudo(n) && !souEu && !pendente && <Botao tipo="leve" icone="conta" onClick={() => verComo({ pessoa: pessoa.id, nome: pessoa.nome, paginas: paginasCom(conta?.pode ?? []) })}>Ver a app como esta pessoa</Botao>}
       {convite && texto && (
         <div className="convite-feito" role="status">
           <strong>{conta?.ultimaEntrada ? 'Link novo pronto' : 'Conta criada'}</strong>
@@ -131,22 +137,42 @@ function JanelaConta({ pessoa, fechar }: { pessoa: Pessoa; fechar: () => void })
   return <Janela titulo={pessoa.nome || 'Pessoa'} fechar={fechar} antes={async () => (porGuardar.current ? porGuardar.current() : true)}><ContaDaPessoa pessoa={pessoa} porGuardar={porGuardar} /></Janela>
 }
 
+const TODOS_VEEM = ['As suas designações, para aceitar ou recusar', 'As reuniões, as saídas e os eventos já publicados', 'O seu grupo, quem cuida dele e com quem falar', 'Os territórios que tem e as datas em que vai estar fora']
+/** As regras são do servidor. Isto é para quem dá os acessos as ter à vista. */
+function OQueCadaUmVe({ fechar }: { fechar: () => void }) {
+  const l = [
+    { q: 'Toda a gente', s: 'Publicadores, não batizados, pioneiros e servos ministeriais', v: TODOS_VEEM },
+    { q: 'Quem cuida de um grupo', s: 'O superintendente e o ajudante', v: ['O mesmo, e quem está no seu grupo'] },
+    { q: 'Anciãos', s: 'Pela nomeação que têm na ficha', v: ['O mesmo, e quem está em cada grupo', 'A assistência às reuniões'] },
+  ]
+  return (
+    <Janela titulo="O que cada um vê" sub="Cada um só recebe no telemóvel o que é para si." fechar={fechar}>
+      <ul className="quem-ve">
+        {l.map((x) => <li key={x.q}><h3>{x.q}<small>{x.s}</small></h3><ul>{x.v.map((t) => <li key={t}>{t}</li>)}</ul></li>)}
+        <li><h3>Quem trata de alguma coisa<small>O mesmo, e só as páginas disso</small></h3><dl>{ACESSOS.filter((a) => a.v !== 'contas').map((a) => <div key={a.v}><dt>{a.t}</dt><dd>{paginasCom([a.v]).join(', ')}</dd></div>)}</dl></li>
+        <li><h3>Administrador<small>Quem tem tudo ligado</small></h3><ul><li>Vê e muda tudo</li></ul></li>
+      </ul>
+      <p className="faixa aviso-leve"><Icone n="cadeado" t={20} /><span>Quem não trata de nada nunca recebe telefones, emails, cargos dos outros, quem está fora nem quem recusou. Os telefones só chegam a quem trata das pessoas, das saídas ou das designações. As indicações sobre pessoas são só para anciãos com o acesso Tratar das pessoas ou Fazer as designações, e para quem administra.</span></p>
+    </Janela>
+  )
+}
+
 /** Quem tem conta e o que cada um pode fazer. Serve a quem administra sem ver os cargos nem o programa. */
 export function PaginaContas() {
   const e = useEstado(), n = useNuvem()
   const { contas, falhou } = useContas(true)
   const [aberta, setAberta] = useState<string>()
-  const [procura, setProcura] = useState('')
+  const [procura, setProcura] = useState(''), [regras, setRegras] = useState(false)
   const pessoas = [...e.pessoas].sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), contaDe = (id: string) => contas?.find((c) => c.pessoa === id)
   const com = pessoas.filter((p) => contaDe(p.id)), sem = pessoas.filter((p) => !contaDe(p.id)), achadas = sem.filter((p) => simples(p.nome).includes(simples(procura)))
   const pessoa = e.pessoas.find((p) => p.id === aberta)
   const linha = (p: Pessoa) => {
     const c = contaDe(p.id)
-    return <li key={p.id}><button type="button" onClick={() => setAberta(p.id)}><span><strong>{p.nome || 'Sem nome'}</strong>{c && <small>{resumoAcesso(c.pode)}</small>}{c && !c.ultimaEntrada && <small className="fora">{c.convite ? 'Ainda não entrou' : 'O convite passou do prazo'}</small>}</span><Icone n="direita" t={18} /></button></li>
+    return <li key={p.id}><button type="button" onClick={() => setAberta(p.id)}><span><strong>{p.nome || 'Sem nome'}</strong>{c && <small>{resumoAcesso(c.pode, oQueVe(e, p))}</small>}{c && !c.ultimaEntrada && <small className="fora">{c.convite ? 'Ainda não entrou' : 'O convite passou do prazo'}</small>}</span><Icone n="direita" t={18} /></button></li>
   }
   return (
     <div className="pagina estreita contas">
-      <header className="cabeca-pagina"><h1>Contas e acessos</h1><p>{soContas(n) ? 'Dás e tiras acessos, e das outras pessoas só vês o nome.' : 'Quem entra na app e o que pode fazer.'}</p></header>
+      <header className="cabeca-pagina"><h1>Contas e acessos</h1><p>{soContas(n) ? 'Dás e tiras acessos, e das outras pessoas só vês o nome.' : 'Quem entra na app e o que pode fazer.'}</p><Botao tipo="leve" icone="porque" onClick={() => setRegras(true)}>O que cada um vê</Botao></header>
       {falhou && !contas ? <p className="faixa falta"><Icone n="semrede" t={20} />Sem ligação ao servidor. As contas aparecem quando houver internet.</p> : !contas ? <p className="nada">A abrir.</p> : (
         <>
           {contas.filter((c) => c.pode.includes('contas') && c.ultimaEntrada).length === 1 && <p className="faixa aviso-leve"><Icone n="chave" t={20} /><span>Só uma pessoa que já entrou gere as contas. Se essa palavra-passe se perder, ninguém consegue fazer uma nova. Dá esse acesso a mais alguém de confiança.</span></p>}
@@ -158,6 +184,7 @@ export function PaginaContas() {
           </section>
         </>
       )}
+      {regras && <OQueCadaUmVe fechar={() => setRegras(false)} />}
       {pessoa && <JanelaConta pessoa={pessoa} fechar={() => setAberta(undefined)} />}
     </div>
   )

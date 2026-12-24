@@ -15,8 +15,8 @@ public static class Acessos
     /// <summary>Não é uma claim e ninguém o pode dar a uma conta. Têm-no os anciãos, pela nomeação que está na ficha, e quem administra as contas.</summary>
     public const string Anciao = "anciao";
 
-    /// <summary>SoNome é de quem precisa de saber que a pessoa existe e mais nada.</summary>
-    private sealed record Regra(string[] Ler, string[] Escrever, string[]? SoNome);
+    /// <summary>SoNome é de quem precisa de saber que a pessoa existe e mais nada. Campos são os que não chegam a todos os que leem o registo.</summary>
+    private sealed record Regra(string[] Ler, string[] Escrever, string[]? SoNome, Dictionary<string, string[]>? Campos);
     private sealed record Partes(string[] Juntam, Dictionary<string, string> Segundos);
     private sealed record Ficheiro(int Formato, Dictionary<string, JsonElement> Acessos, Dictionary<string, JsonElement> Nomeados, Partes Partes, Dictionary<string, Regra> Registos);
 
@@ -35,7 +35,9 @@ public static class Acessos
         var lido = JsonSerializer.Deserialize<Ficheiro>(f, JsonSerializerOptions.Web)!;
         // Um nome mal escrito fechava ou abria uma porta sem ninguém dar por isso. Assim o servidor nem arranca.
         foreach (var (tipo, r) in lido.Registos)
-            if (tipo.Length > 20 || r.Escrever.Length == 0 || r.Ler.Concat(r.Escrever).Concat(r.SoNome ?? []).Any(a => !lido.Acessos.ContainsKey(a) && !lido.Nomeados.ContainsKey(a)) || r.Escrever.Except(r.Ler).Any())
+            if (tipo.Length > 20 || r.Escrever.Length == 0 || r.Ler.Concat(r.Escrever).Concat(r.SoNome ?? []).Concat(r.Campos?.Values.SelectMany(c => c) ?? []).Any(a => !lido.Acessos.ContainsKey(a) && !lido.Nomeados.ContainsKey(a)) || r.Escrever.Except(r.Ler).Any()
+                // Quem escreve tem de ver tudo, senão ao gravar apagava o que não vê.
+                || r.Campos?.Values.Any(c => r.Escrever.Except(c).Any()) is true)
                 throw new InvalidOperationException($"O registo {tipo} está mal no acessos.json.");
         return lido;
     }
@@ -46,11 +48,14 @@ public static class Acessos
 
     private static bool SoNome(Regra r, IReadOnlyCollection<string> pode) => r.SoNome is { } s && s.Any(pode.Contains) && !r.Ler.Any(pode.Contains);
 
-    /// <summary>O registo como esta conta o pode ver. Quem só administra as contas recebe o nome e nem sabe que falta o resto.</summary>
+    /// <summary>O registo como esta conta o pode ver. Quem só administra as contas recebe o nome e nem sabe que falta o resto. Quem trata só dos territórios não recebe os telefones.</summary>
     public static JsonNode? Mostrar(string tipo, string? dados, IReadOnlyCollection<string> pode)
     {
         if (dados is null) return null;
         var n = JsonNode.Parse(dados);
-        return SoNome(Lido.Registos[tipo], pode) ? new JsonObject { ["nome"] = (n as JsonObject)?["nome"]?.DeepClone() } : n;
+        var r = Lido.Registos[tipo];
+        if (SoNome(r, pode)) return new JsonObject { ["nome"] = (n as JsonObject)?["nome"]?.DeepClone() };
+        if (n is JsonObject o) foreach (var (campo, quem) in r.Campos ?? []) if (!quem.Any(pode.Contains)) o.Remove(campo);
+        return n;
     }
 }

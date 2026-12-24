@@ -163,7 +163,7 @@ function EscolherPapel({ grupo, papel, fechar }: { grupo: string; papel: Papel; 
 
 function EditarGrupo({ id, fechar, por }: { id: string; fechar: () => void; por: () => void }) {
   const e = useEstado()
-  const podePessoas = usePode('pessoas'), podeServico = usePode('servico'), podePrograma = usePode('programa')
+  const podePessoas = usePode('pessoas'), podeServico = usePode('servico'), podePrograma = usePode('programa'), podeEscalas = usePode('escalas')
   const hoje = paraIso(new Date()), sitios = casas(e, hoje), minhas = casaDoGrupo(e, id, hoje)
   const [escolher, setEscolher] = useState<Papel>()
   const [aAcabar, setAAcabar] = useState(false), [ficha, setFicha] = useState<string>()
@@ -173,7 +173,7 @@ function EditarGrupo({ id, fechar, por }: { id: string; fechar: () => void; por:
   const gente = pessoasDoGrupo(e, g), outros = gruposPorOrdem(e).filter((x) => x.id !== id)
   const visitas = e.visitas.filter((v) => v.grupo === id).sort((a, b) => b.data.localeCompare(a.data))
   const nome = (x?: string) => e.pessoas.find((p) => p.id === x)?.nome
-  const acabar = (para?: string) => { const n = gente.length; mudar((x) => acabarGrupo(x, id, para, podePessoas)); dizer(para && n ? `${g.nome} apagado. ${n === 1 ? 'A pessoa passou' : `As ${n} pessoas passaram`} para ${e.grupos.find((x) => x.id === para)!.nome}.` : `${g.nome} apagado.`, true); fechar() }
+  const acabar = (para?: string) => { const n = gente.length; mudar((x) => acabarGrupo(x, id, para, podePessoas, podeEscalas)); dizer(para && n ? `${g.nome} apagado. ${n === 1 ? 'A pessoa passou' : `As ${n} pessoas passaram`} para ${e.grupos.find((x) => x.id === para)!.nome}.` : `${g.nome} apagado.`, true); fechar() }
   return (
     <Janela titulo={g.nome || 'Grupo'} sub={gente.length ? pessoas(gente.length) : undefined} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => (gente.length && podePessoas && outros.length ? setAAcabar(true) : acabar())}>Apagar grupo</Botao>}>
       <Campo rotulo="Nome"><input type="text" value={g.nome} onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>

@@ -5,6 +5,7 @@ import { textoNome } from '../dados/distribuir'
 import { lerEncontro } from '../dados/leitores'
 import { novaPessoa } from '../dados/pessoas'
 import { diaDaReuniao } from '../dados/recados'
+import { semanaDe } from '../dados/reunioes'
 import type { Dia, Encontro, Pessoa } from '../dados/tipos'
 import { Botao } from '../ui/base'
 import { Icone } from '../ui/Icone'
@@ -21,7 +22,7 @@ export function VerReunioes({ meu }: { meu: OMeu }) {
   const [{ semana, aba }, setOnde] = useState(() => ondeComecar((s, t) => de(s, t)?.publicado?.data)), x = aba === 'saidas' ? undefined : de(semana, aba), q = x?.publicado
   return (
     <div className="ver-reunioes">
-      <SemanaEAbas semana={semana} aba={aba} mudar={(s, a) => setOnde({ semana: s, aba: a })} quando={(t) => de(semana, t)?.publicado} porPublicar />
+      <SemanaEAbas semana={semana} aba={aba} mudar={(s, a) => setOnde({ semana: s, aba: a })} quando={(t) => de(semana, t)?.publicado} porPublicar semanas={[...new Set([semanaDe(paraIso(new Date())), ...l.map((y) => y.semana)])].map((v) => ({ v }))} />
       {aba === 'saidas' ? <SaidasDaSemana dias={meu.meses.flatMap((m) => m.dias).filter((d) => d.data >= semana && d.data <= somarDias(semana, 6))} pessoas={pessoas} concelho={meu.concelho ?? undefined} eu={meu.pessoa} />
         : x && q ? <div className="folha-reuniao" key={x.id}><p className="quando-reuniao"><strong>{maiuscula(diaDaReuniao(q.data))}</strong>{[q.hora && `às ${q.hora}`, q.local].filter(Boolean).join(', ')}</p><CabecaReuniao leitura={x.leitura} /><ProgramaReuniao x={x} nome={(v) => textoNome(v, pessoas)} eu={meu.pessoa} /></div>
           : <div className="sem-reuniao"><Icone n="reuniao" t={44} /><h2>Ainda não está publicada</h2><p>Assim que estiver, aparece aqui.</p></div>}

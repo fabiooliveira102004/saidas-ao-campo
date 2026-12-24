@@ -2,7 +2,7 @@ import { deIso, DIAS, inicioSemana, MESES, novoId, somarDias } from './calendari
 import { textoNome, vazio } from './distribuir'
 import { eventoNaReuniao, reunioesEm } from './horario'
 import { papelDe, SECCOES, type Seccao } from './papeis'
-import type { Aceite, Designacao, Discurso, Encontro, Estado, Nome, Orador, Reuniao, TipoReuniao } from './tipos'
+import type { Aceite, Designacao, Discurso, Encontro, Estado, Indicador, Nome, Orador, Reuniao, TipoReuniao } from './tipos'
 
 /*
  * O programa das reuniões. Cada semana tem uma reunião do meio e uma do fim, e o dia e a hora vêm do horário da
@@ -81,10 +81,43 @@ export function escreverDiscurso(p: Designacao, d: Discurso | undefined, oradore
   if (o?.congregacao) p.nota = o.congregacao; else if (o || oradores.some((y) => y.congregacao === p.nota)) delete p.nota
 }
 
+/** Como está uma semana, para se escolher numa lista. As duas reuniões contam, e a que não se faz não falta. */
+export function estadoDaSemana(e: Pick<Estado, 'encontros' | 'reunioes' | 'eventos'>, semana: string): 'publicada' | 'por publicar' | 'por fazer' | 'sem reuniões' {
+  const l = (['meio', 'fim'] as const).filter((t) => encontroDe(e, semana, t) || quandoReune(e, semana, t)).map((t) => encontroDe(e, semana, t))
+  return !l.length ? 'sem reuniões' : l.every((x) => x?.publicado) ? 'publicada' : l.some((x) => x && !x.publicado) ? 'por publicar' : 'por fazer'
+}
+
+export const INDICADOR = 'indicador'
+const doIndicador = (onde: string) => parte(INDICADOR, onde ? { onde } : {})
+const indicadoresEscritos = (e: Pick<Estado, 'indicadores'>): Indicador[] => [...e.indicadores].sort((a, b) => a.ordem - b.ordem).filter((x) => x.nome.trim())
+/** Onde ficam os indicadores. Enquanto ninguém o disser, são os da última reunião. */
+export function sitiosDosIndicadores(e: Pick<Estado, 'indicadores' | 'encontros'>): Indicador[] {
+  const escritos = indicadoresEscritos(e)
+  if (escritos.length) return escritos
+  const x = [...e.encontros].sort((a, b) => b.id.localeCompare(a.id)).find((y) => y.partes.some((p) => p.papel === INDICADOR && p.onde))
+  return (x ? x.partes.flatMap((p) => (p.papel === INDICADOR && p.onde) || []) : ['Entrada', 'Auditório']).map((nome, ordem) => ({ id: novoId(), nome, ordem }))
+}
+/**
+ * Muda os sítios, e as reuniões daqui para a frente mudam com eles. Um que mude de nome leva quem lá estava. Numa reunião já
+ * publicada só muda o nome, porque um lugar novo aparecia vazio a toda a gente.
+ */
+export function porIndicadores(e: Estado, antes: Indicador[], agora: Pick<Indicador, 'id' | 'nome'>[], hoje: string) {
+  e.indicadores = agora.filter((x) => x.nome.trim()).map((x, ordem) => ({ id: x.id, nome: x.nome.trim(), ordem }))
+  for (const x of e.encontros.filter((y) => dataDe(e, y) >= hoje)) {
+    const seus = x.partes.filter((p) => p.papel === INDICADOR), de = new Map<string, Designacao>()
+    for (const a of antes) { const p = seus.find((y) => y.onde === a.nome && ![...de.values()].includes(y)); if (p) de.set(a.id, p) }
+    for (const n of e.indicadores) { const p = de.get(n.id); if (p) p.onde = n.nome }
+    if (x.publicado) continue
+    const outros = seus.filter((p) => ![...de.values()].includes(p))
+    x.partes = [...x.partes.filter((p) => p.papel !== INDICADOR), ...e.indicadores.map((n) => de.get(n.id) ?? outros.splice(0, outros.length).find((p) => p.onde === n.nome) ?? doIndicador(n.nome)), ...outros]
+  }
+}
+
 /** As partes de uma reunião nova. A equipa é a da última vez, porque cada congregação tem os seus postos. */
-export function encontroNovo(e: Pick<Estado, 'encontros' | 'discursos' | 'oradores' | 'eventos'>, semana: string, tipo: TipoReuniao): Encontro {
+export function encontroNovo(e: Pick<Estado, 'encontros' | 'discursos' | 'oradores' | 'eventos' | 'indicadores'>, semana: string, tipo: TipoReuniao): Encontro {
   const antes = e.encontros.filter((x) => x.semana <= semana && x.partes.some((p) => papelDe(p.papel).equipa)).sort((a, b) => b.semana.localeCompare(a.semana) || Number(b.tipo === tipo) - Number(a.tipo === tipo))[0]
-  const equipa = antes ? antes.partes.filter((p) => papelDe(p.papel).equipa).map(soLugar) : [...EQUIPA.map((p) => parte(p)), parte('indicador', { onde: 'Entrada' }), parte('indicador', { onde: 'Auditório' })]
+  const daUltima = antes ? antes.partes.filter((p) => papelDe(p.papel).equipa).map(soLugar) : [...EQUIPA.map((p) => parte(p)), doIndicador('Entrada'), doIndicador('Auditório')], sitios = indicadoresEscritos(e)
+  const equipa = sitios.length ? [...daUltima.filter((p) => p.papel !== INDICADOR), ...sitios.map((s) => doIndicador(s.nome))] : daUltima
   const x: Encontro = { id: idEncontro(semana, tipo), semana, tipo, canticos: [], partes: [...PARTES[tipo](), ...equipa].map(semVazias) }
   const d = tipo === 'fim' && e.discursos.find((y) => y.id === semana), p = d && x.partes.find((y) => y.papel === DISCURSO)
   if (d && p) escreverDiscurso(p, d, e.oradores)

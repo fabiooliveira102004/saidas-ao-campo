@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { chaveMes, datasDoMes, deIso, DIAS, DIAS_CURTOS, maiuscula, nomeMes, novoId, numeroDia, ORDEM_DIAS, paraIso, tituloMes } from '../dados/calendario'
 import { ausenteEm, textoNome, vazio } from '../dados/distribuir'
-import { datasDaEscala, IDEIAS, lugarDe, paraEscala, porLugar, preencherEscala } from '../dados/escalas'
+import { datasDaEscala, IDEIAS, lugarDe, nomesDaEscala, paraEscala, porGrupos, porLugar, preencherEscala, quemFaz } from '../dados/escalas'
 import { eventoNaReuniao, haReuniao, REUNIOES, reunioesEm } from '../dados/horario'
 import { mudar, useEstado } from '../dados/loja'
 import { alternarEntra, entra } from '../dados/participa'
@@ -16,8 +16,8 @@ import { MudarMes } from './Programa'
 const aDe = (e: Estado, id: string) => e.escalas.find((x) => x.id === id)!
 const dataLonga = (iso: string) => `${maiuscula(DIAS[deIso(iso).getDay()])}, ${numeroDia(iso)} de ${nomeMes(iso.slice(0, 7))}`
 
-export const textoEscala = (e: Estado, s: Escala, chave: string) => [`*${s.nome}, ${nomeMes(chave)}*`, ...datasDaEscala(e, s, chave).map((d) =>
-  `\n*${maiuscula(DIAS[deIso(d).getDay()])}, ${numeroDia(d)}*\n${s.lugares.map((l, i) => { const n = lugarDe(s, d, i); return `${s.lugares.length > 1 && l ? `${l}, ` : ''}${vazio(n) ? 'por escolher' : textoNome(n, e.pessoas)}` }).join('\n')}`)].join('\n')
+export const textoEscala = (e: Estado, s: Escala, chave: string, gente = nomesDaEscala(e, s)) => [`*${s.nome}, ${nomeMes(chave)}*`, ...datasDaEscala(e, s, chave).map((d) =>
+  `\n*${maiuscula(DIAS[deIso(d).getDay()])}, ${numeroDia(d)}*\n${s.lugares.map((l, i) => { const n = lugarDe(s, d, i); return `${s.lugares.length > 1 && l ? `${l}, ` : ''}${vazio(n) ? 'por escolher' : textoNome(n, gente)}` }).join('\n')}`)].join('\n')
 
 /** Escalas que se repetem, como o som ou os indicadores. A app reparte os lugares por quem entra em cada uma. */
 export function Escalas() {
@@ -32,7 +32,7 @@ export function Escalas() {
 
   const criar = (i?: (typeof IDEIAS)[number]) => {
     const id = novoId()
-    mudar((x) => { x.escalas.push({ id, nome: i?.nome ?? '', lugares: [...(i?.lugares ?? [''])], dias: [4, 0], ...(x.reunioes.length && { reunioes: true }), feita: {} }) })
+    mudar((x) => { x.escalas.push({ id, nome: i?.nome ?? '', lugares: [...(i?.lugares ?? [''])], dias: [4, 0], ...(i?.grupos && x.grupos.length && { grupos: true }), ...(x.reunioes.length && { reunioes: true }), feita: {} }) })
     setQual(id); setEditar(id)
   }
   const fecharEditar = () => {
@@ -47,7 +47,7 @@ export function Escalas() {
   /** As reuniões que um evento tira ou muda de dia neste mês, para se perceber porque é que falta uma data. */
   const mexidas = s?.reunioes ? datasDoMes(chave).filter((d) => d >= hoje).flatMap((d) => reunioesEm({ ...e, eventos: [] }, d).flatMap((r) => { const v = eventoNaReuniao(e, r.tipo, d), para = v?.reunioes?.[r.tipo]; return v && para !== d ? [`${REUNIOES.find((q) => q.v === r.tipo)!.t} do dia ${numeroDia(d)}, ${para === 'nao' ? 'não há' : `passa para ${DIAS[deIso(para!).getDay()]}, dia ${numeroDia(para!)}`}. ${v.nome}.`] : [] })) : []
   const faltam = s ? datas.filter((d) => d >= hoje).flatMap((d) => s.lugares.map((_, i) => lugarDe(s, d, i))).filter(vazio).length : 0
-  const quantos = s ? e.pessoas.filter((p) => entra(p, s.id)).length : 0
+  const quantos = s ? quemFaz(e, s).length : 0, gente = s ? nomesDaEscala(e, s) : []
   const repartir = () => {
     let ficam = 0
     mudar((x) => { ficam = preencherEscala(x, aDe(x, s.id), chave, hoje) })
@@ -57,7 +57,7 @@ export function Escalas() {
   return (
     <div className="pagina">
       <header className="cabeca-pagina com-acao">
-        <div><h1>Outras escalas</h1><p>Limpeza, indicadores ou outra coisa que se repita. Dizes quem entra em cada uma e a app reparte por todos.</p></div>
+        <div><h1>Outras escalas</h1><p>Limpeza, indicadores ou outra coisa que se repita. Dizes quem entra em cada uma, ou que é dos grupos, e a app reparte por todos.</p></div>
         {s && <Botao icone="mais" onClick={() => criar()}>Criar escala</Botao>}
       </header>
       {!s ? (
@@ -65,6 +65,7 @@ export function Escalas() {
       ) : (
         <>
           {e.escalas.length > 1 && <div className="opcoes quais" role="group" aria-label="Escala">{e.escalas.map((x) => <button type="button" key={x.id} aria-pressed={x.id === s.id} onClick={() => setQual(x.id)}>{x.nome || 'Sem nome'}</button>)}</div>}
+          {e.escalas.length === 1 && <h2 className="nome-escala">{s.nome || 'Sem nome'}</h2>}
           <div className="cabeca">
             <MudarMes chave={chave} setChave={setChave} />
             <div className="acoes">
@@ -74,9 +75,9 @@ export function Escalas() {
             </div>
           </div>
           {quantos === 0 ? (
-            <div className="faixa falta sem-gente"><Icone n="pessoas" t={20} /><span>Ainda não há ninguém nesta escala.</span>{podePessoas && <Botao onClick={() => setEditar(s.id)}>Escolher quem entra</Botao>}</div>
+            <div className="faixa falta sem-gente"><Icone n="pessoas" t={20} /><span>{s.grupos ? 'Esta escala é dos grupos, e ainda não há nenhum.' : 'Ainda não há ninguém nesta escala.'}</span>{podePessoas && !s.grupos && <Botao onClick={() => setEditar(s.id)}>Escolher quem entra</Botao>}</div>
           ) : (
-            <p className="estado-mes quantos">{faltam ? (faltam === 1 ? 'Falta 1 lugar' : `Faltam ${faltam} lugares`) : datas.length ? 'Está tudo preenchido' : 'Este mês não tem datas'}. {quantos === 1 ? '1 pessoa entra' : `${quantos} pessoas entram`} nesta escala.</p>
+            <p className="estado-mes quantos">{faltam ? (faltam === 1 ? 'Falta 1 lugar' : `Faltam ${faltam} lugares`) : datas.length ? 'Está tudo preenchido' : 'Este mês não tem datas'}. {s.grupos ? (quantos === 1 ? 'É sempre do mesmo grupo.' : `Reparte-se por ${quantos} grupos.`) : `${quantos === 1 ? '1 pessoa entra' : `${quantos} pessoas entram`} nesta escala.`}</p>
           )}
           {mexidas.map((t) => <p className="faixa aviso-leve mexida" key={t}><Icone n="evento" t={20} /><span>{t}</span></p>)}
           <div className="semanas" key={s.id + chave}>
@@ -88,10 +89,10 @@ export function Escalas() {
                     <div className="dia-topo"><h2><span className="so-leitor">Dia {numeroDia(d)}, </span>{maiuscula(DIAS[deIso(d).getDay()])}</h2>{s.reunioes && !haReuniao(e, d) && <p className="fora">Neste dia não há reunião</p>}</div>
                     <div className="nomes lugares">
                       {s.lugares.map((l, i) => {
-                        const n = lugarDe(s, d, i), p = e.pessoas.find((x) => x.id === n.d), fora = p && ausenteEm(p, d)
+                        const n = lugarDe(s, d, i), p = gente.find((x) => x.id === n.d), fora = p && ausenteEm(p, d)
                         return (
                           <button type="button" key={i} className={`nome-botao ${vazio(n) && d >= hoje ? 'vazio' : ''} ${fora ? 'erro' : ''}`} onClick={() => setLugar({ data: d, i })}>
-                            {l && <small>{l}</small>}<span className="escrito-lista" key={textoNome(n, e.pessoas)}>{vazio(n) ? (d < hoje ? 'Ninguém' : 'Escolher') : textoNome(n, e.pessoas)}</span>
+                            {l && <small>{l}</small>}<span className="escrito-lista" key={textoNome(n, gente)}>{vazio(n) ? (d < hoje ? 'Ninguém' : 'Escolher') : textoNome(n, gente)}</span>
                             {fora && <em><Icone n="aviso" t={16} />Ausente</em>}
                           </button>
                         )
@@ -128,7 +129,7 @@ function EscolherLugar({ s, data, i, fechar }: { s: Escala; data: string; i: num
           </button></li>
         ))}
       </ul>
-      {!lista.length && <p className="nada">Ainda não há ninguém nesta escala. Escolhe quem entra, no lápis em cima.</p>}
+      {!lista.length && <p className="nada">{s.grupos ? 'Ainda não há grupos.' : 'Ainda não há ninguém nesta escala. Escolhe quem entra, em Mudar a escala.'}</p>}
     </Janela>
   )
 }
@@ -146,7 +147,8 @@ function EditarEscala({ id, fechar }: { id: string; fechar: () => void }) {
       <Campo rotulo="Nome"><input type="text" autoFocus={!s.nome} value={s.nome} placeholder="Por exemplo, Som e vídeo" onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
       {(e.reunioes.length > 0 || s.reunioes) && <Interruptor rotulo="Nos dias das reuniões" ajuda="Se o horário das reuniões mudar, a escala muda também." valor={!!s.reunioes} mudar={(v) => alterar((x) => { if (v) x.reunioes = true; else delete x.reunioes })} />}
       {!s.reunioes && <Grupo rotulo="Dias"><Opcoes rotulo="Dias" opcoes={ORDEM_DIAS.map((x) => ({ v: x, t: DIAS_CURTOS[x], nome: DIAS[x] }))} ativas={s.dias} escolher={(v: DiaSemana) => alterar((x) => { x.dias = x.dias.includes(v) ? x.dias.filter((y) => y !== v) : [...x.dias, v] })} /></Grupo>}
-      <Grupo rotulo="Lugares" ajuda="Um por cada pessoa que faz falta.">
+      {(e.grupos.length > 0 || s.grupos) && <Interruptor rotulo="Reparte-se pelos grupos" ajuda="Em vez de pessoas, cada dia é de um grupo de serviço, como na limpeza do salão." valor={!!s.grupos} mudar={(v) => mudar((x) => porGrupos(x, aDe(x, id), v, paraIso(new Date())))} />}
+      <Grupo rotulo="Lugares" ajuda={s.grupos ? 'Um por cada grupo que faz falta nesse dia.' : 'Um por cada pessoa que faz falta.'}>
         {s.lugares.map((l, i) => (
           <div className="linha-campo" key={i}>
             <input type="text" value={l} placeholder="Por exemplo, Microfone 1" aria-label={`Lugar ${i + 1}`} onChange={(ev) => alterar((x) => { x.lugares[i] = ev.target.value }, `lugar${i}`)} />
@@ -155,10 +157,10 @@ function EditarEscala({ id, fechar }: { id: string; fechar: () => void }) {
         ))}
         {s.lugares.length < 12 && <Botao tipo="leve" icone="mais" onClick={() => alterar((x) => { x.lugares.push('') })}>Juntar lugar</Botao>}
       </Grupo>
-      <Grupo rotulo="Quem entra" ajuda={podePessoas ? undefined : 'Quem trata das pessoas é que escolhe quem entra.'}>
+      {!s.grupos && <Grupo rotulo="Quem entra" ajuda={podePessoas ? undefined : 'Quem trata das pessoas é que escolhe quem entra.'}>
         {dentro.length > 0 && <p className="quem-entra">{dentro.map((p) => p.nome).join(', ')}</p>}
         {podePessoas && <Botao tipo={dentro.length ? 'leve' : 'normal'} icone="pessoas" onClick={() => setEscolher(true)}>{dentro.length ? 'Mudar quem entra' : 'Escolher pessoas'}</Botao>}
-      </Grupo>
+      </Grupo>}
       {escolher && <EscolherPessoa varias titulo="Quem entra" sub={s.nome} ativas={dentro.map((p) => p.id)} fechar={() => setEscolher(false)} escolher={(p) => mudar((x) => alternarEntra(x.pessoas.find((y) => y.id === p)!, id))} />}
     </Janela>
   )

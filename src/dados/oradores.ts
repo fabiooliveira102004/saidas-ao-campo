@@ -132,10 +132,10 @@ export function temaRepetido(e: Estado, tema: string, semana: string): string | 
   return [...discursosFeitos(e).filter((f) => f.semana !== semana && qualTema(f.tema) === qual).map((f) => f.data), ...(antes ? [antes] : [])].filter((d) => Math.abs(diasEntre(d, data)) <= 365).sort().at(-1)
 }
 
-/** O convite, para enviar a quem vem. */
-export function conviteDe(m: Marcado): string {
+/** O convite, para enviar a quem vem. Quem é de fora pode não saber onde fica o salão, e por isso leva o mapa. */
+export function conviteDe(m: Marcado, mapa?: string): string {
   const nome = m.nome.split(' ')[0], dia = `${DIAS[diaSemana(m.data)]}, ${diaEMes(m.data)}`
-  return [`Olá ${nome}. Podes vir fazer o discurso público à nossa congregação ${dia.includes('feira') ? 'na' : 'no'} ${dia}${m.hora && `, às ${m.hora}`}${m.local && `, ${m.local}`}?`, m.tema && `O tema seria ${m.tema}.`, 'Diz-me se podes. Obrigado.'].filter(Boolean).join('\n\n')
+  return [`Olá ${nome}. Podes vir fazer o discurso público à nossa congregação ${dia.includes('feira') ? 'na' : 'no'} ${dia}${m.hora && `, às ${m.hora}`}${m.local && `, ${m.local}`}?`, m.tema && `O tema seria ${m.tema}.`, mapa && !m.pessoa && `Fica aqui ${mapa}`, 'Diz-me se podes. Obrigado.'].filter(Boolean).join('\n\n')
 }
 
 /** O que falta tratar com os oradores, para o Início. Só começa quando a congregação já os tem aqui. */

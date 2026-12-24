@@ -24,6 +24,7 @@ import { usePode } from '../rotas'
 import { DarCargos, EtiquetasCargos } from './DarCargos'
 import { GrelhaDias, PelosProgramas, QuandoPodem } from './Disponivel'
 import { EscolherPessoa } from './EscolherPessoa'
+import { Historia } from './Historia'
 import { LimitesDaPessoa } from './Limites'
 import { NasReunioes } from './NasReunioes'
 
@@ -339,6 +340,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
       <p className="nada">Quem trata das pessoas é que muda o nome, os cargos e aquilo em que entra.</p>
       {d.entra.length > 0 && <Grupo rotulo="Entra em"><span className="entradas">{participacoes(e).filter((x) => entra(d, x.id)).map((x) => <i key={x.id}>{x.nome}</i>)}</span></Grupo>}
       <Contactar telefone={d.telefone} />
+      <Historia pessoa={d} />
       <ContaDaPessoa pessoa={d} porGuardar={porGuardar} />
       {podePrograma && ausencias}
     </Janela>
@@ -351,6 +353,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
       <Secao titulo="Cargos" resumo={sub} aberta={verCargos} alternar={() => setVerCargos(!verCargos)}>
         <EscolherCargos pessoa={d} />
       </Secao>
+      <Historia pessoa={d} />
       <NasReunioes pessoa={d} alterar={alterar} />
       <div className="entra-em">
         <Grupo rotulo="Entra em" ajuda="A app só escolhe esta pessoa para o que estiver ligado aqui.">
