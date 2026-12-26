@@ -7,6 +7,7 @@ import type { Cor } from '../dados/cores'
 import { quandoPode } from '../dados/disponivel'
 import { dizFiltro, filtrar, linhas, procurar, type Faceta, type Filtro, type Linha } from '../dados/filtrar'
 import { corDoGrupo, grupoDe, gruposPorOrdem, mudarDeGrupo, papelDe, trocarCargo } from '../dados/grupos'
+import { nomeDoConjuge } from '../dados/casamento'
 import { usos } from '../dados/distribuir'
 import { estadoAtual, mudar, semVolta, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
@@ -18,6 +19,7 @@ import type { Cargo, Pessoa, TipoCargo } from '../dados/tipos'
 import { Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Interruptor, Janela, Opcoes, Secao, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { Cargos } from './Cargos'
+import { casadoOuCasada, Casamento } from './Casamento'
 import { ContaDaPessoa, lerContas } from './Contas'
 import { veIndicacoes, emDia, nuvemAtual, podeTudo, sincronizar, useNuvem } from '../dados/nuvem'
 import { usePode } from '../rotas'
@@ -339,6 +341,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
     <Janela titulo={d.nome || 'Pessoa'} sub={sub} fechar={fechar} antes={async () => (porGuardar.current ? porGuardar.current() : true)}>
       <p className="nada">Quem trata das pessoas é que muda o nome, os cargos e aquilo em que entra.</p>
       {d.entra.length > 0 && <Grupo rotulo="Entra em"><span className="entradas">{participacoes(e).filter((x) => entra(d, x.id)).map((x) => <i key={x.id}>{x.nome}</i>)}</span></Grupo>}
+      {nomeDoConjuge(e, d) && <p>É {casadoOuCasada(d)} com {nomeDoConjuge(e, d)}.</p>}
       <Contactar telefone={d.telefone} />
       <Historia pessoa={d} />
       <ContaDaPessoa pessoa={d} porGuardar={porGuardar} />
@@ -350,6 +353,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
       rodape={!souEu && (!temConta || geraContas) && <Botao tipo="perigo" icone="lixo" onClick={() => void tirar()}>{certeza ? 'Tirar a pessoa e a conta' : 'Tirar da lista'}</Botao>}>
       <Campo rotulo="Nome"><input type="text" value={d.nome} onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
       <Telefone valor={d.telefone} guardar={(v) => alterar((x) => { x.telefone = v })} />
+      <Casamento key={id} pessoa={d} />
       <Secao titulo="Cargos" resumo={sub} aberta={verCargos} alternar={() => setVerCargos(!verCargos)}>
         <EscolherCargos pessoa={d} />
       </Secao>

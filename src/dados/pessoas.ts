@@ -1,6 +1,7 @@
 import { SAIDAS } from './participa'
 import { novoId, paraIso, somarDias } from './calendario'
 import { eNaoBatizado, NAO_BATIZADO } from './cargos'
+import { acertarCasamentos, juntarCasamentos } from './casamento'
 import { reconhecer, simples } from './nomes'
 import { porNome, postosDe } from './reunioes'
 import type { Estado, Nome, Pessoa } from './tipos'
@@ -86,6 +87,7 @@ export function juntarPessoas(e: Estado, fica: string, sai: string) {
   if (b.faz) a.faz = { ...b.faz, ...a.faz }
   for (const g of e.grupos) { if (g.responsavel === sai) g.responsavel = fica; if (g.ajudante === sai) g.ajudante = fica }
   e.pessoas = e.pessoas.filter((p) => p.id !== sai)
+  juntarCasamentos(e, fica, a.casado, b.casado)
   e.respostas = e.respostas.filter((r) => r.pessoa !== sai)
   e.aceites = e.aceites.filter((r) => r.pessoa !== sai)
   // Uma indicação sobre as duas juntas deixa de fazer sentido quando são a mesma pessoa.
@@ -99,7 +101,7 @@ export function juntarPessoas(e: Estado, fica: string, sai: string) {
  * cópia houver alguém com o mesmo nome é essa pessoa, e tudo o que era dela passa para a ficha com conta.
  */
 export function abrirCopia(e: Estado, copia: Estado, comConta: string[]) {
-  const ficam = e.pessoas.filter((p) => comConta.includes(p.id) && !copia.pessoas.some((c) => c.id === p.id)), { limites } = e
+  const ficam = e.pessoas.filter((p) => comConta.includes(p.id) && !copia.pessoas.some((c) => c.id === p.id)), { limites } = e, nomes = new Map(e.pessoas.map((p) => [p.id, p.nome]))
   Object.assign(e, structuredClone(copia))
   // As indicações dos anciãos não vão nas cópias. Abrir uma não as pode apagar.
   if (!copia.limites.length) e.limites = limites.filter((l) => e.pessoas.some((p) => p.id === l.pessoa) && (!l.com || e.pessoas.some((p) => p.id === l.com)))
@@ -111,6 +113,7 @@ export function abrirCopia(e: Estado, copia: Estado, comConta: string[]) {
     Object.assign(p, la[0], { id: p.id, ausencias: [], entra: la[0].entra, cargos: [...la[0].cargos] })
     juntarPessoas(e, p.id, la[0].id)
   }
+  acertarCasamentos(e, nomes)
 }
 
 /** Liga o texto solto à pessoa certa, quando não há dúvida. Serve para o que veio de um PDF ou do Excel. */

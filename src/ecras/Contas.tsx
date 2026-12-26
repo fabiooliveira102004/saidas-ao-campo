@@ -153,7 +153,7 @@ function OQueCadaUmVe({ fechar }: { fechar: () => void }) {
         <li><h3>Quem trata de alguma coisa<small>O mesmo, e só as páginas disso</small></h3><dl>{ACESSOS.filter((a) => a.v !== 'contas').map((a) => <div key={a.v}><dt>{a.t}</dt><dd>{paginasCom([a.v]).join(', ')}</dd></div>)}</dl></li>
         <li><h3>Administrador<small>Quem tem tudo ligado</small></h3><ul><li>Vê e muda tudo</li></ul></li>
       </ul>
-      <p className="faixa aviso-leve"><Icone n="cadeado" t={20} /><span>Quem não trata de nada nunca recebe telefones, emails, cargos dos outros, quem está fora nem quem recusou. Os telefones só chegam a quem trata das pessoas, das saídas ou das designações. As indicações sobre pessoas são só para anciãos com o acesso Tratar das pessoas ou Fazer as designações, e para quem administra.</span></p>
+      <p className="faixa aviso-leve"><Icone n="cadeado" t={20} /><span>Quem não trata de nada nunca recebe telefones, emails, cargos dos outros, com quem cada um é casado, quem está fora nem quem recusou. Os telefones só chegam a quem trata das pessoas, das saídas ou das designações, e os casamentos a quem trata das pessoas ou do serviço. As indicações sobre pessoas são só para anciãos com o acesso Tratar das pessoas ou Fazer as designações, e para quem administra.</span></p>
     </Janela>
   )
 }

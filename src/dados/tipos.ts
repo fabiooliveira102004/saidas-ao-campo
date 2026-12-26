@@ -58,6 +58,11 @@ export interface Pessoa {
   sexo?: Sexo
   /** O que faz ou não faz nas reuniões, quando não é o que o cargo já diz. */
   faz?: Record<string, boolean>
+  /**
+   * `false` não é casado. Com `d` é casado com alguém da lista, com `t` é com alguém de fora, e vazio é casado e ainda
+   * não se disse com quem. Sem nada, está por dizer. Muda-se em casamento.ts, para ficar igual na ficha dos dois.
+   */
+  casado?: false | Nome
 }
 export type Sexo = 'h' | 'm'
 

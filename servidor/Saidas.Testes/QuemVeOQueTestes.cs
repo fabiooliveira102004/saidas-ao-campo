@@ -204,10 +204,10 @@ public class QuemVeOQueTestes(Servidor s)
     }
 
     [Fact]
-    public async Task Os_telefones_e_o_que_cada_um_nao_faz_so_chegam_a_quem_precisa()
+    public async Task Os_telefones_os_casamentos_e_o_que_cada_um_nao_faz_so_chegam_a_quem_precisa()
     {
         var pai = await Congregacao(s);
-        await pai.Trocar(("pessoa", "gil", 0, new { nome = "Gil", grupo = "g", telefone = "um número", faz = new { leitura = false } }));
+        await pai.Trocar(("pessoa", "gil", 0, new { nome = "Gil", grupo = "g", telefone = "um número", faz = new { leitura = false }, casado = new { t = "Alguém de fora" } }));
         async Task<string> Campos(string acesso)
         {
             var a = await pai.ComConta(s, $"so-{acesso}", acesso);
@@ -215,11 +215,11 @@ public class QuemVeOQueTestes(Servidor s)
             return string.Join(' ', gil.Select(c => c.Key).Order());
         }
         Assert.Equal("grupo nome", await Campos("territorios"));
-        Assert.Equal("grupo nome", await Campos("servico"));
+        Assert.Equal("casado grupo nome", await Campos("servico"));
         Assert.Equal("grupo nome", await Campos("escalas"));
         Assert.Equal("grupo nome telefone", await Campos("programa"));
         Assert.Equal("faz grupo nome telefone", await Campos("designacoes"));
-        Assert.Equal("faz grupo nome telefone", await Campos("pessoas"));
+        Assert.Equal("casado faz grupo nome telefone", await Campos("pessoas"));
         Assert.Equal("nome", await Campos("contas"));
     }
 }

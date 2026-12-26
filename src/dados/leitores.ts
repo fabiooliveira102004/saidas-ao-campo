@@ -47,6 +47,8 @@ function lerQuando(d: Record<string, unknown>): Pick<Pessoa, 'manhas' | 'tardes'
   return { manhas: d.periodo === 'tarde' ? [] : [...dias], tardes: d.periodo === 'manha' ? [] : [...dias] }
 }
 
+/** Ou está na lista ou é um nome escrito. Dois aparelhos ao mesmo tempo podiam deixar as duas coisas. */
+const lerConjuge = (x: Record<string, unknown>): Nome => { const t = curto(x.t).trim(); return texto(x.d) ? { d: texto(x.d) } : t ? { t } : {} }
 export function lerPessoa(x: unknown): Pessoa {
   const d = objeto(x) ? x : {}
   return {
@@ -62,6 +64,7 @@ export function lerPessoa(x: unknown): Pessoa {
     ausencias: semVazios(lista(d.ausencias).map(lerAusencia)),
     ...((d.sexo === 'h' || d.sexo === 'm') && { sexo: d.sexo }),
     ...(objeto(d.faz) && Object.keys(d.faz).length && { faz: Object.fromEntries(Object.entries(d.faz).filter(([k, v]) => k.length <= 40 && typeof v === 'boolean').slice(0, 40)) as Record<string, boolean> }),
+    ...(d.casado === false ? { casado: false as const } : objeto(d.casado) && { casado: lerConjuge(d.casado) }),
   }
 }
 
