@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import regras from '../acessos.json'
-import { casar, conjuge, nomeDoConjuge } from '../src/dados/casamento'
+import { casar, comQuem, conjuge } from '../src/dados/casamento'
 import { estadoVazio, lerEstado } from '../src/dados/inicial'
 import { lerPessoa } from '../src/dados/leitores'
 import { abrirCopia, juntarPessoas, novaPessoa, tirarPessoa } from '../src/dados/pessoas'
@@ -16,7 +16,7 @@ describe('casamento', () => {
     const e = com()
     expect(casar(e, 'Abel', { d: 'Berta' })).toEqual([])
     expect(ditos(e)).toEqual({ Abel: { d: 'Berta' }, Berta: { d: 'Abel' } })
-    expect([conjuge(e, p(e, 'Berta'))?.id, nomeDoConjuge(e, p(e, 'Abel'))]).toEqual(['Abel', 'Berta'])
+    expect([conjuge(e, p(e, 'Berta'))?.id, comQuem(e, p(e, 'Abel'))]).toEqual(['Abel', 'Berta'])
   })
   it('trocar de pessoa solta quem estava antes, dos dois lados', () => {
     const e = com()
@@ -25,7 +25,7 @@ describe('casamento', () => {
     expect(ditos(e)).toEqual({ Abel: { d: 'Dora' }, Dora: { d: 'Abel' } })
   })
   it('deixar de ser com alguém da lista solta também a outra ficha', () => {
-    for (const novo of [false, {}, { t: 'Alguém de fora' }, undefined] as const) {
+    for (const novo of [false, {}, { t: 'Alguém de fora' }, { t: '' }, undefined] as const) {
       const e = com()
       casar(e, 'Abel', { d: 'Berta' })
       expect(casar(e, 'Berta', novo)).toEqual(['Abel'])
@@ -59,6 +59,16 @@ describe('casamento', () => {
     juntarPessoas(f, 'Abel', 'Berta')
     expect(ditos(f)).toEqual({ Caio: { d: 'Dora' }, Dora: { d: 'Caio' } })
   })
+  it('de quem é de fora pode não se saber o nome, e isso fica guardado', () => {
+    const e = com()
+    casar(e, 'Abel', { t: '' })
+    const lido = lerEstado(JSON.parse(JSON.stringify(e)))
+    expect(ditos(lido)).toEqual({ Abel: { t: '' } })
+    expect([comQuem(lido, p(lido, 'Abel')), comQuem(lido, p(lido, 'Caio'))]).toEqual(['alguém de fora da congregação', undefined])
+    p(e, 'Caio').casado = {}
+    juntarPessoas(e, 'Caio', 'Abel')
+    expect(ditos(e)).toEqual({ Caio: { t: '' } })
+  })
   it('vai nas cópias e lê-se de volta igual', () => {
     const e = com()
     casar(e, 'Abel', { d: 'Berta' }); casar(e, 'Caio', false); casar(e, 'Dora', { t: 'Alguém de fora' })
@@ -66,7 +76,7 @@ describe('casamento', () => {
   })
   it('só entra o que se reconhece', () => {
     const ler = (casado: unknown) => lerPessoa({ id: 'x', nome: 'X', casado }).casado
-    expect([ler(undefined), ler(null), ler('sim'), ler(true), ler(false), ler({}), ler({ t: '  ' }), ler({ t: ' Eva ' }), ler({ d: 'a', t: 'b', z: 1 })]).toEqual([undefined, undefined, undefined, undefined, false, {}, {}, { t: 'Eva' }, { d: 'a' }])
+    expect([ler(undefined), ler(null), ler('sim'), ler(true), ler(false), ler({}), ler({ t: '  ' }), ler({ t: ' Eva ' }), ler({ d: 'a', t: 'b', z: 1 })]).toEqual([undefined, undefined, undefined, undefined, false, {}, { t: '' }, { t: 'Eva' }, { d: 'a' }])
     expect('casado' in lerPessoa({ id: 'x', nome: 'X' })).toBe(false)
   })
   it('abrir uma cópia sem um dos dois não deixa ninguém ligado a uma ficha que já não há', () => {

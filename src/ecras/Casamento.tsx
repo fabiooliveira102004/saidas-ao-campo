@@ -1,22 +1,24 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { casar, conjuge } from '../dados/casamento'
 import { estadoAtual, mudar, useEstado } from '../dados/loja'
 import { sexoDe } from '../dados/papeis'
 import { mesmoNome } from '../dados/pessoas'
 import type { Pessoa } from '../dados/tipos'
-import { Botao, Campo, dizer, Grupo, Opcoes } from '../ui/base'
+import { Botao, dizer, Grupo, Opcoes } from '../ui/base'
 import { EscolherPessoa } from './EscolherPessoa'
 
 type Resposta = 'sim' | 'nao'
 const SIM_NAO: { v: Resposta; t: string }[] = [{ v: 'sim', t: 'Sim' }, { v: 'nao', t: 'Não' }]
 export const casadoOuCasada = (p: Pessoa) => ({ h: 'casado', m: 'casada', '': 'casado ou casada' })[sexoDe(p) ?? '']
 
-/** Pergunta se é casado, se é com alguém da congregação, e com quem. Da congregação escolhe-se da lista e fica nas duas fichas. De fora escreve-se o nome. */
+/** Pergunta se é casado, se é com alguém da congregação, e com quem. Da congregação escolhe-se da lista e fica nas duas fichas. De fora escreve-se o nome, se se souber. */
 export function Casamento({ pessoa }: { pessoa: Pessoa }) {
-  const e = useEstado(), c = pessoa.casado, par = conjuge(e, pessoa), escrito = (c && c.t) || ''
+  const e = useEstado(), c = pessoa.casado, par = conjuge(e, pessoa), escrito = (c && c.t) || '', deFora = !!c && c.t !== undefined
   /** A segunda resposta, enquanto ainda não há nome nenhum que a diga. */
   const [disse, setDisse] = useState<Resposta>(), [escolher, setEscolher] = useState(false), [aEscrever, setAEscrever] = useState<string>()
-  const daqui = par ? 'sim' : disse ?? (escrito ? 'nao' : undefined), nome = aEscrever ?? escrito
+  const daqui = par ? 'sim' : disse ?? (deFora ? 'nao' : undefined), nome = aEscrever ?? escrito
+  /** Logo a seguir a dizer que é de fora ainda se vai escrever o nome. Só depois é que ficar vazio quer dizer que não se sabe. */
+  const [tocou, setTocou] = useState<boolean>(), naoSei = !nome && (tocou ?? !disse), caixa = useRef<HTMLInputElement>(null)
   const naLista = nome.trim() ? e.pessoas.find((p) => p.id !== pessoa.id && mesmoNome(p.nome, nome)) : undefined
 
   const por = (com?: Pessoa['casado']) => {
@@ -28,18 +30,25 @@ export function Casamento({ pessoa }: { pessoa: Pessoa }) {
     else if (resto) dizer(`Já não estão ligados. ${resto.replace('Na de', 'Na ficha de')}`, true)
   }
   const casado = (v: Resposta) => {
-    // Tocar outra vez no que está escolhido volta a deixar por dizer, mas nunca apaga um nome.
+    // Tocar outra vez no que está escolhido volta a deixar por dizer, mas nunca apaga o que se disse a seguir.
     if (v === 'nao') por(c === false ? undefined : false)
     else if (!c) por({})
-    else if (!par && !escrito) por(undefined)
+    else if (!par && !deFora) por(undefined)
     if (v === 'nao' || c) setDisse(undefined)
   }
   const daCongregacao = (v: Resposta) => {
     setDisse(v)
-    if (v === 'sim') setEscolher(true)
-    else if (par) por({})
+    setTocou(undefined)
+    // De fora fica logo guardado, porque o nome pode não se saber.
+    if (v === 'nao') { if (!deFora) por({ t: '' }) } else { if (deFora && !escrito) por({}); setEscolher(true) }
   }
-  const acabar = () => { const t = nome.trim(); if (aEscrever !== undefined && t !== escrito) por(t ? { t } : {}); setAEscrever(undefined) }
+  const acabar = () => { const t = nome.trim(); if (aEscrever !== undefined && t !== escrito) por({ t }); setAEscrever(undefined) }
+  const semNome = () => {
+    setTocou(!naoSei)
+    if (naoSei) { caixa.current?.focus(); return }
+    setAEscrever(undefined)
+    if (escrito) { por({ t: '' }); dizer(`${escrito} saiu da ficha.`, true) }
+  }
   // Primeiro aparece quem pode ser. Os outros ficam no fim, para o caso de a ficha deles estar enganada.
   const sexo = sexoDe(pessoa), podeSer = e.pessoas.filter((p) => !conjuge(e, p) && p.casado !== false && !(sexo && sexoDe(p) === sexo)).map((p) => p.id)
 
@@ -54,7 +63,12 @@ export function Casamento({ pessoa }: { pessoa: Pessoa }) {
       )}
       {c && daqui === 'nao' && (
         <div className="de-fora">
-          <Campo rotulo="Com quem" ajuda="Pode ser de outra congregação, ou não ser de nenhuma."><input type="text" value={nome} maxLength={120} autoComplete="off" autoFocus={!!disse && !escrito} placeholder="Nome" onChange={(ev) => setAEscrever(ev.target.value)} onBlur={acabar} onKeyDown={(ev) => { if (ev.key === 'Enter') acabar() }} /></Campo>
+          <Grupo rotulo="Com quem" ajuda="Pode ser de outra congregação, ou não ser de nenhuma.">
+            <div className="opcoes nome-de-fora">
+              <input ref={caixa} type="text" value={nome} maxLength={120} autoComplete="off" placeholder="Nome" aria-label="Com quem, nome da pessoa" onChange={(ev) => setAEscrever(ev.target.value)} onBlur={acabar} onKeyDown={(ev) => { if (ev.key === 'Enter') acabar() }} />
+              <button type="button" aria-pressed={naoSei} onMouseDown={(ev) => ev.preventDefault()} onClick={semNome}>Não sei</button>
+            </div>
+          </Grupo>
           {naLista && <div className="faixa falta"><span>{naLista.nome} está na lista da congregação.</span><Botao onMouseDown={(ev) => ev.preventDefault()} onClick={() => { setDisse(undefined); por({ d: naLista.id }) }}>É essa pessoa</Botao></div>}
         </div>
       )}

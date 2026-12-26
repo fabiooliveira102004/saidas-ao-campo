@@ -4,8 +4,8 @@ const ligado = (p?: Pessoa) => (p?.casado ? p.casado.d : undefined)
 
 /** Com quem a pessoa é casada, quando também está na lista da congregação. */
 export const conjuge = (e: Estado, p: Pessoa): Pessoa | undefined => { const id = ligado(p); return id ? e.pessoas.find((x) => x.id === id) : undefined }
-/** O nome de com quem é casada, seja da congregação ou de fora. */
-export const nomeDoConjuge = (e: Estado, p: Pessoa): string | undefined => conjuge(e, p)?.nome ?? ((p.casado && p.casado.t) || undefined)
+/** Com quem é casada, em palavras. De quem é de fora pode não se saber o nome. */
+export const comQuem = (e: Estado, p: Pessoa): string | undefined => conjuge(e, p)?.nome ?? (p.casado && p.casado.t !== undefined ? p.casado.t || 'alguém de fora da congregação' : undefined)
 
 /**
  * Um casamento é dos dois. Quem fica ligado a alguém da congregação fica também escrito na ficha dessa pessoa, e quem
@@ -25,7 +25,7 @@ export function casar(e: Estado, id: string, com?: Pessoa['casado']): string[] {
 /** Depois de juntar duas fichas. Vale o que diz com quem, venha de qual vier, e ninguém fica casado consigo. */
 export function juntarCasamentos(e: Estado, id: string, ...ditos: Pessoa['casado'][]) {
   const l = ditos.filter((c) => c !== undefined && !(c && c.d === id))
-  casar(e, id, l.find((c) => c && (c.d || c.t)) ?? l[0])
+  casar(e, id, l.find((c) => c && (c.d || c.t)) ?? l.find((c) => c && c.t !== undefined) ?? l[0])
 }
 
 /** Depois de abrir uma cópia. Quem já não está na lista fica só com o nome escrito, e o que só um dos dois diz passa a estar nos dois. */
