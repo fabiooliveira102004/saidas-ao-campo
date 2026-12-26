@@ -30,7 +30,7 @@ export function Historia({ pessoa }: { pessoa: Pessoa }) {
   const feitas = foi.filter((x) => x.como !== 'faltou').length
   const resumo = [vem.length && (vem.length === 1 ? '1 marcada' : `${vem.length} marcadas`), feitas && (feitas === 1 ? '1 já feita' : `${feitas} já feitas`), tem.length && (tem.length === 1 ? '1 território' : `${tem.length} territórios`)].filter(Boolean).join(', ')
   return (
-    <Secao titulo="Designações" resumo={resumo} aberta={aberta} alternar={() => setAberta(!aberta)}>
+    <Secao icone="designacao" titulo="O que tem marcado e já fez" resumo={resumo} aberta={aberta} alternar={() => setAberta(!aberta)}>
       <div className="historia">
         <Lista titulo="Marcadas" l={vem} />
         <Lista titulo="Já feitas" l={foi} />

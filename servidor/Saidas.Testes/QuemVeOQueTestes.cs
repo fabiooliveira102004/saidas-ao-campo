@@ -183,7 +183,7 @@ public class QuemVeOQueTestes(Servidor s)
     }
 
     [Fact]
-    public async Task Quando_um_indicador_nao_pode_nao_entra_quem_ja_esta_noutro_sitio()
+    public async Task Quando_um_indicador_nao_pode_nao_entra_quem_ja_tem_outra_coisa_nessa_reuniao()
     {
         var pai = await Congregacao(s);
         var ana = await pai.ComConta(s, "ana");
@@ -192,15 +192,15 @@ public class QuemVeOQueTestes(Servidor s)
             semana = "2026-12-28", tipo = "meio", publicado = new { quando = "x", data = Dia(5), hora = "20:00", local = "Salão" },
             partes = new object[]
             {
-                new { id = "porta", papel = "indicador", onde = "Entrada", quem = new { d = "ana" }, suplentes = new[] { new[] { "ivo", "eva" } } },
+                new { id = "porta", papel = "indicador", onde = "Entrada", quem = new { d = "ana" }, suplentes = new[] { new[] { "ivo", "eva", "ze" } } },
                 new { id = "dentro", papel = "indicador", onde = "Auditório", quem = new { d = "ivo" } },
                 new { id = "le", papel = "leitura", quem = new { d = "eva" } },
             },
         }));
         await ana.Bem(Put, "/meu/designacao", new { encontro = "2026-12-28-meio", parte = "porta", lado = 0, pode = false });
         var x = (await Novo(pai))["novos"]!.AsArray().Single(r => (string)r!["id"]! == "2026-12-28-meio")!;
-        // O Ivo está no auditório. A Eva lê, e isso junta-se com estar à porta.
-        Assert.Equal("eva", (string)x["dados"]!["partes"]![0]!["quem"]!["d"]!);
+        // O Ivo está no auditório e a Eva lê. Cada pessoa tem só uma responsabilidade em cada reunião.
+        Assert.Equal("ze", (string)x["dados"]!["partes"]![0]!["quem"]!["d"]!);
     }
 
     [Fact]

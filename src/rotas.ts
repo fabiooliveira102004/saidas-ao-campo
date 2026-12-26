@@ -22,7 +22,7 @@ const TODAS = [
   { v: 'oradores', t: 'Oradores convidados', curto: 'Oradores', i: 'orador', zona: 'programas', baixo: 6, ajuda: 'Quem vem fazer o discurso público, e quando', precisa: ['designacoes'] },
   { v: 'publico', t: 'Testemunho público', i: 'turno', zona: 'programas', ajuda: 'Turnos com o expositor', precisa: ['servico'] },
   { v: 'limpeza', t: 'Limpeza e manutenção', curto: 'Limpeza', i: 'limpeza', zona: 'programas', ajuda: 'Que grupo limpa o salão, e a manutenção de cada mês', precisa: ['escalas'] },
-  { v: 'escalas', t: 'Outras escalas', i: 'escala', zona: 'programas', ajuda: 'Outra coisa que se reparta por todos, como o jardim', precisa: ['escalas'] },
+  { v: 'tarefas', t: 'Outras tarefas', i: 'escala', zona: 'programas', ajuda: 'O jardim ou outra coisa que se reparta por todos', precisa: ['escalas'] },
   { v: 'meses', t: 'Programas antigos', i: 'historico', zona: 'programas', ajuda: 'Os meses que já passaram, e trazer PDFs antigos', precisa: ['programa'] },
   { v: 'pessoas', t: 'Pessoas', i: 'pessoas', zona: 'congregacao', baixo: 5, ajuda: 'Toda a gente, os cargos e quando cada um pode', precisa: ['pessoas', 'programa'] },
   { v: 'grupos', t: 'Grupos de serviço', i: 'grupos', zona: 'congregacao', ajuda: 'Quem está em cada grupo, quem cuida dele e as visitas', precisa: ['pessoas', 'servico'] },
@@ -58,7 +58,9 @@ export const emBaixo = (n: Nuvem, fone: boolean) => ROTAS.filter((r) => r.baixo 
 export const emMais = (n: Nuvem, fone: boolean) => { const la = emBaixo(n, fone); return ZONAS.map((z) => ({ ...z, rotas: ROTAS.filter((r) => r.zona === z.v && podeVer(r, n) && !la.includes(r)) })).filter((z) => z.rotas.length) }
 export const usePode = (a: Acesso) => { const n = useNuvem(); return n.ligacao !== 'dentro' || !!n.sessao?.eu?.pode.includes(a) }
 
-const doEndereco = (): Ecra => { const h = location.hash.slice(1); return h === 'mais' ? h : (ROTAS.find((r) => r.v === h)?.v ?? 'inicio') }
+/** Esta página já teve outro nome, e pode haver quem tenha o endereço antigo guardado. */
+const ANTES: Record<string, string> = { escalas: 'tarefas' }
+const doEndereco = (): Ecra => { const a = location.hash.slice(1), h = ANTES[a] ?? a; return h === 'mais' ? h : (ROTAS.find((r) => r.v === h)?.v ?? 'inicio') }
 export const ir = (e: Ecra) => { location.hash = e }
 export function useEcra(): Ecra {
   const [e, setE] = useState(doEndereco)

@@ -10,7 +10,7 @@ import { igual } from '../dados/registos'
 import { novoId } from '../dados/calendario'
 import type { Estado, Regra } from '../dados/tipos'
 import { eZoom, vezesNoZoom } from '../dados/zoom'
-import { Botao, BotaoIcone, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
+import { Bloco, Botao, BotaoIcone, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
 import { ListaLocais } from './EditarDia'
 import { PerguntarPrazo } from './Prazo'
 import { usePode } from '../rotas'
@@ -100,37 +100,43 @@ export function EditarRegra({ regra, nova, inicio, fechar }: { regra: Regra; nov
   }
   const comGrupos = e.grupos.length > 0 && (r.locais.filter((l) => l.trim()).length > 1 || r.grupos?.some((g) => gruposVivos(e, g).length))
   return (
-    <Janela titulo={maiuscula(DIAS[r.dia])} sub={quandoVale(r)} antes={guardar} fechar={fechar}
+    <Janela titulo={nova ? 'Saída nova' : `Saída de ${DIAS[r.dia]}`} sub={quandoVale(r)} antes={guardar} fechar={fechar}
       rodape={<Botao tipo="perigo" icone="lixo" onClick={() => { if (nova) fechar(); else if (perguntar) setPergunta('tirar'); else { direto(); dizer('Tirada do horário.', true); fechar() } }}>{nova ? 'Não juntar' : 'Tirar'}</Botao>}>
-      {!nova && <Interruptor rotulo="Ligada" ajuda="Desliga se for só uma pausa." valor={r.ativa} mudar={(v) => alterar((x) => { x.ativa = v })} />}
-      <Grupo rotulo="Dia da semana"><Opcoes rotulo="Dia da semana" opcoes={ORDEM_DIAS.map((d) => ({ v: d, t: DIAS_CURTOS[d], nome: DIAS[d] }))} ativas={[r.dia]} escolher={(v) => alterar((x) => { x.dia = v })} /></Grupo>
-      <Grupo rotulo="Horas">
-        <ListaHoras horas={r.horas} por={(i, v) => alterar((x) => { x.horas[i] = v })} tirar={(i) => { alterar((x) => { x.horas.splice(i, 1) }); setDe({ ...de, horas: de.horas.filter((_, k) => k !== i) }) }} juntar={() => { alterar((x) => { x.horas.push('14:30') }); setDe({ ...de, horas: [...de.horas, undefined] }) }} />
-      </Grupo>
-      <Grupo rotulo="Local" ajuda="Se houver duas casas à mesma hora, junta outro local. Se passar a ser só uma, tira a que deixou de haver.">
-        <ListaLocais locais={r.locais} por={(i, v) => alterar((x) => { x.locais[i] = v })}
-          tirar={(i) => { alterar((x) => { x.locais.splice(i, 1); if (x.grupos) { if (x.locais.length === 1) x.grupos = [[...new Set(x.grupos.flat())]]; else x.grupos.splice(i, 1) } }); setDe({ ...de, locais: de.locais.filter((_, k) => k !== i) }) }}
-          juntar={() => { alterar((x) => { x.locais.push(''); x.grupos?.push([]) }); setDe({ ...de, locais: [...de.locais, undefined] }) }} />
-      </Grupo>
-      {podePessoas && r.locais.some(eZoom) && <QuemFazOZoom />}
-      {comGrupos && (
-        <Grupo rotulo="Que grupos saem de cada sítio" ajuda="A proposta escolhe entre as pessoas desses grupos. Sem nenhum escolhido, pode ser qualquer pessoa.">
-          <div className="grupos-por-casa">
-            {r.locais.map((l, i) => l.trim() && (
-              <div key={i}>
-                <strong>{l}</strong>
-                <EscolherGrupos rotulo={`Grupos que saem de ${l}`} ativos={gruposVivos(e, r.grupos?.[i])} tocar={(g, sai) => alterar((x) => { x.grupos = x.locais.map((_, k) => [...(x.grupos?.[k] ?? []).filter((y) => y !== g), ...(sai && k === i ? [g] : [])]) })} />
-              </div>
-            ))}
-          </div>
+      {!nova && <Interruptor rotulo="Esta saída está ligada" ajuda="Desliga se for só uma pausa." valor={r.ativa} mudar={(v) => alterar((x) => { x.ativa = v })} />}
+      <Bloco titulo="Quando é">
+        <Grupo rotulo="Dia da semana"><Opcoes colunas={7} rotulo="Dia da semana" opcoes={ORDEM_DIAS.map((d) => ({ v: d, t: DIAS_CURTOS[d], nome: DIAS[d] }))} ativas={[r.dia]} escolher={(v) => alterar((x) => { x.dia = v })} /></Grupo>
+        <Grupo rotulo="Horas">
+          <ListaHoras horas={r.horas} por={(i, v) => alterar((x) => { x.horas[i] = v })} tirar={(i) => { alterar((x) => { x.horas.splice(i, 1) }); setDe({ ...de, horas: de.horas.filter((_, k) => k !== i) }) }} juntar={() => { alterar((x) => { x.horas.push('14:30') }); setDe({ ...de, horas: [...de.horas, undefined] }) }} />
         </Grupo>
-      )}
-      <Grupo rotulo="Semanas do mês" ajuda="Sem nada escolhido vale para todas.">
-        <Opcoes rotulo="Semanas do mês" opcoes={OCORRENCIAS} ativas={r.ocorrencias} escolher={(v) => alterar((x) => { x.ocorrencias = alternar(x.ocorrencias, v) })} />
-      </Grupo>
-      <Grupo rotulo="Meses do ano" ajuda="Sem nada escolhido vale o ano inteiro. Serve para ter um horário de verão e outro de inverno.">
-        <Opcoes rotulo="Meses do ano" opcoes={MESES.map((m, i) => ({ v: i + 1, t: m.slice(0, 3), nome: m }))} ativas={r.meses} escolher={(v) => alterar((x) => { x.meses = alternar(x.meses, v) })} />
-      </Grupo>
+      </Bloco>
+      <Bloco titulo="Onde é">
+        <Grupo rotulo="Local" ajuda="Se houver duas casas à mesma hora, junta outro local. Se passar a ser só uma, tira a que deixou de haver.">
+          <ListaLocais locais={r.locais} por={(i, v) => alterar((x) => { x.locais[i] = v })}
+            tirar={(i) => { alterar((x) => { x.locais.splice(i, 1); if (x.grupos) { if (x.locais.length === 1) x.grupos = [[...new Set(x.grupos.flat())]]; else x.grupos.splice(i, 1) } }); setDe({ ...de, locais: de.locais.filter((_, k) => k !== i) }) }}
+            juntar={() => { alterar((x) => { x.locais.push(''); x.grupos?.push([]) }); setDe({ ...de, locais: [...de.locais, undefined] }) }} />
+        </Grupo>
+        {comGrupos && (
+          <Grupo rotulo="Que grupos saem de cada sítio" ajuda="A proposta escolhe entre as pessoas desses grupos. Sem nenhum escolhido, pode ser qualquer pessoa.">
+            <div className="grupos-por-casa">
+              {r.locais.map((l, i) => l.trim() && (
+                <div key={i}>
+                  <strong>{l}</strong>
+                  <EscolherGrupos rotulo={`Grupos que saem de ${l}`} ativos={gruposVivos(e, r.grupos?.[i])} tocar={(g, sai) => alterar((x) => { x.grupos = x.locais.map((_, k) => [...(x.grupos?.[k] ?? []).filter((y) => y !== g), ...(sai && k === i ? [g] : [])]) })} />
+                </div>
+              ))}
+            </div>
+          </Grupo>
+        )}
+      </Bloco>
+      {podePessoas && r.locais.some(eZoom) && <Bloco titulo="Quem a faz"><QuemFazOZoom /></Bloco>}
+      <Bloco titulo="Só em parte do ano" ajuda={quandoVale(r)}>
+        <Grupo rotulo="Semanas do mês" ajuda="Sem nada escolhido vale para todas.">
+          <Opcoes colunas={3} rotulo="Semanas do mês" opcoes={OCORRENCIAS} ativas={r.ocorrencias} escolher={(v) => alterar((x) => { x.ocorrencias = alternar(x.ocorrencias, v) })} />
+        </Grupo>
+        <Grupo rotulo="Meses do ano" ajuda="Sem nada escolhido vale o ano inteiro. Serve para ter um horário de verão e outro de inverno.">
+          <Opcoes colunas={6} rotulo="Meses do ano" opcoes={MESES.map((m, i) => ({ v: i + 1, t: m.slice(0, 3), nome: m }))} ativas={r.meses} escolher={(v) => alterar((x) => { x.meses = alternar(x.meses, v) })} />
+        </Grupo>
+      </Bloco>
       {pergunta && (
         <PerguntarPrazo titulo={pergunta === 'tirar' ? 'Deixa de haver' : nova ? 'Juntar ao horário' : 'Mudar o horário'} sub={`${maiuscula(DIAS[pergunta === 'tirar' ? regra.dia : r.dia])} às ${juntar(pergunta === 'tirar' ? regra.horas : pronta.horas)}`} acao={pergunta === 'tirar' ? 'Tirar' : nova ? 'Juntar' : 'Mudar'}
           inicio={inicio} limite={nova ? undefined : regra.ate} aplicar={aplicar} feito={fechar} voltar={() => setPergunta(undefined)} acaba={pergunta === 'tirar'} largar={pergunta === 'mudar' ? { t: nova ? 'Não juntar' : 'Deixar como estava', f: fechar } : undefined} />

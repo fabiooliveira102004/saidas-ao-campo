@@ -38,7 +38,7 @@ import { QuemSou } from './ui/QuemSou'
 interface DoEcra { chave: string; setChave: (c: string) => void; abrirMes: (c?: string) => void }
 /** O que cada rota mostra. O TypeScript não deixa nenhuma de fora. */
 const ECRAS: Record<Ecra, ComponentType<DoEcra>> = {
-  inicio: Inicio, programa: Programa, pessoas: Pessoas, semana: Horario, eventos: Eventos, folha: AspetoFolha, grupos: Grupos, territorios: Territorios, publico: Publico, lembretes: Lembretes, escalas: Escalas, limpeza: PaginaLimpeza,
+  inicio: Inicio, programa: Programa, pessoas: Pessoas, semana: Horario, eventos: Eventos, folha: AspetoFolha, grupos: Grupos, territorios: Territorios, publico: Publico, lembretes: Lembretes, tarefas: Escalas, limpeza: PaginaLimpeza,
   reunioes: () => <Reunioes />,
   designacoes: () => <AsMinhas />,
   oradores: () => <Oradores />,

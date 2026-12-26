@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { estadoVazio } from '../src/dados/inicial'
 import { lerAceite } from '../src/dados/leitores'
 import { lerManual, porManual } from '../src/dados/manual'
-import { acompanhar, contexto, deixarDeFazer, largarPropostos, possiveis, propor, porSuplentes, razoes, verificarReuniao } from '../src/dados/designar'
-import { costumaFazer, junta, podeFazer, porFaz } from '../src/dados/papeis'
+import { contexto, deixarDeFazer, largarPropostos, possiveis, propor, porSuplentes, razoes, verificarReuniao } from '../src/dados/designar'
+import { costumaFazer, podeFazer, porFaz } from '../src/dados/papeis'
 import { juntarPessoas, novaPessoa, tirarPessoa } from '../src/dados/pessoas'
 import { apagarReuniao, contasDe, encontroDe, encontroNovo, estadoDaSemana, juntarParte, postosDe, quandoReune, recusasDe, respostaEm } from '../src/dados/reunioes'
 import type { Encontro, Estado, Pessoa } from '../src/dados/tipos'
@@ -12,12 +12,12 @@ const SEGUNDA = '2027-01-04'
 const P = (id: string, cargos: string[] = [], mais: Partial<Pessoa> = {}) => novaPessoa(id, { id, cargos, ...mais })
 /** Quem está marcado para o som, o palco, os microfones e a porta. */
 const POSTOS: Record<string, string[]> = { som: ['irmao0', 'irmao1', 'irmao2', 'irmao3'], palco: ['irmao2', 'irmao3', 'irmao4'], microfones: ['irmao4', 'irmao5', 'irmao6', 'irmao7'], indicador: ['servo0', 'irmao0', 'irmao5', 'irmao6'] }
-/** Seis anciãos, seis servos, oito irmãos e oito irmãs. */
-function congregacao(): Estado {
+/** Seis anciãos, seis servos, oito irmãos e oito irmãs. Os que vierem a mais não têm mais cargos. */
+function congregacao(anciaos = 6, irmaos = 8): Estado {
   const e = estadoVazio()
   e.pessoas = [
-    ...Array.from({ length: 6 }, (_, i) => P(`anciao${i}`, ['anciao'])), ...Array.from({ length: 6 }, (_, i) => P(`servo${i}`, ['servo'])),
-    ...Array.from({ length: 8 }, (_, i) => P(`irmao${i}`, ['publicador'], { sexo: 'h' })), ...Array.from({ length: 8 }, (_, i) => P(`irma${i}`, ['publicador'], { sexo: 'm' })),
+    ...Array.from({ length: anciaos }, (_, i) => P(`anciao${i}`, ['anciao'])), ...Array.from({ length: 6 }, (_, i) => P(`servo${i}`, ['servo'])),
+    ...Array.from({ length: irmaos }, (_, i) => P(`irmao${i}`, ['publicador'], { sexo: 'h' })), ...Array.from({ length: 8 }, (_, i) => P(`irma${i}`, ['publicador'], { sexo: 'm' })),
   ]
   for (const [cargo, l] of Object.entries(POSTOS)) for (const p of e.pessoas) if (l.includes(p.id)) p.cargos.push(cargo)
   e.reunioes = [{ id: 'm', tipo: 'meio', dia: 3, hora: '20:00', local: 'Salão' }, { id: 'f', tipo: 'fim', dia: 0, hora: '10:00', local: 'Salão' }]
@@ -52,24 +52,45 @@ describe('a proposta', () => {
     expect(sao).toHaveLength(4)
     expect(sao.filter(Boolean).sort()).toEqual(['irmao0', 'servo0'])
   })
-  it('as duas orações são de pessoas diferentes, a não ser que só haja uma', () => {
+  it('em nenhuma reunião alguém fica com duas responsabilidades, nem com as orações nem à porta', () => {
     const e = congregacao()
-    for (let i = 0; i < 12; i++) for (const tipo of ['meio', 'fim'] as const) { const x = feito(e, semanaMais(i), tipo); expect(quem(x, 'oracao-inicial')).not.toBe(quem(x, 'oracao-final')) }
-    const so = congregacao(); so.pessoas = so.pessoas.filter((p) => !p.cargos.includes('anciao') || p.id === 'anciao0')
-    const x = feito(so); expect([quem(x, 'oracao-inicial'), quem(x, 'oracao-final')]).toEqual(['anciao0', 'anciao0'])
+    for (let i = 0; i < 12; i++) for (const tipo of ['meio', 'fim'] as const) {
+      const l = postosDe(feito(e, semanaMais(i), tipo)).flatMap((p) => p.nome.d ?? [])
+      expect(new Set(l).size).toBe(l.length)
+    }
   })
-  it('preenche tudo sem dar duas partes à mesma pessoa', () => {
+  it('se faltar gente o lugar fica vazio, e lê-se quem o podia fazer', () => {
+    const e = congregacao(); e.pessoas = e.pessoas.filter((p) => !p.cargos.includes('anciao') || p.id === 'anciao0')
+    const { encontro: x, faltam } = propor(e, encontroNovo(e, SEGUNDA, 'meio')), l = postosDe(x).filter((p) => p.nome.d === 'anciao0')
+    expect(l).toHaveLength(1); expect(faltam.length).toBeGreaterThan(2)
+    const p = possiveis(contexto(e, x), faltam[0].parte, faltam[0].lado).filter((q) => q.ocupado)
+    expect(p.map((q) => q.pessoa.id)).toContain('anciao0'); expect(p[0].impedido).toMatch(/^Já tem .+ nesta reunião$/)
+  })
+  it('com poucos anciãos faltam as orações, e não quem preside nem quem dirige', () => {
+    for (const n of [3, 4]) {
+      const e = congregacao(n), { encontro: x, faltam } = propor(e, encontroNovo(e, SEGUNDA, 'meio'))
+      expect([quem(x, 'presidente-meio'), quem(x, 'estudo'), quem(x, 'vida')].every(Boolean)).toBe(true)
+      expect(faltam.map((p) => p.parte.papel).every((v) => v.startsWith('oracao-'))).toBe(true); expect(faltam).toHaveLength(5 - n)
+    }
+  })
+  it('à mão pode dar-se uma segunda, e a app avisa uma vez só', () => {
+    const e = congregacao(), x = feito(e), a = x.partes.find((p) => p.papel === 'presidente-meio')!, b = x.partes.find((p) => p.papel === 'oracao-final')!
+    b.quem = { d: a.quem.d }
+    expect(verificarReuniao(e, x)).toEqual([{ parte: b.id, lado: 0, nivel: 'atencao', texto: `${a.quem.d} tem duas responsabilidades nesta reunião, presidente e oração final` }])
+    b.quem = { d: a.quem.d, a: 1 }; expect(verificarReuniao(e, x).map((y) => y.nivel)).toEqual(['erro'])
+    expect(postosDe(propor(e, x).encontro).filter((p) => p.nome.d === a.quem.d)).toHaveLength(2)
+  })
+  it('preenche tudo, com o par certo nas demonstrações', () => {
     const e = congregacao(), { encontro: x, faltam } = propor(e, encontroNovo(e, SEGUNDA, 'meio'))
     expect(faltam).toEqual([])
-    const sem = postosDe(x).filter((p) => !['oracao-inicial', 'oracao-final', 'indicador'].includes(p.parte.papel)).map((p) => p.nome.d)
-    expect(new Set(sem).size).toBe(sem.length)
     for (const p of x.partes.filter((p) => p.papel === 'demonstracao')) expect(p.quem.d!.startsWith('irma') && !p.quem.d!.startsWith('irmao')).toBe(p.com!.d!.startsWith('irma') && !p.com!.d!.startsWith('irmao'))
   })
   it('reparte ao longo das semanas', () => {
     const e = congregacao(), conta = new Map<string, number>()
     for (let i = 0; i < 12; i++) { const p = quem(feito(e, semanaMais(i)), 'presidente-meio')!; conta.set(p, (conta.get(p) ?? 0) + 1) }
     expect(conta.size).toBe(6)
-    expect(Math.max(...conta.values()) - Math.min(...conta.values())).toBeLessThanOrEqual(1)
+    // Com seis anciãos para cinco lugares que só eles fazem, alguém pode ir uma vez a mais.
+    expect(Math.max(...conta.values()) - Math.min(...conta.values())).toBeLessThanOrEqual(2)
   })
   it('não mexe no que foi posto à mão nem no que já foi aceite', () => {
     const e = congregacao(), x = encontroNovo(e, SEGUNDA, 'meio'); x.partes[0].quem = { d: 'anciao5' }
@@ -103,11 +124,22 @@ describe('a proposta', () => {
     expect(faltam).toEqual([])
     expect([quem(encontro, 'tesouros'), quem(encontro, 'estudo')]).toEqual(['s', 'a'])
   })
-  it('a equipa é a mesma nas duas reuniões, e quem preside faz a oração', () => {
+  it('troca vários de seguida se for preciso, mas não mexe em quem já foi avisado', () => {
+    const e = estadoVazio(); e.reunioes = congregacao().reunioes
+    // O ancião só pode a oração se largar os Tesouros, e o servo só os Tesouros se largar a leitura do estudo.
+    e.pessoas = [P('a', ['anciao'], { faz: { 'leitor-estudo': false } }), P('s', ['servo']), P('i', ['publicador'], { sexo: 'h', faz: { 'leitor-estudo': true } })]
+    const x: Encontro = { id: `${SEGUNDA}-meio`, semana: SEGUNDA, tipo: 'meio', canticos: [], partes: [] }
+    juntarParte(x, 'tesouros').quem = { d: 'a', a: 1 }; const estudo = juntarParte(x, 'estudo'); estudo.quem = { t: 'Visita' }; estudo.com = { d: 's', a: 1 }; juntarParte(x, 'oracao-final')
+    const nomes = (y: Encontro) => [quem(y, 'tesouros'), y.partes.find((p) => p.papel === 'estudo')!.com!.d, quem(y, 'oracao-final')]
+    expect(nomes(propor(e, x).encontro)).toEqual(['s', 'i', 'a'])
+    x.publicado = { quando: '2027-01-01T10:00:00Z', ...quandoReune(e, SEGUNDA, 'meio')! }
+    expect(nomes(propor(e, x).encontro)).toEqual(['a', 's', undefined])
+  })
+  it('a equipa é a mesma nas duas reuniões, e quem preside não faz a oração', () => {
     const e = congregacao(), meio = feito(e), fim = feito(e, SEGUNDA, 'fim')
     const sem = new Set(postosDe(fim).filter((p) => !['audio', 'video', 'palco', 'microfone', 'indicador'].includes(p.parte.papel)).map((p) => p.nome.d))
     for (const papel of ['audio', 'video', 'palco']) if (!sem.has(quem(meio, papel))) expect(quem(fim, papel)).toBe(quem(meio, papel))
-    expect(quem(fim, 'oracao-inicial')).toBe(quem(fim, 'presidente-fim'))
+    expect(quem(fim, 'oracao-inicial')).not.toBe(quem(fim, 'presidente-fim'))
     expect(quem(fim, 'discurso-publico')).toBeUndefined()
   })
   it('explica cada nome', () => {
@@ -132,7 +164,7 @@ describe('o que mais conta na escolha', () => {
     expect([quem(x, 'audio'), quem(x, 'video')]).toEqual([undefined, undefined])
   })
   it('as demonstrações são das irmãs, e um irmão só entra à mão', () => {
-    const e = congregacao(), x = encontroNovo(e, SEGUNDA, 'meio'), d = x.partes.find((p) => p.papel === 'demonstracao')!
+    const e = congregacao(6, 12), x = encontroNovo(e, SEGUNDA, 'meio'), d = x.partes.find((p) => p.papel === 'demonstracao')!
     for (let i = 0; i < 6; i++) for (const p of feito(e, semanaMais(i)).partes.filter((y) => y.papel === 'demonstracao')) expect([p.quem.d, p.com!.d].every((id) => id!.startsWith('irma') && !id!.startsWith('irmao'))).toBe(true)
     d.quem = { d: 'irmao1' }
     const feita = propor(e, x).encontro.partes.find((p) => p.id === d.id)!
@@ -140,7 +172,7 @@ describe('o que mais conta na escolha', () => {
     expect(verificarReuniao(e, { ...x, partes: [feita] })).toEqual([])
   })
   it('o leitor do estudo bíblico é um servo, e só um ancião quando nenhum servo pode', () => {
-    const e = congregacao(), leitor = (x: Encontro) => x.partes.find((p) => p.papel === 'estudo')!.com!.d
+    const e = congregacao(10), leitor = (x: Encontro) => x.partes.find((p) => p.papel === 'estudo')!.com!.d
     for (let i = 0; i < 10; i++) expect(leitor(feito(e, semanaMais(i)))).toMatch(/^servo/)
     const x = encontroNovo(e, semanaMais(11), 'meio'), p = x.partes.find((y) => y.papel === 'estudo')!, c = contexto(e, x), l = possiveis(c, p, 1)
     expect(razoes(c, l[0], p, 1)).toContain('É servo ministerial, e nesta leitura vão eles primeiro')
@@ -177,11 +209,11 @@ describe('o que mais conta na escolha', () => {
 
 describe('publicar, aceitar e recusar', () => {
   it('fica a lista de quem entra, sem ninguém que já lá esteja nem que não possa', () => {
-    const e = congregacao(); e.limites = [{ id: '1', pessoa: 'anciao5', tipo: 'nada' }]
+    const e = congregacao(9); e.limites = [{ id: '1', pessoa: 'anciao5', tipo: 'nada' }]
     const x = feito(e); publicar(e, x)
-    const estudo = x.partes.find((p) => p.papel === 'estudo')!, lá = new Set(postosDe(x).filter((p) => !junta(p.parte.papel)).map((p) => p.nome.d))
+    const estudo = x.partes.find((p) => p.papel === 'estudo')!, lá = new Set(postosDe(x).map((p) => p.nome.d))
     expect(estudo.suplentes![0].length).toBeGreaterThan(0)
-    for (const id of estudo.suplentes![0]) { expect(lá.has(id)).toBe(false); expect(id).toMatch(/^anciao[0-4]$/) }
+    for (const id of estudo.suplentes![0]) { expect(lá.has(id)).toBe(false); expect(id).toMatch(/^anciao[0-46-8]$/) }
   })
   it('a resposta só vale para o dia em que foi dada', () => {
     const e = congregacao(), x = feito(e), p = x.partes[0], id = p.quem.d!
@@ -234,16 +266,6 @@ describe('os anciãos ficam para o que só eles fazem', () => {
   it('se a ficha diz que um ancião costuma ler no estudo, conta como os servos', () => {
     const e = congregacao(), x = encontroNovo(e, SEGUNDA, 'meio'), p = x.partes.find((y) => y.papel === 'estudo')!, custo = () => possiveis(contexto(e, x), p, 1).find((y) => y.pessoa.id === 'anciao0')!.custo, antes = custo()
     e.pessoas[0].faz = { 'leitor-estudo': true }; expect(custo()).toBeLessThan(antes - 1000)
-  })
-})
-
-describe('quem preside e quem discursa', () => {
-  it('se mudarem à mão, a oração que a app pôs acompanha, mas a que alguém aceitou fica', () => {
-    const e = congregacao(), x = feito(e, SEGUNDA, 'fim'), por = (papel: string, d: string) => { x.partes.find((p) => p.papel === papel)!.quem = { d }; acompanhar(e, x, papel) }
-    por('discurso-publico', 'anciao5'); expect(quem(x, 'oracao-final')).toBe('anciao5')
-    publicar(e, x); const oracao = x.partes.find((p) => p.papel === 'oracao-final')!
-    e.aceites.push({ id: 'a', encontro: x.id, parte: oracao.id, lado: 0, pessoa: 'anciao5', pode: true })
-    por('discurso-publico', 'anciao4'); expect(quem(x, 'oracao-final')).toBe('anciao5')
   })
 })
 

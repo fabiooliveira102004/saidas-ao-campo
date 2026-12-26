@@ -52,7 +52,7 @@ export function EditarLembrete({ id, fechar }: { id?: string; fechar: () => void
           <Campo rotulo="Dia do mês" ajuda={(t.dia ?? 1) > 28 ? 'Nos meses mais curtos fica no último dia.' : undefined}>
             <select value={t.dia ?? 1} onChange={(ev) => { const v = Number(ev.target.value); alterar((x) => mudarDia(x, v, hoje)) }}>{Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>Dia {i + 1}</option>)}</select>
           </Campo>
-          <Grupo rotulo="Meses" ajuda="Sem nada escolhido repete-se todos os meses."><Opcoes rotulo="Meses" opcoes={MESES.map((m, i) => ({ v: i + 1, t: m.slice(0, 3), nome: m }))} ativas={t.meses} escolher={(v) => alterar((x) => { x.meses = x.meses.includes(v) ? x.meses.filter((y) => y !== v) : [...x.meses, v].sort((a, b) => a - b) })} /></Grupo>
+          <Grupo rotulo="Meses" ajuda="Sem nada escolhido repete-se todos os meses."><Opcoes colunas={6} rotulo="Meses" opcoes={MESES.map((m, i) => ({ v: i + 1, t: m.slice(0, 3), nome: m }))} ativas={t.meses} escolher={(v) => alterar((x) => { x.meses = x.meses.includes(v) ? x.meses.filter((y) => y !== v) : [...x.meses, v].sort((a, b) => a - b) })} /></Grupo>
         </>
       )}
     </Janela>

@@ -64,6 +64,15 @@ export const PAPEIS: Papel[] = [
 ]
 /** As que são de alguém da congregação. */
 export const DA_CONGREGACAO = PAPEIS.filter((p) => !p.visita)
+/** As partes arrumadas por reunião e, dentro de cada uma, pelas secções do programa. As orações e a equipa são iguais nas duas. */
+export function porReuniao(partes: Papel[]): { de: TipoReuniao | 'ambas'; seccoes: { v: Seccao; t: string; partes: Papel[] }[] }[] {
+  return (['meio', 'fim', 'ambas'] as const).map((de) => ({
+    de,
+    seccoes: SECCOES.map((s) => ({ v: s.v, t: s.t, partes: partes.filter((p) => p.seccao === s.v && (p.de ?? 'ambas') === de) })).filter((s) => s.partes.length)
+      // A oração inicial e a final não têm secção no programa. Aqui ficam juntas.
+      .reduce<{ v: Seccao; t: string; partes: Papel[] }[]>((l, s) => { const u = l.at(-1); if (u && !u.t && !s.t) u.partes.push(...s.partes); else l.push(s); return l }, []),
+  })).filter((b) => b.seccoes.length)
+}
 const POR_ID = new Map(PAPEIS.map((p) => [p.v, p]))
 export const papelDe = (v: string): Papel => POR_ID.get(v) ?? { v, t: 'Outra parte', seccao: 'vida', quem: 'anciaos' }
 const SEGUNDOS: Record<string, string | undefined> = regras.partes.segundos
@@ -71,8 +80,6 @@ const SEGUNDOS: Record<string, string | undefined> = regras.partes.segundos
 export const papelDoLado = (papel: string, lado: number) => (lado === 1 && SEGUNDOS[papel]) || papel
 /** Só há ajudante, do mesmo sexo, nas demonstrações. */
 export const eAjudante = (papel: string, lado: number) => lado === 1 && !SEGUNDOS[papel]
-/** Pode juntar-se a outra parte na mesma reunião. O servidor usa a mesma lista. */
-export const junta = (papel: string) => regras.partes.juntam.includes(papel)
 
 /** Os cargos de quem está no som, no palco, nos microfones e à porta, pela ordem em que se veem no programa. */
 export const DA_EQUIPA = [...new Set(PAPEIS.flatMap((p) => p.cargo ?? []))]

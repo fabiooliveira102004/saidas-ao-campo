@@ -7,7 +7,7 @@ Muita coisa nova não precisa de código.
 | Quero | Onde |
 | --- | --- |
 | Um cargo que não existe | Pessoas, botão Cargos, "Mudar a lista de cargos" |
-| Uma escala nova, por exemplo estacionamento | Escalas, "Criar escala". Passa logo a haver essa marca em "Entra em", na ficha de cada pessoa |
+| Uma tarefa nova, por exemplo estacionamento | Outras tarefas, "Criar tarefa". Passa logo a haver essa marca em "Entra em", na ficha de cada pessoa |
 | Algo que se repete todos os meses | Lembretes |
 | Um evento que não é de nenhum dos tipos | Eventos, "Outro evento". Para ser um tipo de sempre, com o que costuma mudar, junta-se uma linha a `TIPOS_EVENTO`, em `src/dados/eventos.ts` |
 | Uma parte nova numa reunião, só desta vez | Reuniões, "Juntar uma parte" |

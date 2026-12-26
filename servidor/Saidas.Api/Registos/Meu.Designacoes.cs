@@ -86,9 +86,8 @@ internal static partial class Meu
         if (lista.Length == 0) return null;
         var papel = Acessos.PapelDoLado(Texto(parte["papel"]) ?? "", lado);
         var par = Texto(parte[Lado(1 - lado)]?["d"]);
-        // Quem já está noutro lugar igual não fica com dois. Um indicador não está à porta e no auditório ao mesmo tempo.
-        var ocupados = AsPartes(encontro).SelectMany(x => Lados.Select(l => (Parte: x, Papel: Acessos.PapelDoLado(Texto(x["papel"]) ?? "", l), Quem: Texto(x[Lado(l)]?["d"]))))
-            .Where(x => x.Quem is not null && (x.Parte == parte || x.Papel == papel || (!Acessos.Junta(papel) && !Acessos.Junta(x.Papel)))).Select(x => x.Quem!).ToHashSet();
+        // Quem já tem uma responsabilidade nesta reunião não fica com outra.
+        var ocupados = AsPartes(encontro).SelectMany(x => Lados.Select(l => Texto(x[Lado(l)]?["d"]))).OfType<string>().ToHashSet();
         var guardados = await bd.Registos.AsNoTracking().Where(x => x.CongregacaoId == eu.Congregacao && x.Dados != null && ((x.Tipo == "pessoa" && lista.Contains(x.Id)) || x.Tipo == "ausencia" || x.Tipo == "limite")).ToListAsync();
         var fichas = guardados.Where(x => x.Tipo == "pessoa").ToDictionary(x => x.Id, x => JsonNode.Parse(x.Dados!)!);
         var ausentes = guardados.Where(x => x.Tipo == "ausencia").Select(x => JsonNode.Parse(x.Dados!)!).Where(x => string.CompareOrdinal(Texto(x["de"]), data) <= 0 && string.CompareOrdinal(data, Texto(x["ate"]) is { Length: > 0 } ate ? ate : Texto(x["de"])) <= 0).Select(x => Texto(x["pessoa"])).ToHashSet();

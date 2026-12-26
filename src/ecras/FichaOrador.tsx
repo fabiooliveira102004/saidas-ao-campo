@@ -28,7 +28,7 @@ export function FichaOrador({ id, fechar }: { id: string; fechar: () => void }) 
       <Grupo rotulo="Discursos que tem"><TemasDoOrador temas={o.temas} mudar={(l) => alterar((y) => { y.temas = l })} /></Grupo>
       <CampoData rotulo="Última vez que veio, se foi antes de usares a app" valor={o.veio ?? ''} limpa mudar={(v) => escrever('veio', v)} />
       <Campo rotulo="Nota" ajuda="Por exemplo se precisa de boleia, ou com quem se combina."><input type="text" value={o.nota ?? ''} maxLength={400} onChange={(ev) => escrever('nota', ev.target.value)} /></Campo>
-      {historia.length > 0 && <Grupo rotulo="Quando vem e quando veio"><ul className="visitas">{historia.map((v) => <li key={v.data} className={v.data >= hoje ? 'por-vir' : ''}><strong>{diaEMes(v.data, hoje)}</strong><span>{v.t || (v.data >= hoje ? 'Tema por escolher' : 'Sem tema escrito')}</span></li>)}</ul></Grupo>}
+      {historia.length > 0 && <Grupo rotulo="Quando vem e quando veio"><ul className="vezes-que-veio">{historia.map((v) => <li key={v.data} className={v.data >= hoje ? 'por-vir' : ''}><strong>{diaEMes(v.data, hoje)}</strong><span>{v.t || (v.data >= hoje ? 'Tema por escolher' : 'Sem tema escrito')}</span></li>)}</ul></Grupo>}
     </Janela>
   )
 }

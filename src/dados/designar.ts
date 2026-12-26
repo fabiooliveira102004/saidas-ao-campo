@@ -1,16 +1,17 @@
-import { deIso, DIAS, diasEntre, somarDias } from './calendario'
+import { deIso, DIAS, diasEntre, juntarPalavras, somarDias } from './calendario'
 import { parada } from './cargos'
 import { ausenteEm, semanasDescanso, vazio } from './distribuir'
-import { costumaFazer, eAjudante, haDirigente, junta, papelDe, papelDoLado, podeFazer, porDizerSexo, sexoDe } from './papeis'
+import { costumaFazer, eAjudante, haDirigente, papelDe, papelDoLado, podeFazer, porDizerSexo, sexoDe } from './papeis'
 import { idDoAceite } from './leitores'
 import { marcadoEm, marcarDiscurso } from './oradores'
 import { dataDe, DISCURSO, encontroDe, nomeEm, porNome, postosDe, quandoReune, recusasDe, type Posto } from './reunioes'
 import type { Designacao, Encontro, Estado, Limite, Pessoa } from './tipos'
 
 /*
- * Quem faz cada parte. Vai para quem está há mais tempo sem a fazer e tem feito menos. Ninguém fica com duas partes na
- * mesma reunião, a não ser uma oração ou um lugar de indicador. O que os anciãos escreveram conta sempre. Quem pode fazer
- * cada parte está em papeis.ts.
+ * Quem faz cada parte. Vai para quem está há mais tempo sem a fazer e tem feito menos. Cada pessoa fica só com
+ * uma responsabilidade em cada reunião, seja uma parte, uma oração ou um lugar no som ou à porta. Se faltar gente, o lugar
+ * fica vazio. Só à mão se dá uma segunda, e a app avisa. O que os anciãos escreveram conta sempre. Quem pode fazer cada
+ * parte está em papeis.ts.
  */
 
 /** Dias para trás que contam. */
@@ -63,6 +64,8 @@ export interface Possivel {
   custo: number
   /** Porque é que não pode. À mão pode escolher-se na mesma. */
   impedido?: string
+  /** Só não pode porque já tem outra responsabilidade nesta reunião. */
+  ocupado?: boolean
   /** Não é impedimento, mas convém saber. */
   reparo?: string
   /** A última vez nesta parte, e quantas partes teve em seis meses. */
@@ -83,29 +86,30 @@ const LEITOR_ESTUDO = 'leitor-estudo'
 /** Os anciãos fazem falta onde só eles podem estar. Se alguém o faz por costume, diz-se na ficha e deixa de contar. */
 const guardar = (p: Pessoa, papel: string) => (!p.cargos.includes('anciao') || p.faz?.[papel] ? 0 : papel === LEITOR_ESTUDO ? SO_SE_FALTAR : papelDe(papel).equipa ? 90 : 0)
 
-const eOracao = (papel: string) => papel.startsWith('oracao-')
+/** O nome de um lugar, como se diz numa frase. */
+const nomeDoLugar = (o: Posto) => papelDe(papelDoLado(o.parte.papel, o.lado)).t.toLocaleLowerCase('pt')
+/** O que esta pessoa já tem nesta reunião, sem contar com este lugar. */
+export const jaTem = (x: Encontro, pessoa: string, parte: string, lado: number) => postosDe(x).filter((o) => o.nome.d === pessoa && !(o.parte.id === parte && o.lado === lado))
+export const dizerLugares = (l: Posto[]) => juntarPalavras(l.map(nomeDoLugar))
+export const dizerDeMais = (nome: string, l: Posto[]) => `${nome} tem ${l.length === 2 ? 'duas' : l.length} responsabilidades nesta reunião, ${dizerLugares(l)}`
 
-/** Como fica esta pessoa neste lugar. Quanto menor o custo, mais indicada. */
-export function avaliar(c: Contexto, pessoa: Pessoa, parte: Designacao, lado: number): Possivel {
+/** Como fica esta pessoa neste lugar. Quanto menor o custo, mais indicada. Com `aParte` não se olha ao que ela já tem nesta reunião. */
+export function avaliar(c: Contexto, pessoa: Pessoa, parte: Designacao, lado: number, aParte = false): Possivel {
   const { e, x, data } = c, papel = papelDoLado(parte.papel, lado), equipa = !!papelDe(papel).equipa
   const par = nomeEm(parte, 1 - lado).d, companhia = parte.com ? par : undefined
-  const ca = postosDe(x).filter((o) => o.nome.d === pessoa.id && !(o.parte.id === parte.id && o.lado === lado))
-  // Ninguém está à porta e no auditório ao mesmo tempo, por isso dois lugares de indicador também chocam.
-  const noutroSitio = junta(papel) && equipa ? ca.find((o) => o.parte.papel === papel) : undefined
-  const choca = ca.find((o) => o.parte.id === parte.id || (!junta(papel) && !junta(papelDoLado(o.parte.papel, o.lado))))
+  const ca = aParte ? [] : jaTem(x, pessoa.id, parte.id, lado)
   const parceiro = companhia && eAjudante(parte.papel, 1) ? e.pessoas.find((p) => p.id === companhia) : undefined
   // As demonstrações são das irmãs. Quando se põe um irmão à mão, quem o acompanha é outro irmão.
   const faz = podeFazer(pessoa, papel, c.dirigente) || (!!parceiro && sexoDe(parceiro) === 'h' && pessoa.faz?.[papel] === undefined && costumaFazer(pessoa, 'leitura'))
   const ausente = ausenteEm(pessoa, data), limite = limiteQueImpede(e.limites, pessoa.id, papel, companhia, data)
-  const impedido = parada(pessoa) ? parada(pessoa)
-    : ausente ? 'Ausente neste dia'
-      : noutroSitio ? `Já está ${noutroSitio.parte.onde ? `em ${noutroSitio.parte.onde}` : 'noutro sítio'} nesta reunião`
-      : choca ? `Já tem ${papelDe(papelDoLado(choca.parte.papel, choca.lado)).t.toLocaleLowerCase('pt')} nesta reunião`
-        : limite ? (!limite.id ? SALTAR : limite.tipo === 'par' ? 'Os anciãos pediram para não juntar estas duas pessoas' : 'Os anciãos pediram para não dar esta parte')
-          : c.recusou.has(pessoa.id) ? 'Disse que não pode nesta reunião'
-            : x.evitar?.includes(pessoa.id) ? 'Pediste para evitar nesta reunião'
-              : parceiro && sexoDe(pessoa) && sexoDe(parceiro) && sexoDe(pessoa) !== sexoDe(parceiro) ? 'O par costuma ser de dois irmãos ou de duas irmãs'
-                : !faz ? (porDizerSexo(pessoa, papel) ? POR_DIZER : NAO_COSTUMA) : undefined
+  // O que impede sem olhar ao resto da reunião. Quem só não pode por já ter outra coisa ainda serve, se for posto à mão.
+  const semVagar = parada(pessoa) || (ausente ? 'Ausente neste dia' : undefined)
+  const porSi = semVagar ?? (limite ? (!limite.id ? SALTAR : limite.tipo === 'par' ? 'Os anciãos pediram para não juntar estas duas pessoas' : 'Os anciãos pediram para não dar esta parte')
+    : c.recusou.has(pessoa.id) ? 'Disse que não pode nesta reunião'
+      : x.evitar?.includes(pessoa.id) ? 'Pediste para evitar nesta reunião'
+        : parceiro && sexoDe(pessoa) && sexoDe(parceiro) && sexoDe(pessoa) !== sexoDe(parceiro) ? 'O par costuma ser de dois irmãos ou de duas irmãs'
+          : !faz ? (porDizerSexo(pessoa, papel) ? POR_DIZER : NAO_COSTUMA) : undefined)
+  const impedido = semVagar ?? (ca.length ? `Já tem ${dizerLugares(ca)} nesta reunião` : porSi)
   const l = c.antes.get(pessoa.id) ?? [], passadas = l.filter((v) => v.data < data), mesma = l.filter((v) => v.papel === papel)
   const longe = (vs: Vez[]) => vs.reduce((m, v) => Math.min(m, Math.abs(diasEntre(v.data, data))), MEMORIA)
   const noPalco = l.filter((v) => !papelDe(v.papel).equipa), semana = l.some((v) => v.encontro !== x.id && v.encontro.startsWith(x.semana) && !papelDe(v.papel).equipa)
@@ -118,17 +122,13 @@ export function avaliar(c: Contexto, pessoa: Pessoa, parte: Designacao, lado: nu
   if (saida && !equipa) custo += 45
   // A equipa é a mesma nas duas reuniões da semana, por isso quem já lá está fica para o fim.
   if (!equipa && x.tipo === 'fim' && l.some((v) => papelDe(v.papel).equipa && v.encontro.startsWith(x.semana))) custo += 150
-  // Quem já tem uma parte pode fazer a oração ou ser indicador, mas só quando faz falta.
-  if (ca.length) custo += equipa || ca.some((o) => papelDe(o.parte.papel).equipa) ? 260 : 60
-  // As duas orações são de pessoas diferentes, a não ser que não haja mesmo mais ninguém.
-  if (eOracao(papel) && ca.some((o) => eOracao(o.parte.papel))) custo += SO_SE_FALTAR
   if (companhia && l.some((v) => v.com === companhia && Math.abs(diasEntre(v.data, data)) < 120)) custo += 70
   if (parte.papel === 'demonstracao' && l.some((v) => v.papel === papel && v.lado === lado)) custo += 10
   custo += calhas(`${c.semente} ${x.id} ${pessoa.id} ${papel}`) * (c.semente ? 60 : 8)
   const ultima = passadas.filter((v) => v.papel === papel).map((v) => v.data).sort().at(-1)
   return {
-    pessoa, custo, impedido, ultima, total: passadas.length, aqui: passadas.filter((v) => v.papel === papel).length,
-    reparo: ca.length ? `Também tem ${ca.map((o) => papelDe(papelDoLado(o.parte.papel, o.lado)).t.toLocaleLowerCase('pt')).join(' e ')}` : semana && !equipa ? 'Tem outra parte nesta semana' : saida && !equipa ? `Dirige a saída de ${saida} nesta semana` : undefined,
+    pessoa, custo, impedido, ocupado: (!porSi && ca.length > 0) || undefined, ultima, total: passadas.length, aqui: passadas.filter((v) => v.papel === papel).length,
+    reparo: semana && !equipa ? 'Tem outra parte nesta semana' : saida && !equipa ? `Dirige a saída de ${saida} nesta semana` : undefined,
   }
 }
 /** Todas as pessoas para um lugar, da mais indicada para a menos. As que não podem vêm no fim, com a razão. */
@@ -155,29 +155,13 @@ export function razoes(c: Contexto, p: Possivel, parte: Designacao, lado: number
   return r
 }
 
-/** Lugares que dependem de outro. A equipa é a mesma nas duas reuniões da semana, e no fim de semana quem preside ora primeiro e quem discursa ora no fim. */
+/** A equipa é a mesma nas duas reuniões da semana. */
 function daReuniao(c: Contexto, parte: Designacao, lado: number): { id: string; porque: string } | undefined {
   const { e, x } = c
-  if (lado) return undefined
-  if (papelDe(parte.papel).equipa) {
-    if (x.tipo !== 'fim') return undefined
-    const meio = encontroDe(e, x.semana, 'meio'), igual = (p: Designacao) => p.papel === parte.papel && (p.onde ?? '') === (parte.onde ?? '')
-    const id = meio?.partes.filter(igual)[x.partes.filter(igual).findIndex((p) => p.id === parte.id)]?.quem.d
-    return id ? { id, porque: 'Faz o mesmo na reunião do meio da semana' } : undefined
-  }
-  if (x.tipo !== 'fim') return undefined
-  const de = (papel: string) => x.partes.find((p) => p.papel === papel)?.quem.d
-  if (parte.papel === 'oracao-inicial') { const id = de('presidente-fim'); return id ? { id, porque: 'Quem preside faz a oração inicial' } : undefined }
-  if (parte.papel === 'oracao-final') { const id = de('discurso-publico'); return id ? { id, porque: 'Quem faz o discurso ora no fim' } : undefined }
-  return undefined
-}
-
-/** Quem preside ou discursa mudou. As orações que dependem dele acompanham, se foi a app que as pôs e ninguém as aceitou. */
-export function acompanhar(e: Estado, x: Encontro, papel: string) {
-  if (papel !== 'presidente-fim' && papel !== 'discurso-publico') return
-  const c = contexto(e, x), p = postosDe(x).find((o) => o.parte.papel === (papel === 'presidente-fim' ? 'oracao-inicial' : 'oracao-final'))
-  const dai = p && (vazio(p.nome) || p.nome.a) && !aceitou(e, x, p) ? daReuniao(c, p.parte, p.lado) : undefined, quem = e.pessoas.find((y) => y.id === dai?.id)
-  if (p && quem && !avaliar(c, quem, p.parte, p.lado).impedido) porNome(p.parte, p.lado, { d: quem.id, a: 1 })
+  if (lado || x.tipo !== 'fim' || !papelDe(parte.papel).equipa) return undefined
+  const meio = encontroDe(e, x.semana, 'meio'), igual = (p: Designacao) => p.papel === parte.papel && (p.onde ?? '') === (parte.onde ?? '')
+  const id = meio?.partes.filter(igual)[x.partes.filter(igual).findIndex((p) => p.id === parte.id)]?.quem.d
+  return id ? { id, porque: 'Faz o mesmo na reunião do meio da semana' } : undefined
 }
 
 const aceitou = (e: Pick<Estado, 'aceites'>, x: Encontro, p: Posto) => e.aceites.some((a) => a.encontro === x.id && a.parte === p.parte.id && a.lado === p.lado && a.pessoa === p.nome.d && a.pode)
@@ -197,35 +181,42 @@ export function propor(e: Estado, original: Encontro, semente = 0): Proposta {
   const ficam = (p: Posto) => possiveis(c, p.parte, p.lado).filter((y) => !y.impedido)
   let preenchidos = 0
   const por = (p: Posto, id: string) => { porNome(p.parte, p.lado, { d: id, a: 1 }); preenchidos++ }
-  // As orações e a equipa que se repete escolhem-se depois, porque dependem do resto.
-  const fase = (p: Posto) => (junta(p.parte.papel) ? 2 : eAjudante(p.parte.papel, p.lado) && p.lado ? 1 : 0)
-  for (const f of [0, 1, 2]) {
+  const fixos = new Set(postosDe(original).filter((p) => !vazio(p.nome) && (original.publicado || aceitou(e, original, p))).map(chaveDe))
+  // O ajudante escolhe-se depois, porque depende de quem faz a demonstração.
+  const fase = (p: Posto) => (p.lado && eAjudante(p.parte.papel, p.lado) ? 1 : 0)
+  // Se não houver gente para tudo, é melhor faltar um microfone ou uma oração do que quem dirige o estudo.
+  const depois = (p: Posto) => (papelDe(p.parte.papel).equipa ? 2 : p.parte.papel.startsWith('oracao-') ? 1 : 0)
+  for (const f of [0, 1]) {
     let falta = vazios().filter((p) => fase(p) === f)
     for (const p of falta) { const dai = daReuniao(c, p.parte, p.lado), quem = dai && e.pessoas.find((y) => y.id === dai.id); if (quem && !avaliar(c, quem, p.parte, p.lado).impedido) por(p, quem.id) }
     falta = vazios().filter((p) => fase(p) === f)
     while (falta.length) {
       // Primeiro o lugar que menos gente pode ocupar. Quem só entra se faltar alguém não conta, para um servo não ir parar a outro lado.
-      const l = falta.map((p) => { const quem = ficam(p); return { p, quem, quantos: quem.filter((y) => y.custo < SO_SE_FALTAR).length || quem.length } }).sort((a, b) => a.quantos - b.quantos || Number(!!papelDe(a.p.parte.papel).equipa) - Number(!!papelDe(b.p.parte.papel).equipa) || (a.quem[0]?.custo ?? 0) - (b.quem[0]?.custo ?? 0))
+      const l = falta.map((p) => { const quem = ficam(p); return { p, quem, quantos: quem.filter((y) => y.custo < SO_SE_FALTAR).length || quem.length } }).sort((a, b) => a.quantos - b.quantos || depois(a.p) - depois(b.p) || (a.quem[0]?.custo ?? 0) - (b.quem[0]?.custo ?? 0))
       const { p, quem } = l[0]
       falta = falta.filter((y) => y !== p)
       if (quem.length) por(p, quem[0].pessoa.id)
-      else if (desenrascar(c, p)) preenchidos++
+      else if (desenrascar(c, p, new Set(fixos))) preenchidos++
     }
   }
   return { encontro: x, preenchidos, faltam: vazios() }
 }
-/** Alguém que podia fazer isto já está noutro lugar. Se esse outro tiver mais gente, trocam. */
-function desenrascar(c: Contexto, falta: Posto): boolean {
-  const { x } = c
-  const outros = postosDe(x).filter((o) => o.nome.a && o.nome.d && o.parte.id !== falta.parte.id)
-  for (const o of outros) {
-    const id = o.nome.d!, pessoa = c.e.pessoas.find((p) => p.id === id)
+const chaveDe = (p: Posto) => `${p.parte.id} ${p.lado}`
+/**
+ * Alguém que podia fazer isto já está noutro lugar. Passa para aqui, e o lugar que deixou vai para outra pessoa ou para
+ * alguém que também se possa trocar. Só mexe no que a app acabou de escolher. `vistos` são os lugares em que já não se toca.
+ */
+function desenrascar(c: Contexto, falta: Posto, vistos: Set<string>): boolean {
+  vistos.add(chaveDe(falta))
+  for (const o of postosDe(c.x)) {
+    const pessoa = o.nome.a && !vistos.has(chaveDe(o)) && o.parte.id !== falta.parte.id ? c.e.pessoas.find((p) => p.id === o.nome.d) : undefined
     if (!pessoa) continue
     porNome(o.parte, o.lado, {})
     if (!avaliar(c, pessoa, falta.parte, falta.lado).impedido) {
-      porNome(falta.parte, falta.lado, { d: id, a: 1 })
+      porNome(falta.parte, falta.lado, { d: pessoa.id, a: 1 })
       const outro = possiveis(c, o.parte, o.lado).find((y) => !y.impedido)
       if (outro) { porNome(o.parte, o.lado, { d: outro.pessoa.id, a: 1 }); return true }
+      if (desenrascar(c, o, vistos)) return true
       porNome(falta.parte, falta.lado, {})
     }
     porNome(o.parte, o.lado, o.nome)
@@ -275,9 +266,15 @@ export function verificarReuniao(e: Estado, x: Encontro): AvisoReuniao[] {
     if (vazio(nome)) { r.push({ ...o, nivel: 'falta', texto: `Falta escolher ${t}` }); continue }
     const pessoa = e.pessoas.find((p) => p.id === nome.d)
     if (!pessoa) continue
-    const a = avaliar(c, pessoa, parte, lado)
+    const a = avaliar(c, pessoa, parte, lado, true)
     // Quem foi posto à mão numa parte que não costuma fazer é escolha de quem trata disto. Se foi a app, é porque a ficha mudou.
     if (a.impedido && !(!nome.a && (a.impedido === NAO_COSTUMA || a.impedido === POR_DIZER))) r.push({ ...o, nivel: a.impedido.startsWith('O par') || a.impedido.startsWith('Pediste') || a.impedido === NAO_COSTUMA ? 'atencao' : 'erro', texto: `${t}, ${pessoa.nome}. ${a.impedido}` })
+  }
+  for (const p of e.pessoas) {
+    const l = postosDe(x).filter((o) => o.nome.d === p.id)
+    if (l.length < 2) continue
+    const deQuem = l.findLast((o) => !o.nome.a), o = deQuem ?? l.at(-1)!
+    r.push({ parte: o.parte.id, lado: o.lado, nivel: deQuem ? 'atencao' : 'erro', texto: dizerDeMais(p.nome, l) })
   }
   const m = x.tipo === 'fim' ? marcadoEm(e, x.semana) : undefined
   if (m?.orador && !m.confirmado) r.push({ nivel: 'atencao', texto: `${m.nome} ainda não confirmou o discurso`, parte: x.partes.find((p) => p.papel === DISCURSO)!.id, lado: 0 })

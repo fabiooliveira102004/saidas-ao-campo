@@ -167,13 +167,18 @@ export function Grupo({ rotulo, ajuda, children }: { rotulo: string; ajuda?: str
 }
 
 /** Parte que se abre e fecha, com o resumo à vista. */
-export function Secao({ titulo, resumo, aberta, alternar, children }: { titulo: string; resumo?: string; aberta: boolean; alternar: () => void; children: ReactNode }) {
+export function Secao({ titulo, resumo, icone, aberta, alternar, children }: { titulo: string; resumo?: string; icone?: NomeIcone; aberta: boolean; alternar: () => void; children: ReactNode }) {
   return (
     <div className={`secao ${aberta ? 'aberta' : ''}`}>
-      <button type="button" aria-expanded={aberta} onClick={alternar}><span><strong>{titulo}</strong>{!aberta && resumo && <small>{resumo}</small>}</span><Icone n="baixo" t={20} /></button>
+      <button type="button" aria-expanded={aberta} onClick={alternar}>{icone && <span className="sinal-seccao"><Icone n={icone} t={22} /></span>}<span><strong>{titulo}</strong>{resumo && <small>{resumo}</small>}</span><Icone n="baixo" t={20} /></button>
       <Abre aberto={aberta}><div className="secao-dentro">{children}</div></Abre>
     </div>
   )
+}
+
+/** Um assunto numa janela ou numa página comprida. A faixa em cima diz do que se trata, para as opções não ficarem todas seguidas. */
+export function Bloco({ titulo, ajuda, children }: { titulo: string; ajuda?: string; children: ReactNode }) {
+  return <div className="assunto" role="group" aria-label={titulo}><div className="cabeca-bloco"><span><strong>{titulo}</strong>{ajuda && <small>{ajuda}</small>}</span></div><div className="dentro">{children}</div></div>
 }
 
 export function Interruptor({ rotulo, ajuda, valor, mudar }: { rotulo: string; ajuda?: string; valor: boolean; mudar: (v: boolean) => void }) {
@@ -186,9 +191,9 @@ export function Interruptor({ rotulo, ajuda, valor, mudar }: { rotulo: string; a
 }
 
 /** Fila de opções. `varias` permite ligar mais do que uma. */
-export function Opcoes<T extends string | number>({ opcoes, ativas, escolher, rotulo }: { opcoes: { v: T; t: string; nome?: string }[]; ativas: T[]; escolher: (v: T) => void; rotulo: string }) {
+export function Opcoes<T extends string | number>({ opcoes, ativas, escolher, rotulo, colunas }: { /** Em colunas certas, para não sobrar uma sozinha na linha de baixo. */ colunas?: number; opcoes: { v: T; t: string; nome?: string }[]; ativas: T[]; escolher: (v: T) => void; rotulo: string }) {
   return (
-    <div className="opcoes" role="group" aria-label={rotulo}>
+    <div className={`opcoes ${colunas ? 'em-colunas' : ''} ${colunas && colunas > 5 ? 'muitas' : ''}`} style={colunas ? { '--n': colunas } as React.CSSProperties : undefined} role="group" aria-label={rotulo}>
       {opcoes.map((o) => (
         <button type="button" key={o.v} aria-pressed={ativas.includes(o.v)} aria-label={o.nome} onClick={() => escolher(o.v)}>{o.t}</button>
       ))}
@@ -219,7 +224,7 @@ function parar(sim: boolean) {
 }
 export const dizer = (texto: string, desfaz = false) => mostrar(texto, desfaz, false, desfaz ? 7000 : 4000)
 /** O que correu mal ou falta preencher. Fica mais tempo do que os outros avisos, e mais ainda se houver muito para ler. */
-export const avisar = (texto: string) => mostrar(texto, false, true, Math.min(12_000, Math.max(6000, texto.length * 75)))
+export const avisar = (texto: string, desfaz = false) => mostrar(texto, desfaz, true, Math.min(12_000, Math.max(6000, texto.length * 75)))
 
 // O Desfazer do aviso é para aquilo que ele diz. Se entretanto se mudou outra coisa, o aviso sai.
 aoMudar(() => { if (mensagem?.desfaz) tirarRecado() })
@@ -234,7 +239,7 @@ export function Recado() {
           onPointerEnter={(ev) => ev.pointerType === 'mouse' && parar(true)} onPointerLeave={(ev) => ev.pointerType === 'mouse' && parar(false)} onFocus={() => parar(true)} onBlur={() => parar(false)}>
           {m.mal && <span className="sinal"><Icone n="aviso" t={20} /></span>}
           <span>{m.texto}</span>
-          {m.desfaz && <button type="button" disabled={m.aSair} onClick={() => { desfazer(); tirarRecado() }}>Desfazer</button>}
+          {m.desfaz && <button type="button" className="desfazer" disabled={m.aSair} onClick={() => { desfazer(); tirarRecado() }}>Desfazer</button>}
           {m.mal && <button type="button" className="fechar" aria-label="Fechar o aviso" disabled={m.aSair} onClick={tirarRecado}><Icone n="fechar" t={18} /></button>}
           <i className="tempo" style={{ animationDuration: `${m.dura}ms` }} />
         </div>

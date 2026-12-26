@@ -7,18 +7,19 @@ import type { Estado, Limite } from '../dados/tipos'
 import { Abre, Botao, BotaoIcone, Campo, CampoData, Grupo, Interruptor, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { EscolherPessoa } from './EscolherPessoa'
+import { PartesPorReuniao } from './PartesPorReuniao'
 
 const nomeDe = (e: Estado, id: string | undefined) => e.pessoas.find((p) => p.id === id)?.nome ?? ''
 /** O que está escrito sobre uma pessoa, em poucas palavras. As que são de duas aparecem nas duas. */
 export function resumoLimites(e: Estado, id: string, hoje = paraIso(new Date())): string[] {
   return e.limites.filter((l) => (l.pessoa === id || l.com === id) && valeLimite(l, hoje)).map((l) =>
-    l.tipo === 'nada' ? 'Não faz designações' : l.tipo === 'par' ? `Não fica com ${nomeDe(e, l.pessoa === id ? l.com : l.pessoa)}` : l.tipo === 'papeis' ? `Não faz ${(l.papeis ?? []).map((p) => papelDe(p).t.toLocaleLowerCase('pt')).join(', ') || 'algumas partes'}` : l.nota ?? '')
+    l.tipo === 'nada' ? 'Não faz designações' : l.tipo === 'par' ? `Não fica com ${nomeDe(e, l.pessoa === id ? l.com : l.pessoa)}` : l.tipo === 'papeis' ? `Não faz ${(l.papeis ?? []).map((p) => nomeDoPapel(p).toLocaleLowerCase('pt')).join(', ') || 'algumas partes'}` : l.nota ?? '')
     .filter(Boolean)
 }
 
 /** O que só veem os anciãos e quem administra a app. O algoritmo respeita-o sem dizer a ninguém porquê. */
-export function LimitesDaPessoa({ id }: { id: string }) {
-  const e = useEstado(), [comQuem, setComQuem] = useState(false), eu = nomeDe(e, id).split(' ')[0]
+export function LimitesDaPessoa({ id, semTitulo }: { id: string; semTitulo?: boolean }) {
+  const e = useEstado(), pessoa = e.pessoas.find((p) => p.id === id), [comQuem, setComQuem] = useState(false), eu = nomeDe(e, id).split(' ')[0]
   const meus = e.limites.filter((l) => l.pessoa === id), de = (t: Limite['tipo']) => meus.find((l) => l.tipo === t), nada = de('nada'), papeis = de('papeis')?.papeis ?? [], nota = de('nota')?.nota ?? ''
   const pares = e.limites.filter((l) => l.tipo === 'par' && (l.pessoa === id || l.com === id))
   const por = (t: Limite['tipo'], mais: Partial<Limite> | undefined, fusao = '') => mudar((x) => {
@@ -29,7 +30,7 @@ export function LimitesDaPessoa({ id }: { id: string }) {
   }, fusao && id + fusao)
   return (
     <section className="so-anciaos">
-      <header><Icone n="cadeado" t={22} /><div><h3>Só veem os anciãos e quem administra a app</h3><p>A app respeita isto ao escolher os nomes. Os outros só leem que a pessoa não está disponível.</p></div></header>
+      <div className="quem-ve"><Icone n="cadeado" t={22} /><div>{!semTitulo && <h3>Só veem os anciãos e quem administra a app</h3>}<p>{semTitulo && 'Só veem isto os anciãos e quem administra a app. '}A app respeita isto ao escolher os nomes. Os outros só leem que a pessoa não está disponível.</p></div></div>
       <Interruptor rotulo="Não faz designações" valor={!!nada} mudar={(v) => por('nada', v ? {} : undefined)} />
       <Abre aberto={!!nada}>{nada && <CampoData rotulo="Até quando, se for só por uns tempos" valor={nada.ate ?? ''} limpa mudar={(v) => mudar((x) => { const l = x.limites.find((y) => y.id === nada.id)!; if (v) l.ate = v; else delete l.ate })} />}</Abre>
       <Grupo rotulo="Não fica na mesma parte com">
@@ -38,8 +39,8 @@ export function LimitesDaPessoa({ id }: { id: string }) {
           <li className="mais"><Botao tipo="leve" icone="mais" onClick={() => setComQuem(true)}>Escolher pessoa</Botao></li>
         </ul>
       </Grupo>
-      <Grupo rotulo="Não faz estas partes">
-        <div className="opcoes miudas">{DA_CONGREGACAO.map((p) => <button type="button" key={p.v} aria-pressed={papeis.includes(p.v)} onClick={() => { const l = papeis.includes(p.v) ? papeis.filter((y) => y !== p.v) : [...papeis, p.v]; por('papeis', l.length ? { papeis: l } : undefined) }}>{nomeDoPapel(p.v)}</button>)}</div>
+      <Grupo rotulo="Partes que não faz" ajuda="Toca nas que não deve fazer. A app deixa de propor esta pessoa para elas.">
+        {pessoa && <PartesPorReuniao nao pessoa={pessoa} partes={DA_CONGREGACAO} tem={(v) => papeis.includes(v)} tocar={(v) => { const l = papeis.includes(v) ? papeis.filter((y) => y !== v) : [...papeis, v]; por('papeis', l.length ? { papeis: l } : undefined) }} />}
       </Grupo>
       <Campo rotulo="Nota" ajuda="Só para não esquecer. A app não a usa para escolher."><input type="text" value={nota} onChange={(ev) => por('nota', ev.target.value ? { nota: ev.target.value } : undefined, 'nota')} /></Campo>
       {comQuem && <EscolherPessoa titulo={`${eu} não fica na mesma parte com`} podeCriar={false} ativas={pares.map((l) => (l.pessoa === id ? l.com! : l.pessoa))} fechar={() => setComQuem(false)} escolher={(outra) => { if (outra !== id && !pares.some((l) => l.pessoa === outra || l.com === outra)) mudar((x) => { x.limites.push({ id: novoId(), pessoa: id, tipo: 'par', com: outra }) }) }} />}

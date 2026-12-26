@@ -39,7 +39,7 @@ export function VariasSemanas({ abrir, fechar }: { abrir: (r: UmaReuniao) => voi
     mudar((x) => { for (const { encontro } of feitas) if (!encontroDe(x, encontro.semana, encontro.tipo)?.publicado) x.encontros = [...x.encontros.filter((y) => y.id !== encontro.id), encontro] })
     setTentadas(ids)
     const faltam = feitas.reduce((s, r) => s + r.faltam.length, 0)
-    dizer(`${ids.length === 1 ? 'A reunião está proposta' : `As ${ids.length} reuniões estão propostas`}.${faltam ? ` ${faltam === 1 ? 'Ficou 1 lugar' : `Ficaram ${faltam} lugares`} sem ninguém que pudesse.` : ' Vê uma a uma antes de publicar.'}`, true)
+    dizer(`${ids.length === 1 ? 'A reunião está proposta' : `As ${ids.length} reuniões estão propostas`}.${faltam ? ` ${faltam === 1 ? 'Ficou 1 lugar' : `Ficaram ${faltam} lugares`} sem ninguém livre.` : ' Vê uma a uma antes de publicar.'}`, true)
   }
   const publicar = () => {
     const quando = new Date().toISOString()

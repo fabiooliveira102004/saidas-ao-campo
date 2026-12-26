@@ -6,12 +6,11 @@
     "territorios": { "nome": "Tratar dos territórios", "ajuda": "Entregar e receber territórios" },
     "servico": { "nome": "Organizar o serviço", "ajuda": "Visitas aos grupos, testemunho público e lembretes" },
     "designacoes": { "nome": "Fazer as designações", "ajuda": "O programa das reuniões, quem faz cada parte e os oradores a convidar" },
-    "escalas": { "nome": "Fazer a limpeza e as escalas", "ajuda": "Que grupo limpa o salão, a manutenção de cada mês, e outras escalas que criem" },
+    "escalas": { "nome": "Organizar a limpeza e outras tarefas", "ajuda": "Que grupo limpa o salão, a manutenção de cada mês, e outras tarefas que criem, como o jardim" },
     "contas": { "nome": "Administrar as contas", "ajuda": "Dar e tirar acessos. Com os outros ligados vê tudo, também as indicações dos anciãos. Sozinho só vê os nomes" }
   },
   "nomeados": { "anciao": "As indicações sobre pessoas. São de quem é ancião, pela ficha, e de quem administra as contas. Não se dá à parte" },
   "partes": {
-    "juntam": ["oracao-inicial", "oracao-final", "indicador"],
     "segundos": { "estudo": "leitor-estudo", "sentinela": "leitor-sentinela" }
   },
   "registos": {

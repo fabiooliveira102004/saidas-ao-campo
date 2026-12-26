@@ -77,6 +77,16 @@ export function porAssunto(cargos: Cargo[]): { t: string; cargos: Cargo[] }[] {
   const l = ordenarCargos(cargos), com = ASSUNTOS.map((a) => ({ t: a.t, cargos: l.filter((c) => a.ids.includes(c.id)) })), outras = l.filter((c) => !ASSUNTOS.some((a) => a.ids.includes(c.id)))
   return [...com, { t: 'Outras', cargos: outras }].filter((a) => a.cargos.length)
 }
+/** Todos os cargos, pela ordem em que se procuram. Primeiro a nomeação, depois que publicador é, e no fim as responsabilidades por assunto. */
+export function cargosArrumados(cargos: Cargo[]): { t: string; cargos: Cargo[] }[] {
+  const l = ordenarCargos(cargos), campo = l.filter((c) => c.tipo === 'situacao' && !deSempre(c.id))
+  return [
+    { t: 'Nomeação', cargos: l.filter((c) => c.tipo === 'nomeacao') },
+    { t: 'Publicadores', cargos: l.filter((c) => deSempre(c.id)) },
+    { t: campo.every((c) => PIONEIROS.includes(c.id)) ? 'Pioneiros' : 'Serviço de campo', cargos: campo },
+    ...porAssunto(l.filter((c) => c.tipo === 'funcao')),
+  ].filter((a) => a.cargos.length)
+}
 
 const PLURAL: Record<string, string> = { anciao: 'Anciãos', servo: 'Servos ministeriais', publicador: 'Publicadores', 'nao-batizado': 'Publicadores não batizados', 'pioneiro-auxiliar': 'Pioneiros auxiliares', 'pioneiro-regular': 'Pioneiros regulares', 'pioneiro-especial': 'Pioneiros especiais', inativo: 'Publicadores inativos' }
 /** O título de uma lista de pessoas com este cargo. Se lhe mudaram o nome, fica o nome que escolheram. */

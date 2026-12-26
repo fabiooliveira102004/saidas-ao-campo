@@ -6,7 +6,7 @@ import { mudar, useEstado } from '../dados/loja'
 import { igual } from '../dados/registos'
 import type { Estado, Evento, TipoEvento } from '../dados/tipos'
 import { usePode } from '../rotas'
-import { Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
+import { Bloco, Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { LocaisConhecidos } from './EditarDia'
 
@@ -120,36 +120,44 @@ export function EditarEvento({ id, tipo, dia, fechar }: { id?: string; tipo?: Ti
       antes={id ? () => { guardar(); return true } : undefined}
       rodape={id ? <Botao tipo="perigo" icone="lixo" onClick={() => setTirar(true)}>Eliminar</Botao> : <Botao tipo="forte" disabled={!v.de || (v.tipo === 'outro' && !v.nome.trim())} onClick={() => { guardar(); fechar() }}>{v.de ? 'Juntar evento' : 'Escolhe o dia'}</Botao>}
     >
+      <Bloco titulo="O evento">
       {(v.tipo === 'outro' || v.de) && <Campo rotulo="Nome"><input type="text" maxLength={80} value={v.nome} placeholder="Por exemplo, jantar da congregação" onChange={(ev) => setV({ ...v, nome: ev.target.value })} /></Campo>}
-      {v.de && <Campo rotulo="Nota" ajuda="Se quiseres. Aparece por baixo do nome e toda a gente a vê."><input type="text" maxLength={120} value={v.nota ?? ''} placeholder="Por exemplo, com o superintendente de circuito" onChange={(ev) => setV({ ...v, nota: ev.target.value })} /></Campo>}
       <div className="duas-datas do-evento-datas">
         <CampoData rotulo={varios || c.dias > 1 ? 'Primeiro dia' : 'Dia'} valor={v.de} mudar={(d) => { if (d) setV(mudarInicio(e, v, d)) }} />
         {v.de && (varios || c.dias > 1) && <CampoData rotulo="Último dia" valor={v.ate} min={v.de} mudar={(d) => { if (d) ateDia(d) }} />}
       </div>
       {v.de && <>
         {c.dias === 1 && <Interruptor rotulo="Dura mais do que um dia" valor={varios} mudar={(x) => setV({ ...v, ate: x ? somarDias(v.de, 1) : v.de })} />}
+        <div className="dois">
+          <Campo rotulo="Hora" ajuda="Se quiseres."><span className="com-limpar"><input type="time" value={v.hora ?? ''} onChange={(ev) => setV({ ...v, hora: ev.target.value || undefined })} />{v.hora && <BotaoIcone icone="fechar" rotulo="Tirar a hora" onClick={() => setV({ ...v, hora: undefined })} />}</span></Campo>
+          <Campo rotulo="Local" ajuda="Se quiseres."><input type="text" list="locais" value={v.local ?? ''} placeholder="Onde é" onChange={(ev) => setV({ ...v, local: ev.target.value })} /></Campo>
+        </div>
+        <LocaisConhecidos />
+      {v.de && <Campo rotulo="Nota" ajuda="Se quiseres. Aparece por baixo do nome e toda a gente a vê."><input type="text" maxLength={120} value={v.nota ?? ''} placeholder="Por exemplo, com o superintendente de circuito" onChange={(ev) => setV({ ...v, nota: ev.target.value })} /></Campo>}
+      </>}
+      </Bloco>
+      {v.de && <>
+        <Bloco titulo={varios ? 'O que muda nesses dias' : 'O que muda nesse dia'}>
         <Grupo rotulo={varios ? 'Há saída ao campo nesses dias?' : 'Há saída ao campo nesse dia?'}>
-          <Opcoes rotulo="Saída ao campo" opcoes={[{ v: 'sim', t: 'Há como sempre' }, { v: 'nao', t: 'Não há' }]} ativas={[v.semSaida ? 'nao' : 'sim']} escolher={(x) => setV({ ...v, semSaida: x === 'nao' })} />
+          <Opcoes colunas={2} rotulo="Saída ao campo" opcoes={[{ v: 'sim', t: 'Há como sempre' }, { v: 'nao', t: 'Não há' }]} ativas={[v.semSaida ? 'nao' : 'sim']} escolher={(x) => setV({ ...v, semSaida: x === 'nao' })} />
         </Grupo>
         {daReuniao.map(({ q, r }) => {
           const agora = v.reunioes?.[q.v], noutro = !!agora && agora !== 'nao'
           const outro = semana.find((d) => d !== r.data && d >= v.de && !daReuniao.some((y) => y.r.data === d)) ?? semana.find((d) => d !== r.data)!
           return (
             <Grupo key={q.v} rotulo={q.t} ajuda={noutro ? undefined : `${agora ? 'Seria' : 'É'} ${DIAS[deIso(r.data).getDay()]}, dia ${numeroDia(r.data)}, às ${r.hora}.`}>
-              <div className="tres"><Opcoes rotulo={q.t} opcoes={[{ v: 'igual', t: 'Há' }, { v: 'nao', t: 'Não há' }, { v: 'outro', t: 'Noutro dia' }]} ativas={[!agora ? 'igual' : noutro ? 'outro' : 'nao']} escolher={(x) => porReuniao(q.v, x === 'igual' ? undefined : x === 'nao' ? 'nao' : outro)} /></div>
+              <Opcoes colunas={3} rotulo={q.t} opcoes={[{ v: 'igual', t: 'Há' }, { v: 'nao', t: 'Não há' }, { v: 'outro', t: 'Noutro dia' }]} ativas={[!agora ? 'igual' : noutro ? 'outro' : 'nao']} escolher={(x) => porReuniao(q.v, x === 'igual' ? undefined : x === 'nao' ? 'nao' : outro)} />
               {noutro && <div className="opcoes dias-semana" role="group" aria-label="Para que dia passa">{semana.filter((d) => d !== r.data).map((d) => <button type="button" key={d} aria-pressed={d === agora} aria-label={`${DIAS[deIso(d).getDay()]}, dia ${numeroDia(d)}`} onClick={() => porReuniao(q.v, d)}><small>{DIAS_CURTOS[deIso(d).getDay()]}</small>{numeroDia(d)}</button>)}</div>}
             </Grupo>
           )
         })}
-        <div className="dois">
-          <Campo rotulo="Hora" ajuda="Se quiseres."><span className="com-limpar"><input type="time" value={v.hora ?? ''} onChange={(ev) => setV({ ...v, hora: ev.target.value || undefined })} />{v.hora && <BotaoIcone icone="fechar" rotulo="Tirar a hora" onClick={() => setV({ ...v, hora: undefined })} />}</span></Campo>
-          <Campo rotulo="Local" ajuda="Se quiseres."><input type="text" list="locais" value={v.local ?? ''} placeholder="Onde é" onChange={(ev) => setV({ ...v, local: ev.target.value })} /></Campo>
-        </div>
-        <LocaisConhecidos />
+        </Bloco>
+        <Bloco titulo="Lembrete">
         <Grupo rotulo="Lembrar antes" ajuda={v.avisar ? 'Aparece no Início de quem organiza o serviço, até dizer que está preparado.' : undefined}>
           <Opcoes rotulo="Lembrar antes" opcoes={AVISOS.some((a) => a.v === (v.avisar ?? 0)) ? AVISOS : [...AVISOS, { v: v.avisar!, t: `${v.avisar} dias` }]} ativas={[v.avisar ?? 0]} escolher={(n) => setV({ ...v, avisar: n || undefined, pronto: undefined })} />
         </Grupo>
         {id && !!v.avisar && <Interruptor rotulo="Já está preparado" valor={!!v.pronto} mudar={(x) => setV({ ...v, pronto: x || undefined })} />}
+        </Bloco>
         {mudou && !tirar && <VaiMudar l={previsto} v={limpo} novo={!id} />}
       </>}
       {tirar && (

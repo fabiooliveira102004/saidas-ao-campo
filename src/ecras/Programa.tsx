@@ -181,10 +181,13 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
           )}
           {faltaDizer > 0 && <button type="button" className="situacao" onClick={() => setAberto({ t: 'idas' })}>{faltaDizer === 1 ? '1 saída por confirmar' : `${faltaDizer} saídas por confirmar`}</button>}
           {como === 'rascunho' && dirigem.length > 0 && (
-            <div className="da-proposta">
-              {daApp && <button type="button" aria-label="Porquê estes nomes" onClick={() => setAberto({ t: 'porque' })}><Icone n="porque" t={18} />Porquê</button>}
-              {daApp && <button type="button" onClick={outraProposta}><Icone n="distribuir" t={18} />Outra proposta</button>}
-              <button type="button" aria-pressed={evitados.length > 0} aria-label={evitados.length ? `${dizEvitados(e, evitados)}. Mudar` : 'Evitar alguém na proposta'} title={dizEvitados(e, evitados) || undefined} onClick={() => setAberto({ t: 'evitar' })}><Icone n="evitar" t={18} />{evitados.length ? `${evitados.length} de fora` : 'Evitar'}</button>
+            <div className="sobre-proposta" role="group" aria-label="A proposta de nomes">
+              <span>A proposta de nomes</span>
+              <div className="da-proposta">
+                {daApp && <button type="button" aria-label="Porquê estes nomes" onClick={() => setAberto({ t: 'porque' })}><Icone n="porque" t={18} />Porquê</button>}
+                {daApp && <button type="button" onClick={outraProposta}><Icone n="distribuir" t={18} />Outra proposta</button>}
+                <button type="button" aria-pressed={evitados.length > 0} aria-label={evitados.length ? `${dizEvitados(e, evitados)}. Mudar` : 'Evitar alguém na proposta'} title={dizEvitados(e, evitados) || undefined} onClick={() => setAberto({ t: 'evitar' })}><Icone n="evitar" t={18} />{evitados.length ? `${evitados.length} de fora` : 'Evitar'}</button>
+              </div>
             </div>
           )}
         </div>}

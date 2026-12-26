@@ -40,13 +40,13 @@ export function EditarReuniao({ tipo, reuniao, quando, fechar }: { tipo: TipoReu
   const aplicar = (x: Estado, p: Prazo) => mudarReuniao(x, reuniao!.id, pergunta === 'tirar' ? undefined : { ...r, local: r.local.trim() }, p, novoId, podeEscalas)
   return (
     <Janela titulo={qual.t} antes={guardar} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => (reuniao ? setPergunta('tirar') : fechar())}>{reuniao ? 'Tirar' : 'Não juntar'}</Botao>}>
-      <Grupo rotulo="Dia da semana"><Opcoes rotulo="Dia da semana" opcoes={ORDEM_DIAS.map((d) => ({ v: d, t: DIAS_CURTOS[d], nome: DIAS[d] }))} ativas={[r.dia]} escolher={(v) => setR({ ...r, dia: v })} /></Grupo>
+      <Grupo rotulo="Dia da semana"><Opcoes colunas={7} rotulo="Dia da semana" opcoes={ORDEM_DIAS.map((d) => ({ v: d, t: DIAS_CURTOS[d], nome: DIAS[d] }))} ativas={[r.dia]} escolher={(v) => setR({ ...r, dia: v })} /></Grupo>
       <Campo rotulo="Hora"><input type="time" value={r.hora} onChange={(ev) => { if (ev.target.value) setR({ ...r, hora: ev.target.value }) }} /></Campo>
       <Campo rotulo="Local"><input type="text" list="locais" value={r.local} placeholder="Nome do local" onChange={(ev) => setR({ ...r, local: ev.target.value })} /></Campo>
       <LocaisConhecidos />
       {pergunta && (
         <PerguntarPrazo titulo={pergunta === 'tirar' ? 'Deixa de haver' : 'Mudar a reunião'} sub={pergunta === 'tirar' ? qual.t : `${maiuscula(DIAS[r.dia])} às ${r.hora}`} acao={pergunta === 'tirar' ? 'Tirar' : 'Mudar'} acaba={pergunta === 'tirar'}
-          inicio={quando.inicio} limite={reuniao?.ate} semPrograma={pergunta === 'tirar' ? 'As saídas ao campo não mudam.' : podeEscalas ? 'As saídas ao campo não mudam. As escalas que seguem as reuniões passam para os dias novos, com quem já lá estava.' : 'As saídas ao campo não mudam. Avisa quem faz as escalas, para passar quem já lá estava para o dia novo.'} aplicar={aplicar} feito={fechar} voltar={() => setPergunta(undefined)} largar={pergunta === 'mudar' ? { t: 'Deixar como estava', f: fechar } : undefined} />
+          inicio={quando.inicio} limite={reuniao?.ate} semPrograma={pergunta === 'tirar' ? 'As saídas ao campo não mudam.' : podeEscalas ? 'As saídas ao campo não mudam. As outras tarefas que seguem as reuniões passam para os dias novos, com quem já lá estava.' : 'As saídas ao campo não mudam. Avisa quem organiza as outras tarefas, para passar quem já lá estava para o dia novo.'} aplicar={aplicar} feito={fechar} voltar={() => setPergunta(undefined)} largar={pergunta === 'mudar' ? { t: 'Deixar como estava', f: fechar } : undefined} />
       )}
     </Janela>
   )

@@ -19,7 +19,7 @@ function Quantos({ valor, guardar, rotulo }: { valor?: number; guardar: (n: numb
 export function Assistencia({ valor, guardar }: { valor?: number; guardar: (n: number | undefined) => void }) {
   return (
     <section className="assistencia">
-      <Campo rotulo="Assistência"><Quantos valor={valor} guardar={guardar} /></Campo>
+      <Campo rotulo="Quantos estiveram"><Quantos valor={valor} guardar={guardar} /></Campo>
       <Botao tipo="leve" onClick={() => ir('assistencia')}>Ver as médias</Botao>
     </section>
   )

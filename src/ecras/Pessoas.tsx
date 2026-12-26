@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { pedir } from '../dados/api'
-import { deIso, MESES, nomeMes, novoId, paraIso, somarMeses } from '../dados/calendario'
+import { deIso, juntarPalavras, MESES, nomeMes, novoId, paraIso, somarMeses } from '../dados/calendario'
 import { alternarCargo, cargosDe, comPublicadores, corDoCargo, deSempre, eInativo, eNaoBatizado, INATIVO, NAO_BATIZADO, ordenarCargos, parada, PIONEIROS, porAssunto, PUBLICADOR, TIPOS_CARGO } from '../dados/cargos'
 import { arrumar, marcar, paraLigar, paraWhatsApp, temWhatsApp } from '../dados/telefone'
 import type { Cor } from '../dados/cores'
@@ -13,7 +13,7 @@ import { estadoAtual, mudar, semVolta, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
 import { vezesNoZoom } from '../dados/zoom'
 import { juntarPessoas, mesmoNome, novaPessoa, parecida, quantosPorVir, tirarPessoa } from '../dados/pessoas'
-import { DA_EQUIPA } from '../dados/papeis'
+import { DA_EQUIPA, eIrmao, haDirigente, sexoDe } from '../dados/papeis'
 import { alternarEntra, dirige, entra, participacoes, SAIDAS, ZOOM } from '../dados/participa'
 import type { Cargo, Pessoa, TipoCargo } from '../dados/tipos'
 import { avisar, Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Interruptor, Janela, Opcoes, Secao, useLargo } from '../ui/base'
@@ -27,9 +27,10 @@ import { DarCargos, EtiquetasCargos } from './DarCargos'
 import { GrelhaDias, PelosProgramas, QuandoPodem } from './Disponivel'
 import { EscolherPessoa } from './EscolherPessoa'
 import { Historia } from './Historia'
-import { LimitesDaPessoa } from './Limites'
+import { SEXOS } from './IrmaosIrmas'
+import { LimitesDaPessoa, resumoLimites } from './Limites'
 import { marcarCargo } from './marcarCargo'
-import { NasReunioes } from './NasReunioes'
+import { NasReunioes, resumoReunioes } from './NasReunioes'
 
 const partir = (t: string) => t.split(/[\n,;\t]+/).map((x) => x.trim()).filter(Boolean)
 const curta = (iso: string) => { const d = deIso(iso); return `${d.getDate()} de ${MESES[d.getMonth()]}` }
@@ -212,7 +213,7 @@ function LinhaCargo({ nome, cor, tem, tocar }: { nome: string; cor: Cor; tem: bo
   return <li><button type="button" className="linha-cargo" data-cor={cor} aria-pressed={tem} onClick={tocar}><span className="marca-cargo"><Icone n="certo" t={18} /></span>{nome}</button></li>
 }
 
-/** O som, o palco, os microfones e os indicadores não estão aqui. Têm o seu sítio na ficha, logo a seguir. */
+/** O som, o palco, os microfones e os indicadores não estão aqui. Têm o seu sítio na ficha, em O que faz nas reuniões. */
 function EscolherCargos({ pessoa }: { pessoa: Pessoa }) {
   const e = useEstado()
   const [novo, setNovo] = useState<{ tipo: TipoCargo; nome: string }>()
@@ -301,7 +302,8 @@ function Telefone({ valor = '', guardar }: { valor?: string; guardar: (v: string
 export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () => void; trocar?: (id: string) => void }) {
   const e = useEstado()
   const n = useNuvem()
-  const [verCargos, setVerCargos] = useState(false)
+  const [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set())
+  const abrir = (v: string) => setAbertas((l) => { const s = new Set(l); if (!s.delete(v)) s.add(v); return s })
   const [aJuntar, setAJuntar] = useState(false)
   const [certeza, setCerteza] = useState(false)
   const pode = usePode('pessoas'), podePrograma = usePode('programa'), geraContas = usePode('contas')
@@ -335,8 +337,12 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
   }
   const inativo = eInativo(d), porVir = inativo ? quantosPorVir(e, id) : 0, cargos = cargosDe(d, e.cargos), noZoom = vezesNoZoom(e, paraIso(new Date())).get(id) ?? 0, papel = papelDe(e, id), meu = grupoDe(e, d)?.id
   const sub = cargos.map((c) => c.nome).join(', ')
+  // De um ancião ou de um servo já se sabe que é irmão.
+  const nomeado = eIrmao(d) && d.sexo !== 'h', emQueEntra = juntarPalavras(participacoes(e).filter((x) => entra(d, x.id)).map((x) => x.nome))
+  /** Ao fechar a parte da conta guarda-se primeiro o que estiver por guardar. Se nascer um convite, fica aberta para o mostrar. */
+  const abrirConta = async () => { if (!abertas.has('conta') || !porGuardar.current || (await porGuardar.current())) abrir('conta') }
   const ausencias = (
-    <Grupo rotulo="Quando vai estar fora" ajuda="Nestes dias a app nunca escolhe esta pessoa. Só se guardam as datas.">
+    <Grupo rotulo={pode ? 'Datas' : 'Quando vai estar fora'} ajuda="Nestes dias a app nunca escolhe esta pessoa. Só se guardam as datas.">
       <Ausencias lista={d.ausencias} mudar={(f, fusao) => alterar((x) => f(x.ausencias), fusao)} />
     </Grupo>
   )
@@ -356,38 +362,44 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
       rodape={!souEu && (!temConta || geraContas) && <Botao tipo="perigo" icone="lixo" onClick={() => void tirar()}>{certeza ? 'Tirar a pessoa e a conta' : 'Tirar da lista'}</Botao>}>
       <Campo rotulo="Nome"><input type="text" value={d.nome} onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
       <Telefone valor={d.telefone} guardar={(v) => alterar((x) => { x.telefone = v })} />
+      {!nomeado && <Grupo rotulo="Irmão ou irmã"><div className="opcoes" role="group" aria-label="Irmão ou irmã">{SEXOS.map((s) => <button type="button" key={s.v} aria-pressed={sexoDe(d) === s.v} onClick={() => alterar((p) => { if (p.sexo === s.v) delete p.sexo; else p.sexo = s.v })}>{s.t}</button>)}</div></Grupo>}
       <Casamento key={id} pessoa={d} />
-      <Secao titulo="Cargos" resumo={sub} aberta={verCargos} alternar={() => setVerCargos(!verCargos)}>
-        <EscolherCargos pessoa={d} />
-      </Secao>
-      <Historia pessoa={d} />
-      <NasReunioes pessoa={d} alterar={alterar} so={inativo} />
-      {inativo && <p className="faixa aviso-leve"><Icone n="aviso" t={20} /><span>Está como publicador inativo, por isso não tem cargos e a app não escolhe esta pessoa para nada.{porVir > 0 && ` Ainda tem ${porVir === 1 ? '1 lugar marcado' : `${porVir} lugares marcados`} daqui para a frente, que podes trocar no programa.`}</span></p>}
-      {!inativo && <div className="entra-em">
-        <Grupo rotulo="Entra em" ajuda="A app só escolhe esta pessoa para o que estiver ligado aqui.">
-          {participacoes(e).map((x) => <Interruptor key={x.id} rotulo={x.nome} ajuda={x.id === ZOOM && noZoom ? `Já a fez ${noZoom === 1 ? '1 vez' : `${noZoom} vezes`} no último ano` : x.ajuda} valor={entra(d, x.id)} mudar={() => alterar((y) => alternarEntra(y, x.id))} />)}
-        </Grupo>
-      </div>}
-      {!inativo && dirige(d) && (
-        <div className="recuo">
-          <h3>Nas saídas ao campo</h3>
-          <Interruptor rotulo="Está disponível" ajuda="Desliga para uma pausa. Continua na lista." valor={d.ativo} mudar={(v) => alterar((x) => { x.ativo = v })} />
-          {entra(d, SAIDAS) && <Grupo rotulo="Quando pode" ajuda={entra(d, ZOOM) ? 'Para a do Zoom não conta. Quem a tem ligada pode ir sempre, a não ser que esteja fora.' : undefined}><GrelhaDias pessoa={d} alterar={alterar} /><PelosProgramas pessoa={d} alterar={alterar} /></Grupo>}
-          {e.feriados.length > 0 && <Interruptor rotulo="Pode nos feriados" ajuda="Mesmo que calhem num dia em que costuma não poder." valor={d.feriados} mudar={(v) => alterar((x) => { x.feriados = v })} />}
-          <Grupo rotulo="Máximo por mês">
-            <Opcoes rotulo="Máximo por mês" opcoes={[{ v: 0, t: 'Sem limite' }, { v: 1, t: '1' }, { v: 2, t: '2' }, { v: 3, t: '3' }, { v: 4, t: '4' }]} ativas={[d.maxMes]} escolher={(v) => alterar((x) => { x.maxMes = v })} />
-          </Grupo>
-          <Campo rotulo="Como aparece na folha" ajuda="Deixa vazio para usar o nome inteiro."><input type="text" value={d.curto ?? ''} placeholder={d.nome} onChange={(ev) => alterar((x) => { x.curto = ev.target.value || undefined }, 'curto')} /></Campo>
-        </div>
-      )}
-      {!inativo && ausencias}
       {e.grupos.length > 0 && (
         <Grupo rotulo="Grupo de serviço de campo" ajuda={papel && `É ${papel.papel.t.toLowerCase()}.`}>
           <div className="opcoes" role="group" aria-label="Grupo">{gruposPorOrdem(e).map((g) => <button type="button" key={g.id} data-cor={corDoGrupo(e, g.id)} aria-pressed={meu === g.id} onClick={() => mudar((x) => mudarDeGrupo(x, id, meu === g.id ? undefined : g.id))}>{g.nome || 'Sem nome'}</button>)}</div>
         </Grupo>
       )}
-      {veIndicacoes(n) && <LimitesDaPessoa id={id} />}
-      <ContaDaPessoa pessoa={d} porGuardar={porGuardar} />
+      {inativo && <p className="faixa aviso-leve"><Icone n="aviso" t={20} /><span>Está como publicador inativo, por isso não tem cargos e a app não escolhe esta pessoa para nada.{porVir > 0 && ` Ainda tem ${porVir === 1 ? '1 lugar marcado' : `${porVir} lugares marcados`} daqui para a frente, que podes trocar no programa.`}</span></p>}
+      {/* Fechadas mostram o que lá está. Assim vê-se a pessoa toda de uma vez, e abre-se só o que é para mudar. */}
+      <div className="seccoes">
+        <Secao icone="estrela" titulo="Cargos" resumo={sub} aberta={abertas.has('cargos')} alternar={() => abrir('cargos')}><EscolherCargos pessoa={d} /></Secao>
+        {!inativo && <Secao icone="reuniao" titulo="O que faz nas reuniões" resumo={resumoReunioes(d, haDirigente(e.pessoas))} aberta={abertas.has('reunioes')} alternar={() => abrir('reunioes')}><NasReunioes pessoa={d} alterar={alterar} /></Secao>}
+        {!inativo && (
+          <Secao icone="servico" titulo="Saídas e outros serviços" resumo={emQueEntra ? `${emQueEntra}${dirige(d) && !d.ativo ? '. Em pausa' : ''}` : 'Não entra em nada'} aberta={abertas.has('servico')} alternar={() => abrir('servico')}>
+            <div className="entra-em">
+              <Grupo rotulo="Entra em" ajuda="A app só escolhe esta pessoa para o que estiver ligado aqui.">
+                {participacoes(e).map((x) => <Interruptor key={x.id} rotulo={x.nome} ajuda={x.id === ZOOM && noZoom ? `Já a fez ${noZoom === 1 ? '1 vez' : `${noZoom} vezes`} no último ano` : x.ajuda} valor={entra(d, x.id)} mudar={() => alterar((y) => alternarEntra(y, x.id))} />)}
+              </Grupo>
+            </div>
+            {dirige(d) && (
+              <div className="recuo">
+                <h3>Nas saídas ao campo</h3>
+                <Interruptor rotulo="Está disponível" ajuda="Desliga para uma pausa. Continua na lista." valor={d.ativo} mudar={(v) => alterar((x) => { x.ativo = v })} />
+                {entra(d, SAIDAS) && <Grupo rotulo="Quando pode" ajuda={entra(d, ZOOM) ? 'Para a do Zoom não conta. Quem a tem ligada pode ir sempre, a não ser que esteja fora.' : undefined}><GrelhaDias pessoa={d} alterar={alterar} /><PelosProgramas pessoa={d} alterar={alterar} /></Grupo>}
+                {e.feriados.length > 0 && <Interruptor rotulo="Pode nos feriados" ajuda="Mesmo que calhem num dia em que costuma não poder." valor={d.feriados} mudar={(v) => alterar((x) => { x.feriados = v })} />}
+                <Grupo rotulo="Máximo por mês">
+                  <Opcoes rotulo="Máximo por mês" opcoes={[{ v: 0, t: 'Sem limite' }, { v: 1, t: '1' }, { v: 2, t: '2' }, { v: 3, t: '3' }, { v: 4, t: '4' }]} ativas={[d.maxMes]} escolher={(v) => alterar((x) => { x.maxMes = v })} />
+                </Grupo>
+                <Campo rotulo="Como aparece na folha" ajuda="Deixa vazio para usar o nome inteiro."><input type="text" value={d.curto ?? ''} placeholder={d.nome} onChange={(ev) => alterar((x) => { x.curto = ev.target.value || undefined }, 'curto')} /></Campo>
+              </div>
+            )}
+          </Secao>
+        )}
+        {!inativo && <Secao icone="semana" titulo="Quando vai estar fora" resumo={ausencia(d) ?? 'Sem datas marcadas'} aberta={abertas.has('fora')} alternar={() => abrir('fora')}>{ausencias}</Secao>}
+        <Historia pessoa={d} />
+        {veIndicacoes(n) && <Secao icone="cadeado" titulo="Indicações dos anciãos" resumo={resumoLimites(e, id).join('. ') || 'Nada escrito'} aberta={abertas.has('limites')} alternar={() => abrir('limites')}><LimitesDaPessoa id={id} semTitulo /></Secao>}
+        {n.ligacao !== 'sem-servidor' && n.ligacao !== 'fora' && geraContas && <Secao icone="conta" titulo="Conta na app" resumo={temConta ? 'Já tem conta' : 'Ainda não tem conta'} aberta={abertas.has('conta')} alternar={() => void abrirConta()}><ContaDaPessoa pessoa={d} porGuardar={porGuardar} /></Secao>}
+      </div>
       {temConta && !geraContas && <p className="nada">Esta pessoa tem conta na app. Só quem gere as contas a pode tirar da lista.</p>}
       {trocar && completo && e.pessoas.length > 1 && <Botao tipo="leve" icone="pessoas" onClick={() => setAJuntar(true)}>Está repetida? Juntar a outra pessoa</Botao>}
       {aJuntar && (

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { cargosADizer, cargosDe, comPublicadores, corDoCargo, deSempre, eInativo, INATIVO, NAO_BATIZADO, ordenarCargos, porAssunto, PUBLICADOR, temCargo, TIPOS_CARGO } from '../dados/cargos'
+import { cargosADizer, cargosArrumados, cargosDe, comPublicadores, corDoCargo, deSempre, eInativo, INATIVO, NAO_BATIZADO, PUBLICADOR, temCargo } from '../dados/cargos'
 import type { Cor } from '../dados/cores'
 import { mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
@@ -7,13 +7,11 @@ import { DA_EQUIPA } from '../dados/papeis'
 import { alternarEntra, participacoes } from '../dados/participa'
 import { comPostos, porPostos, postosDoCargo } from '../dados/postos'
 import type { Pessoa } from '../dados/tipos'
-import { Botao, Grupo, Janela } from '../ui/base'
+import { Botao, Grupo, Janela, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { marcarCargo } from './marcarCargo'
 
 type Marca = { t: 'cargo' | 'entra'; id: string }
-/** Os que quase toda a gente precisa. Os outros ficam a um toque. */
-const FREQUENTES = ['anciao', 'servo', 'pioneiro-regular', NAO_BATIZADO, INATIVO]
 
 /** Os cargos de uma pessoa. A nomeação e a situação vêm numa etiqueta, e as responsabilidades escritas a seguir, para se lerem bem quando são muitas. */
 export function EtiquetasCargos({ pessoa, sem, semPublicador }: { pessoa: Pessoa; /** O que já está dito à volta. */ sem?: string; /** Numa lista grande, dizê-lo em quase todas as linhas só enche. */ semPublicador?: boolean }) {
@@ -23,7 +21,7 @@ export function EtiquetasCargos({ pessoa, sem, semPublicador }: { pessoa: Pessoa
 }
 
 /** Toda a gente à vista, para marcar uma atrás da outra. */
-export function TocarEmQuem({ titulo, cor, tem, tocar, info, so, nota }: { titulo: string; nota?: string; cor: Cor; /** Só estas pessoas. */ so?: (p: Pessoa) => boolean; tem: (p: Pessoa) => boolean; tocar: (id: string) => void; info: (p: Pessoa) => ReactNode }) {
+export function TocarEmQuem({ titulo, cor, tem, tocar, info, so, nota }: { /** Sem ele fica só a conta, para quando a janela já diz o nome. */ titulo?: string; nota?: string; cor: Cor; /** Só estas pessoas. */ so?: (p: Pessoa) => boolean; tem: (p: Pessoa) => boolean; tocar: (id: string) => void; info: (p: Pessoa) => ReactNode }) {
   const e = useEstado()
   const [procura, setProcura] = useState('')
   const gente = e.pessoas.filter((p) => !so || so(p)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), n = gente.filter(tem).length
@@ -41,36 +39,44 @@ export function TocarEmQuem({ titulo, cor, tem, tocar, info, so, nota }: { titul
   )
 }
 
-/** Escolhe-se um cargo e toca-se em todas as pessoas que o têm. É mais rápido do que abrir a ficha de cada uma. */
+/** Escolhe-se um cargo e toca-se em todas as pessoas que o têm. No telemóvel é um passo de cada vez, e com espaço ficam lado a lado. */
 export function DarCargos({ fechar, lista }: { fechar: () => void; lista: () => void }) {
-  const e = useEstado()
-  // Publicador não se dá. É quem não for publicador não batizado.
-  const cargos = ordenarCargos(comPostos(comPublicadores(e.cargos))).filter((c) => c.id !== PUBLICADOR), entradas = participacoes(e)
-  const [marca, setMarca] = useState<Marca>({ t: 'cargo', id: cargos[0]?.id ?? '' })
-  const [mais, setMais] = useState(false)
-  const cargo = marca.t === 'cargo' ? cargos.find((c) => c.id === marca.id) : undefined
-  const nome = cargo?.nome ?? entradas.find((x) => x.id === marca.id)?.nome ?? ''
-  const tem = (id: string, m: Marca) => { const p = e.pessoas.find((x) => x.id === id)!; return m.t === 'cargo' ? temCargo(p, m.id) : p.entra.includes(m.id) }
-  const quantos = (m: Marca) => e.pessoas.filter((p) => tem(p.id, m)).length
-  const tocar = (id: string) => { if (cargo && !DA_EQUIPA.includes(cargo.id)) marcarCargo(id, cargo); else mudar((x) => { if (marca.t === 'entra') alternarEntra(x.pessoas.find((y) => y.id === id)!, marca.id); else if (cargo && DA_EQUIPA.includes(cargo.id)) porPostos(x, id, postosDoCargo(cargo.id), !x.pessoas.find((y) => y.id === id)!.cargos.includes(cargo.id)) }) }
-  const cor = (m: Marca): Cor => { const c = m.t === 'cargo' && cargos.find((x) => x.id === m.id); return c ? corDoCargo(c) : 'azul' }
-  const chip = (m: Marca, t: string) => { const n = quantos(m); return <button type="button" key={m.id} data-cor={cor(m)} aria-pressed={marca.t === m.t && marca.id === m.id} onClick={() => { setMarca(m); setMais(false) }}>{t}{n > 0 && <small>{n}</small>}</button> }
-  // Uma escolha feita nos outros cargos continua à vista depois de a lista se fechar.
-  const avista = cargos.filter((c) => FREQUENTES.includes(c.id) || (marca.t === 'cargo' && marca.id === c.id)), resto = cargos.filter((c) => !avista.includes(c))
+  const e = useEstado(), largo = useLargo(720)
+  // Publicador não se dá. É quem não for publicador não batizado nem inativo.
+  const cargos = comPostos(comPublicadores(e.cargos)).filter((c) => c.id !== PUBLICADOR), entradas = participacoes(e)
+  const [escolhida, setEscolhida] = useState<Marca>()
+  const marca = escolhida ?? (largo ? { t: 'cargo' as const, id: cargosArrumados(cargos)[0].cargos[0].id } : undefined)
+  const cargo = marca?.t === 'cargo' ? cargos.find((c) => c.id === marca.id) : undefined
+  const nome = cargo?.nome ?? entradas.find((x) => x.id === marca?.id)?.nome ?? ''
+  const tem = (p: Pessoa, m: Marca) => (m.t === 'cargo' ? temCargo(p, m.id) : p.entra.includes(m.id))
+  const tocar = (id: string) => {
+    if (cargo && !DA_EQUIPA.includes(cargo.id)) { marcarCargo(id, cargo); return }
+    mudar((x) => { const p = x.pessoas.find((y) => y.id === id)!; if (cargo) porPostos(x, id, postosDoCargo(cargo.id), !p.cargos.includes(cargo.id)); else if (marca) alternarEntra(p, marca.id) })
+  }
+  const grupos: { t: string; l: { m: Marca; nome: string; cor: Cor }[] }[] = [
+    ...cargosArrumados(cargos).map((a) => ({ t: a.t, l: a.cargos.map((c) => ({ m: { t: 'cargo' as const, id: c.id }, nome: c.nome, cor: corDoCargo(c) })) })),
+    { t: 'Aquilo em que entra', l: entradas.map((x) => ({ m: { t: 'entra' as const, id: x.id }, nome: x.nome, cor: 'azul' as const })) },
+  ].filter((g) => g.l.length)
+  const quais = (
+    <div className="dar-lista">
+      {grupos.map((g) => (
+        <Grupo key={g.t} rotulo={g.t}>
+          <ul className="linhas">
+            {g.l.map(({ m, nome, cor }) => { const n = e.pessoas.filter((p) => tem(p, m)).length, aqui = marca?.t === m.t && marca.id === m.id; return <li key={m.id}><button type="button" data-cor={cor} aria-current={aqui || undefined} onClick={() => setEscolhida(m)}><i className="pinta" data-cor={cor} /><span>{nome}</span><small>{n || ''}</small><Icone n="direita" t={18} /></button></li> })}
+          </ul>
+        </Grupo>
+      ))}
+    </div>
+  )
   return (
-    <Janela larga titulo="Dar cargos" sub="Escolhe o cargo e toca em quem o tem." fechar={fechar} rodape={<Botao tipo="leve" icone="editar" onClick={lista}>Mudar a lista</Botao>}>
-      <div className="dar-marcas">
-        <div className="opcoes miudas" role="group" aria-label="O que dar">
-          {avista.map((c) => chip({ t: 'cargo', id: c.id }, c.nome))}
-          {resto.length > 0 && <button type="button" className="outro" aria-expanded={mais} onClick={() => setMais(!mais)}>{mais ? 'Menos' : 'Outros cargos'}<Icone n="baixo" t={18} /></button>}
-        </div>
-        {mais && [...TIPOS_CARGO.filter((t) => t.v !== 'funcao').map((t) => ({ t: t.t, cargos: resto.filter((c) => c.tipo === t.v) })), ...porAssunto(resto.filter((c) => c.tipo === 'funcao'))].filter((a) => a.cargos.length).map((a) => <Grupo key={a.t} rotulo={a.t}><div className="opcoes miudas" role="group" aria-label={a.t}>{a.cargos.map((c) => chip({ t: 'cargo', id: c.id }, c.nome))}</div></Grupo>)}
-        <Grupo rotulo="Ou aquilo em que entra"><div className="opcoes miudas" role="group" aria-label="Entra em">{entradas.map((x) => chip({ t: 'entra', id: x.id }, x.nome))}</div></Grupo>
+    <Janela larga titulo={!largo && marca ? (marca.t === 'cargo' ? nome : `Entra em ${nome}`) : 'Dar cargos'} sub={!largo && marca ? 'Toca em quem o tem.' : 'Escolhe o cargo e toca em quem o tem.'} fechar={fechar} rodape={!largo && marca ? <Botao icone="esquerda" onClick={() => setEscolhida(undefined)}>Outro cargo</Botao> : <Botao tipo="leve" icone="editar" onClick={lista}>Mudar a lista</Botao>}>
+      <div className={largo ? 'dar-dois' : ''}>
+        {(largo || !marca) && quais}
+        {marca && <TocarEmQuem key={marca.id} titulo={!largo ? undefined : marca.t === 'cargo' ? nome : `Entra em ${nome}`} cor={cargo ? corDoCargo(cargo) : 'azul'} tem={(p) => tem(p, marca)} tocar={tocar}
+          so={cargo && deSempre(cargo.id) ? (p) => !cargosDe(p, e.cargos).some((c) => c.tipo !== 'funcao' && !deSempre(c.id)) : (p) => !eInativo(p)}
+          nota={cargo?.id === NAO_BATIZADO ? 'Todos os outros são publicadores. Os anciãos, os servos e os pioneiros não aparecem aqui, porque já o são.' : cargo?.id === INATIVO ? 'Ficam na lista, sem mais cargos, e a app não os escolhe para nada. Os anciãos, os servos e os pioneiros mudam-se na ficha de cada um.' : undefined}
+          info={(p) => <EtiquetasCargos pessoa={p} />} />}
       </div>
-      <TocarEmQuem titulo={marca.t === 'cargo' ? nome : `Entra em ${nome}`} cor={cor(marca)} tem={(p) => tem(p.id, marca)} tocar={tocar}
-        so={cargo && deSempre(cargo.id) ? (p) => !cargosDe(p, e.cargos).some((c) => c.tipo !== 'funcao' && !deSempre(c.id)) : (p) => !eInativo(p)}
-        nota={cargo?.id === NAO_BATIZADO ? 'Todos os outros são publicadores. Os anciãos, os servos e os pioneiros não aparecem aqui, porque já o são.' : cargo?.id === INATIVO ? 'Ficam na lista, sem mais cargos, e a app não os escolhe para nada. Os anciãos, os servos e os pioneiros mudam-se na ficha de cada um.' : undefined}
-        info={(p) => <EtiquetasCargos pessoa={p} />} />
     </Janela>
   )
 }

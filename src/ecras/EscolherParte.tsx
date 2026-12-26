@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { novoId, paraIso } from '../dados/calendario'
 import { comIndicacoes, perguntasDe, useIndicacoes, useSaber } from '../dados/indicacoes'
-import { acompanhar, anotarResposta, contexto, deixarDeFazer, possiveis, razoes, substituir, type Possivel } from '../dados/designar'
+import { anotarResposta, contexto, deixarDeFazer, dizerDeMais, jaTem, possiveis, razoes, substituir, type Possivel } from '../dados/designar'
 import { textoNome, vazio } from '../dados/distribuir'
 import { useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
@@ -12,7 +12,7 @@ import { recadosDaReuniao } from '../dados/recados'
 import { dizerLado, nomeEm, porNome, respostaEm, tituloDaParte } from '../dados/reunioes'
 import type { Designacao, Encontro, Estado, Nome } from '../dados/tipos'
 import { usePode } from '../rotas'
-import { Abre, Botao, Campo, dizer, Interruptor, Janela, useLargo } from '../ui/base'
+import { Abre, avisar, Botao, Campo, dizer, Interruptor, Janela, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { Avisar } from './AvisarReuniao'
 import { Opcao, useExperimentar } from './Opcao'
@@ -50,12 +50,15 @@ export function EscolherParte({ x, lugar, sub, ver, alterar, mudou, abrir, link,
   const papel = papelDe(parte.papel), atual = nomeEm(parte, lado), esta = vazio(atual) ? undefined : textoNome(atual, e.pessoas), eu = lista.find((p) => p.pessoa.id === atual.d)
   const resposta = respostaEm(e.aceites, x, parte.id, lado, atual.d), recado = resposta && resposta !== 'aceitou' ? recadosDaReuniao(e, x, link).find((r) => r.id === atual.d) : undefined
   const sugeridas = sabe ? livres.slice(0, SUGESTOES) : []
-  const p = simples(procura), outros = procura ? lista.filter((q) => simples(q.pessoa.nome).includes(p)) : [...(sabe ? livres.slice(SUGESTOES) : []), ...(todos ? lista.filter((q) => q.impedido && q.pessoa.id !== atual.d) : [])]
+  const ocupados = livres.length ? [] : lista.filter((q) => q.ocupado)
+  const p = simples(procura), outros = procura ? lista.filter((q) => simples(q.pessoa.nome).includes(p)) : [...(sabe ? livres.slice(SUGESTOES) : []), ...(todos ? lista.filter((q) => q.impedido && q.pessoa.id !== atual.d && !ocupados.includes(q)) : [])]
   const noSitio = (y: Encontro) => y.partes.find((q) => q.id === parte.id)!
   const por = (n: Nome) => {
-    alterar((y, est) => { porNome(noSitio(y), lado, n); if (!lado) acompanhar(est, y, parte.papel) })
+    const ja = n.d ? jaTem(x, n.d, parte.id, lado) : []
+    alterar((y) => porNome(noSitio(y), lado, n))
     const novo = textoNome(n, e.pessoas)
-    dizer(novo ? `${novo} fica com ${dizerLado(parte, lado)}.` : `${dizerLado(parte, lado)} ficou por escolher.`, true)
+    if (ja.length) avisar(`${dizerDeMais(novo, [...ja, { parte, lado, nome: n }])}.`, true)
+    else dizer(novo ? `${novo} fica com ${dizerLado(parte, lado)}.` : `${dizerLado(parte, lado)} ficou por escolher.`, true)
     mudou([lugar]); fechar()
   }
   /** Muita gente responde de viva voz ou por mensagem. Fica escrito como se tivesse respondido na app. */
@@ -111,6 +114,7 @@ export function EscolherParte({ x, lugar, sub, ver, alterar, mudou, abrir, link,
       {!procura && !livres.length && (papel.cargo && !esta && podeCriar
         ? <div className="faixa falta"><Icone n="pessoas" t={22} /><span>Ninguém está livre. Aqui só entra quem estiver marcado para isto.</span><Botao onClick={verEquipa}>Marcar quem faz</Botao></div>
         : <p className="nada">{['irmaos', 'irmas'].includes(papel.quem) ? 'Ninguém está livre. Vê se já disseste quem é irmão e quem é irmã.' : 'Ninguém está livre para esta parte.'}</p>)}
+      {!procura && ocupados.length > 0 && <section className="trocar"><h3>Já têm outra responsabilidade</h3><p className="nada">A app não dá duas à mesma pessoa. Se quiseres, podes dar tu.</p><ul>{ocupados.map((q) => linha(q, false))}</ul></section>}
       {(outros.length > 0 || procura) && <><h3 className="os-outros">{procura ? 'Encontrados' : 'Os outros'}</h3><ul className="candidatos escolher">{outros.map((q) => linha(q, false))}</ul></>}
       {!procura && !todos && lista.some((q) => q.impedido) && <Botao tipo="leve" icone="pessoas" onClick={() => setTodos(true)}>Ver quem não pode e porquê</Botao>}
       {p && !e.pessoas.some((q) => simples(q.nome) === p) && <div className="novo-nome">{podeCriar && <Botao icone="mais" onClick={juntar}>{`Juntar ${procura.trim()} à lista`}</Botao>}<Botao tipo="leve" onClick={() => por({ t: procura.trim() })}>Usar só desta vez</Botao></div>}

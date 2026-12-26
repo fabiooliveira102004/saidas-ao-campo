@@ -17,15 +17,13 @@ public static class Acessos
 
     /// <summary>SoNome é de quem precisa de saber que a pessoa existe e mais nada. Campos são os que não chegam a todos os que leem o registo.</summary>
     private sealed record Regra(string[] Ler, string[] Escrever, string[]? SoNome, Dictionary<string, string[]>? Campos);
-    private sealed record Partes(string[] Juntam, Dictionary<string, string> Segundos);
+    private sealed record Partes(Dictionary<string, string> Segundos);
     private sealed record Ficheiro(int Formato, Dictionary<string, JsonElement> Acessos, Dictionary<string, JsonElement> Nomeados, Partes Partes, Dictionary<string, Regra> Registos);
 
     private static readonly Ficheiro Lido = Ler();
     public static string[] Todos { get; } = [.. Lido.Acessos.Keys];
     /// <summary>Sobe quando os registos ganham campos ou tipos. Uma app de antes não os conhece, e ao gravar deitava-os fora.</summary>
     public static int Formato => Lido.Formato;
-    /// <summary>Uma oração ou um lugar de indicador pode ficar com quem já tem outra parte na reunião.</summary>
-    public static bool Junta(string papel) => Lido.Partes.Juntam.Contains(papel);
     /// <summary>O leitor de um estudo é um papel à parte. O ajudante de uma demonstração não.</summary>
     public static string PapelDoLado(string papel, int lado) => lado == 1 && Lido.Partes.Segundos.TryGetValue(papel, out var leitor) ? leitor : papel;
 

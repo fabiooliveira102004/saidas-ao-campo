@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { novoId } from '../dados/calendario'
-import { ACESSOS, comPublicadores, corDoCargo, deSempre, INATIVO, ordenarCargos, porAssunto, temCargo, terCargo, TIPOS_CARGO, tirarCargo } from '../dados/cargos'
+import { ACESSOS, cargosArrumados, comPublicadores, corDoCargo, deSempre, INATIVO, temCargo, terCargo, TIPOS_CARGO, tirarCargo } from '../dados/cargos'
 import { CORES, NOMES_CORES } from '../dados/cores'
 import { mudar, useEstado } from '../dados/loja'
 import type { Cargo } from '../dados/tipos'
@@ -19,7 +19,7 @@ export function Cargos({ fechar }: { fechar: () => void }) {
   const sair = () => { if (e.cargos.some((c) => !c.nome.trim())) mudar((x) => { for (const c of x.cargos.filter((y) => !y.nome.trim())) tirarCargo(x, c.id) }, 'vazios'); fechar() }
   return (
     <Janela titulo="Cargos" sub="Muda os nomes, tira os que não usam e cria os que faltam." fechar={sair} rodape={<Botao icone="mais" onClick={criar}>Criar cargo</Botao>}>
-      {[...TIPOS_CARGO.filter((x) => x.v !== 'funcao').map((x) => ({ t: x.t, cargos: ordenarCargos(comPublicadores(e.cargos)).filter((c) => c.tipo === x.v) })), ...porAssunto(e.cargos.filter((c) => c.tipo === 'funcao'))].map((a) => (
+      {cargosArrumados(comPublicadores(e.cargos)).map((a) => (
         <Grupo key={a.t} rotulo={a.t}>
           <ul className="linhas">
             {a.cargos.map((c) => {

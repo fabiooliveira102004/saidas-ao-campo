@@ -125,10 +125,11 @@ function Fazer() {
     const r = await proporComIndicacoes(e, de, semente).catch(() => undefined)
     setAPropor(false)
     if (!r) { avisar('Para propor é preciso ter internet. Tenta daqui a pouco.'); return }
+    if (de === x && !r.preenchidos) { avisar('Não há mais ninguém livre para os lugares que faltam. Toca num deles para ver porquê.'); return }
     const antes = new Map(x ? postosDe(x).map((p) => [`${p.parte.id} ${p.lado}`, p.nome.d]) : [])
     mudar((est) => { est.encontros = [...est.encontros.filter((y) => y.id !== r.encontro.id), r.encontro]; if (r.encontro.publicado) porSuplentes(comIndicacoes(est), est.encontros.at(-1)!) })
     const novos = postosDe(r.encontro).filter((p) => p.nome.a && antes.get(`${p.parte.id} ${p.lado}`) !== p.nome.d).map((p) => `${p.parte.id} ${p.lado}`)
-    comecar(novos, () => dizer(r.faltam.length ? `${aviso} ${r.faltam.length === 1 ? 'Ficou 1 lugar' : `Ficaram ${r.faltam.length} lugares`} sem ninguém que pudesse.` : aviso, true))
+    comecar(novos, () => dizer(r.faltam.length ? `${aviso} ${r.faltam.length === 1 ? 'Ficou 1 lugar' : `Ficaram ${r.faltam.length} lugares`} sem ninguém livre.` : aviso, true))
   }
   const comecarReuniao = (comNomes: boolean) => {
     const novo = encontroNovo(e, semana, tipo)
@@ -178,13 +179,12 @@ function Fazer() {
       {!x && semSexo.length > 0 && aba === 'meio' && <SemSexo n={semSexo.length} abrir={() => setAberta('sexo')} />}
       {!x && semGente.length > 0 && <SemEquipa quais={semGente} abrir={() => setAberta('equipa')} />}
       {x && contas && <>
-        {quando && quando.data <= paraIso(new Date()) && <Assistencia key={x.id} valor={x.assistencia} guardar={(v) => alterar((y) => { if (v) y.assistencia = v; else delete y.assistencia })} />}
         <section>
           <h2>{contas.vazios ? (contas.vazios === 1 ? 'Falta 1 nome' : `Faltam ${contas.vazios} nomes`) : !x.publicado ? 'Está completa' : contas.recusados ? 'Há quem não possa' : contas.espera ? (contas.espera === 1 ? 'Falta 1 resposta' : `Faltam ${contas.espera} respostas`) : 'Todos aceitaram'}</h2>
           <Barra c={contas} publicada={!!x.publicado} />
           <div className="botoes">
             {contas.vazios > 0 && !porPropor.length && <Botao tipo="forte" onClick={() => setLugar({ parte: vagos[0].parte.id, lado: vagos[0].lado })}>Escolher quem falta</Botao>}
-            {porPropor.length > 0 && <Botao tipo="forte" icone="distribuir" disabled={aPropor} onClick={() => void fazerProposta(x, 0, 'Os lugares vazios ficaram preenchidos.')}>{contas.vazios === contas.lugares ? 'Propor nomes' : 'Preencher os que faltam'}</Botao>}
+            {porPropor.length > 0 && <Botao tipo="forte" icone="distribuir" disabled={aPropor} onClick={() => void fazerProposta(x, 0, 'Entraram mais nomes.')}>{contas.vazios === contas.lugares ? 'Propor nomes' : 'Preencher os que faltam'}</Botao>}
             {q && (!x.publicado || mudouDia) && <Botao tipo={contas.vazios ? 'normal' : 'forte'} icone="publicar" onClick={() => (contas.vazios || pesam.length ? setAberta('publicar') : publicar())}>{x.publicado ? 'Publicar outra vez' : 'Publicar'}</Botao>}
             {x.publicado && <Botao icone="enviar" onClick={() => setAberta('enviar')}>Enviar</Botao>}
           </div>
@@ -203,32 +203,43 @@ function Fazer() {
         {porAcertarVisita(e, x) && <Visita tipo={tipo} acertar={() => { alterar((y) => acertarVisita(y)); dizer('A reunião está como é na visita.', true) }} />}
         {semSexo.length > 0 && tipo === 'meio' && <SemSexo n={semSexo.length} abrir={() => setAberta('sexo')} />}
         {semGente.length > 0 && <SemEquipa quais={semGente} abrir={() => setAberta('equipa')} />}
+        {quando && quando.data <= paraIso(new Date()) && <Assistencia key={x.id} valor={x.assistencia} guardar={(v) => alterar((y) => { if (v) y.assistencia = v; else delete y.assistencia })} />}
       </>}
   </>
   const opcoes = <>
-      <section>
-        <h3>O programa</h3>
-        <ul className="acoes-lista">
-          <li><button type="button" onClick={() => setAberta('varias')}><Icone n="copias" /><span>Fazer várias semanas<small>As próximas 4, 8 ou 12 de uma vez</small></span></button></li>
-          <li><button type="button" onClick={() => setAberta('quadro')}><Icone n="imprimir" /><span>Folha para o quadro<small>Um PDF para imprimir e afixar</small></span></button></li>
-          <li><button type="button" onClick={() => setAberta('indicadores')}><Icone n="porta" /><span>Onde ficam os indicadores<small>{sitiosDosIndicadores(e).map((s) => s.nome).join(', ')}</small></span></button></li>
-        </ul>
-      </section>
       {x && <>
         <section>
-          <h3>Mudar a proposta</h3>
+          <h3>A proposta de nomes</h3>
           <ul className="acoes-lista">
             <li><button type="button" onClick={outra}><Icone n="distribuir" /><span>Outra proposta<small>O que escolheste à mão fica</small></span></button></li>
             <li><button type="button" onClick={() => setAberta('evitar')}><Icone n="evitar" /><span>Evitar alguém nesta reunião<small>{x.evitar?.length ? x.evitar.map((id) => textoNome({ d: id }, e.pessoas)).filter(Boolean).join(', ') : 'Ninguém'}</small></span></button></li>
-            <li><button type="button" onClick={() => setAberta('colar')}><Icone n="texto" /><span>{tipo === 'meio' ? 'Trazer os títulos do manual' : 'Trazer o tema de A Sentinela'}<small>Copia a semana do jw.org e cola aqui</small></span></button></li>
-            <li><button type="button" onClick={() => setAberta('juntar')}><Icone n="mais" /><span>Juntar uma parte<small>Um relatório, uma entrevista, outro posto</small></span></button></li>
-            {podePessoas && <li><button type="button" onClick={() => setAberta('equipa')}><Icone n="escala" /><span>Som, vídeo e indicadores<small>Quem pode ficar em cada posto</small></span></button></li>}
-            {comIndic && <li><button type="button" onClick={() => setAberta('limites')}><Icone n="cadeado" /><span>Indicações dos anciãos<small>Só anciãos e administrador</small></span></button></li>}
           </ul>
           {!comIndic && <p className="nada">Pode haver indicações que não vês. Antes de publicar, pede a um ancião para dar uma vista de olhos.</p>}
-          <ul className="acoes-lista"><li><button type="button" className="perigo" onClick={() => (x.publicado || x.assistencia ? setAberta('apagar') : apagar())}><Icone n="lixo" /><span>Apagar esta reunião<small>{tipo === 'meio' ? 'Só a do meio da semana' : 'Só a do fim de semana'}, que fica por fazer</small></span></button></li></ul>
+        </section>
+        <section>
+          <h3>As partes desta reunião</h3>
+          <ul className="acoes-lista">
+            <li><button type="button" onClick={() => setAberta('colar')}><Icone n="texto" /><span>{tipo === 'meio' ? 'Trazer os títulos do manual' : 'Trazer o tema de A Sentinela'}<small>Copia a semana do jw.org e cola aqui</small></span></button></li>
+            <li><button type="button" onClick={() => setAberta('juntar')}><Icone n="mais" /><span>Juntar uma parte<small>Um relatório, uma entrevista, outro posto</small></span></button></li>
+            <li><button type="button" className="perigo" onClick={() => (x.publicado || x.assistencia ? setAberta('apagar') : apagar())}><Icone n="lixo" /><span>Apagar esta reunião<small>{tipo === 'meio' ? 'Só a do meio da semana' : 'Só a do fim de semana'}, que fica por fazer</small></span></button></li>
+          </ul>
         </section>
       </>}
+      <section>
+          <h3>Quem pode fazer o quê</h3>
+          <ul className="acoes-lista">
+            {podePessoas && <li><button type="button" onClick={() => setAberta('equipa')}><Icone n="escala" /><span>Som, vídeo e indicadores<small>Quem pode ficar em cada posto</small></span></button></li>}
+            <li><button type="button" onClick={() => setAberta('indicadores')}><Icone n="porta" /><span>Onde ficam os indicadores<small>{sitiosDosIndicadores(e).map((s) => s.nome).join(', ')}</small></span></button></li>
+            {comIndic && <li><button type="button" onClick={() => setAberta('limites')}><Icone n="cadeado" /><span>Indicações dos anciãos<small>Só anciãos e administrador</small></span></button></li>}
+          </ul>
+      </section>
+      <section>
+          <h3>Adiantar e imprimir</h3>
+          <ul className="acoes-lista">
+            <li><button type="button" onClick={() => setAberta('varias')}><Icone n="copias" /><span>Fazer várias semanas<small>As próximas 4, 8 ou 12 de uma vez</small></span></button></li>
+            <li><button type="button" onClick={() => setAberta('quadro')}><Icone n="imprimir" /><span>Folha para o quadro<small>Um PDF para imprimir e afixar</small></span></button></li>
+          </ul>
+      </section>
       <section className="quem-trata"><h3>Quem trata das designações</h3><p>{dono?.pessoas.length ? dono.pessoas.map((p) => p.nome).join(' e ') : 'Ainda não há responsável.'}</p>{podePessoas && <Botao tipo="leve" icone="pessoas" onClick={() => setAberta('responsavel')}>{dono?.pessoas.length ? 'Mudar' : 'Escolher'}</Botao>}</section>
   </>
 

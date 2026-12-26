@@ -5,7 +5,7 @@ import { mudar, useEstado } from '../dados/loja'
 import type { ConfigFolha, Modelo } from '../dados/tipos'
 import { soPorZoom } from '../dados/zoom'
 import { Folha } from '../folha/Folha'
-import { avisar, Botao, Campo, dizer, EscolherFicheiro, Grupo, Interruptor, Opcoes, useLargo } from '../ui/base'
+import { avisar, Bloco, Botao, Campo, dizer, EscolherFicheiro, Grupo, Interruptor, Opcoes, useLargo } from '../ui/base'
 
 const MODELOS: { v: Modelo; t: string; d: string }[] = [
   { v: 'classico', t: 'Clássico', d: 'A tabela de sempre' },
@@ -46,6 +46,7 @@ export function AspetoFolha({ chave }: { chave: string }) {
         )}
         {(largo || vista === 'ajustes') && (
           <div className="ajustes">
+            <Bloco titulo="Modelo">
             <div className="modelos" role="group" aria-label="Modelo">
               {MODELOS.map((m) => (
                 <button type="button" key={m.v} aria-pressed={f.modelo === m.v} onClick={() => por('modelo', m.v)}>
@@ -54,6 +55,8 @@ export function AspetoFolha({ chave }: { chave: string }) {
                 </button>
               ))}
             </div>
+            </Bloco>
+            <Bloco titulo="Título e textos">
             <Campo rotulo="Título" ajuda="{MÊS} e {ANO} mudam sozinhos. Escreve {mês} para sair em minúsculas."><input type="text" value={f.titulo} onChange={(ev) => por('titulo', ev.target.value, true)} /></Campo>
             {classico && (
               <div className="dois">
@@ -61,6 +64,10 @@ export function AspetoFolha({ chave }: { chave: string }) {
                 <Campo rotulo="Segunda coluna"><input type="text" value={f.cabLocal} onChange={(ev) => por('cabLocal', ev.target.value, true)} /></Campo>
               </div>
             )}
+            <Campo rotulo="Texto quando falta o dirigente" ajuda="Vazio deixa a casa em branco."><input type="text" value={f.textoPorAtribuir} placeholder="Por exemplo, a confirmar" onChange={(ev) => por('textoPorAtribuir', ev.target.value, true)} /></Campo>
+            <Campo rotulo="Rodapé"><input type="text" value={f.rodape} placeholder="Por exemplo, o nome da congregação" onChange={(ev) => por('rodape', ev.target.value, true)} /></Campo>
+            </Bloco>
+            <Bloco titulo="Cores">
             <Grupo rotulo="Cor">
               <div className="cores">
                 {CORES.map((c) => <button type="button" key={c.v} style={{ '--c': c.v } as React.CSSProperties} aria-label={c.t} title={c.t} aria-pressed={f.cor.toLowerCase() === c.v.toLowerCase()} onClick={() => mudar((x) => { x.folha.cor = c.v; x.folha.corDia = c.v === FOLHA_PADRAO.cor ? FOLHA_PADRAO.corDia : escurecer(c.v) })} />)}
@@ -74,23 +81,28 @@ export function AspetoFolha({ chave }: { chave: string }) {
               </div>
             )}
             <Interruptor rotulo="Destacar o dia" ajuda="O dia da semana e o número ficam em fundo cheio." valor={f.destacarDia} mudar={(v) => por('destacarDia', v)} />
+            <Interruptor rotulo="Destacar os feriados" ajuda="O dia aparece a vermelho, com a palavra feriado." valor={f.destacarFeriados} mudar={(v) => por('destacarFeriados', v)} />
+            </Bloco>
+            <Bloco titulo="Letra e símbolo">
+            <Grupo rotulo="Letra"><Opcoes rotulo="Letra" opcoes={[{ v: 'serif', t: 'Times' }, { v: 'sans', t: 'Arial' }]} ativas={[f.letra]} escolher={(v) => por('letra', v as ConfigFolha['letra'])} /></Grupo>
+            <Campo rotulo={`Tamanho da letra, ${f.tamanho}`}><input type="range" min={9} max={15} step={0.5} value={f.tamanho} onChange={(ev) => por('tamanho', Number(ev.target.value), true)} /></Campo>
+            <Interruptor rotulo="Dias e locais em maiúsculas" valor={f.maiusculas} mudar={(v) => por('maiusculas', v)} />
             <Grupo rotulo="Símbolo">
               <Opcoes rotulo="Símbolo" opcoes={[{ v: 'conversa', t: 'Conversa' }, { v: 'nenhum', t: 'Nenhum' }, ...(f.imagem ? [{ v: 'proprio' as const, t: 'A minha imagem' }] : [])]} ativas={[f.icone]} escolher={(v) => por('icone', v as ConfigFolha['icone'])} />
               <EscolherFicheiro icone="imagem" aceita="image/png,image/jpeg,image/webp" escolher={(x) => lerImagem(x).then((i) => mudar((y) => { y.folha.imagem = i; y.folha.icone = 'proprio' })).catch(() => avisar('Não deu para abrir essa imagem.'))}>{f.imagem ? 'Trocar a imagem' : 'Usar uma imagem minha'}</EscolherFicheiro>
             </Grupo>
-            <Grupo rotulo="Letra"><Opcoes rotulo="Letra" opcoes={[{ v: 'serif', t: 'Times' }, { v: 'sans', t: 'Arial' }]} ativas={[f.letra]} escolher={(v) => por('letra', v as ConfigFolha['letra'])} /></Grupo>
-            <Campo rotulo={`Tamanho da letra, ${f.tamanho}`}><input type="range" min={9} max={15} step={0.5} value={f.tamanho} onChange={(ev) => por('tamanho', Number(ev.target.value), true)} /></Campo>
+            </Bloco>
+            <Bloco titulo="Papel e tabela">
+            <Grupo rotulo="Papel"><Opcoes rotulo="Papel" opcoes={[{ v: 'a4', t: 'A4' }, { v: 'letter', t: 'Carta' }]} ativas={[f.papel]} escolher={(v) => por('papel', v as ConfigFolha['papel'])} /></Grupo>
             {classico && <Campo rotulo="Altura das linhas"><input type="range" min={14} max={26} step={0.24} value={f.alturaLinha} onChange={(ev) => por('alturaLinha', Number(ev.target.value), true)} /></Campo>}
             {classico && <Campo rotulo="Grossura dos traços"><input type="range" min={0.4} max={2.4} step={0.1} value={f.linhas} onChange={(ev) => por('linhas', Number(ev.target.value), true)} /></Campo>}
-            <Grupo rotulo="Papel"><Opcoes rotulo="Papel" opcoes={[{ v: 'a4', t: 'A4' }, { v: 'letter', t: 'Carta' }]} ativas={[f.papel]} escolher={(v) => por('papel', v as ConfigFolha['papel'])} /></Grupo>
-            <Interruptor rotulo="Dias e locais em maiúsculas" valor={f.maiusculas} mudar={(v) => por('maiusculas', v)} />
             {classico && <Interruptor rotulo="Faixa cinzenta entre semanas" valor={f.faixas} mudar={(v) => por('faixas', v)} />}
             {classico && <Interruptor rotulo="Linha vazia por baixo do cabeçalho" valor={f.linhaVazia} mudar={(v) => por('linhaVazia', v)} />}
-            <Interruptor rotulo="Destacar os feriados" ajuda="O dia aparece a vermelho, com a palavra feriado." valor={f.destacarFeriados} mudar={(v) => por('destacarFeriados', v)} />
+            </Bloco>
+            <Bloco titulo="O que aparece">
             <Interruptor rotulo="Mostrar os dias sem saída" valor={f.mostrarAnulados} mudar={(v) => por('mostrarAnulados', v)} />
             <Interruptor rotulo="Escrever os eventos do mês" ajuda="Visitas, campanhas e outros que há em Assembleias e eventos, por baixo da tabela." valor={f.mostrarEventos} mudar={(v) => por('mostrarEventos', v)} />
-            <Campo rotulo="Texto quando falta o dirigente" ajuda="Vazio deixa a casa em branco."><input type="text" value={f.textoPorAtribuir} placeholder="Por exemplo, a confirmar" onChange={(ev) => por('textoPorAtribuir', ev.target.value, true)} /></Campo>
-            <Campo rotulo="Rodapé"><input type="text" value={f.rodape} placeholder="Por exemplo, o nome da congregação" onChange={(ev) => por('rodape', ev.target.value, true)} /></Campo>
+            </Bloco>
             <Botao tipo="leve" icone="repor" onClick={() => { mudar((x) => { x.folha = { ...FOLHA_PADRAO, imagem: x.folha.imagem } }); dizer('Folha como no início.', true) }}>Voltar ao aspeto do início</Botao>
           </div>
         )}

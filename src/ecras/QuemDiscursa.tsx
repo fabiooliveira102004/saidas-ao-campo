@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { maiuscula, minuscula, novoId, paraIso } from '../dados/calendario'
-import { acompanhar, anotarResposta, contexto, porSuplentes, possiveis, razoes } from '../dados/designar'
+import { anotarResposta, contexto, dizerDeMais, jaTem, porSuplentes, possiveis, razoes } from '../dados/designar'
 import { textoNome } from '../dados/distribuir'
 import { mapaDe } from '../dados/horario'
 import { comIndicacoes, perguntasDe, useIndicacoes, useSaber } from '../dados/indicacoes'
@@ -11,7 +11,7 @@ import { diaDaReuniao } from '../dados/recados'
 import { DISCURSO, encontroDe, encontroNovo } from '../dados/reunioes'
 import { paraWhatsApp, temWhatsApp } from '../dados/telefone'
 import type { Encontro, Estado, Nome } from '../dados/tipos'
-import { Botao, dizer, Janela, useLargo } from '../ui/base'
+import { avisar, Botao, dizer, Janela, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { copiar } from './AvisarReuniao'
 import { FichaOrador } from './FichaOrador'
@@ -36,17 +36,18 @@ export function QuemDiscursa({ semana, ver, mudou, fechar, children }: { semana:
   const daCasa = !sabe ? [] : p ? casa.filter((q) => simples(q.pessoa.nome).includes(p)) : verCasa ? casa : []
   const existe = p && (e.oradores.some((o) => simples(o.nome) === p) || e.pessoas.some((q) => simples(q.nome) === p))
 
-  /** As orações e quem entra se alguém recusar dependem de quem discursa. Acompanham sempre. */
+  /** Quem entra se alguém recusar depende de quem discursa. Acompanha sempre. */
   const alterar = (f: (e: Estado, y?: Encontro) => void, fusao?: string) => mudar((est) => {
     const y = encontroDe(est, semana, 'fim')
     f(est, y)
     if (!y || fusao) return
-    acompanhar(est, y, DISCURSO)
     if (y.publicado) porSuplentes(comIndicacoes(est), y)
   }, fusao)
   const por = (quem: { orador: string } | Nome | undefined, nome?: string) => {
+    const ja = parte && quem && 'd' in quem && quem.d ? jaTem(x, quem.d, parte.id, 0) : []
     alterar((est) => marcarDiscurso(est, semana, quem))
-    dizer(nome ? `${nome} fica com o discurso de ${diaEMes(m.data, hoje)}.` : 'O discurso ficou por convidar.', true)
+    if (nome && ja.length) avisar(`${dizerDeMais(nome, [...ja, { parte: parte!, lado: 0, nome: {} }])}.`, true)
+    else dizer(nome ? `${nome} fica com o discurso de ${diaEMes(m.data, hoje)}.` : 'O discurso ficou por convidar.', true)
     setProcura(''); largar(); mudou?.()
   }
   const confirmou = () => { alterar((est, y) => { confirmarDiscurso(est, semana, true); if (y?.publicado && m.pessoa && parte) anotarResposta(est, y, parte.id, 0, m.pessoa.id, true) }); dizer(`${m.nome} confirmou.`, true); mudou?.() }
