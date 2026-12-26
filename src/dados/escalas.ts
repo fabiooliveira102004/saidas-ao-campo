@@ -1,4 +1,5 @@
 import { datasDoMes, diasEntre, diaSemana, somarMeses } from './calendario'
+import { parada } from './cargos'
 import { ausenteEm, vazio } from './distribuir'
 import { gruposPorOrdem } from './grupos'
 import { haReuniao, type ComReunioes } from './horario'
@@ -49,7 +50,7 @@ export function paraEscala(e: Estado, s: Escala, data: string, indice: number): 
     })
     const jaCa = s.feita[data]?.some((n, i) => n.d === pessoa.id && i !== indice && i < s.lugares.length)
     const noutra = e.escalas.find((o) => o.id !== s.id && o.feita[data]?.some((n) => n.d === pessoa.id))
-    const impedido = !pessoa.ativo ? 'Em pausa' : ausenteEm(pessoa, data) ? 'Ausente neste dia' : jaCa ? 'Já está neste dia' : undefined
+    const impedido = parada(pessoa) ? parada(pessoa) : ausenteEm(pessoa, data) ? 'Ausente neste dia' : jaCa ? 'Já está neste dia' : undefined
     return { pessoa, impedido: impedido ?? (noutra && `Já está em ${noutra.nome}`), vezes, ultima, custo: vezes * 40 + noLugar * 12 - perto + (impedido ? 10_000 : 0) + (noutra ? 500 : 0) }
   }).sort((a, b) => a.custo - b.custo || a.pessoa.nome.localeCompare(b.pessoa.nome, 'pt', { numeric: true }))
 }

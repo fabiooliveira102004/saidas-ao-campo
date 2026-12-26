@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { escolhivel } from '../dados/cargos'
 import { mudar, useEstado } from '../dados/loja'
 import { sexoDe } from '../dados/papeis'
 import type { Sexo } from '../dados/tipos'
@@ -9,7 +10,7 @@ export const SEXOS: { v: Sexo; t: string }[] = [{ v: 'h', t: 'Irmão' }, { v: 'm
 /** Um toque por pessoa. A lista não se mexe enquanto se escolhe, para o dedo não acertar na linha errada. */
 export function IrmaosIrmas({ fechar }: { fechar: () => void }) {
   const e = useEstado()
-  const [ids] = useState(() => e.pessoas.filter((p) => p.ativo && !sexoDe(p)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map((p) => p.id))
+  const [ids] = useState(() => e.pessoas.filter((p) => escolhivel(p) && !sexoDe(p)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map((p) => p.id))
   const lista = useMemo(() => ids.flatMap((id) => e.pessoas.find((p) => p.id === id) ?? []), [ids, e.pessoas]), feitas = lista.filter((p) => p.sexo).length
   return (
     <Janela titulo="Irmão ou irmã" sub="Há partes que são só de irmãos, e nas demonstrações os pares são de dois irmãos ou de duas irmãs. Os anciãos e os servos já contam." fechar={fechar}>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { deIso, DIAS, juntarPalavras, MESES, nomeMes, numeroDia, paraIso, somarMeses, tituloMes } from '../dados/calendario'
+import { escolhivel } from '../dados/cargos'
 import { dizNovo, dizSemanas, MEMORIA, ritmo, semanasDescanso, usos } from '../dados/distribuir'
 import { useEstado } from '../dados/loja'
 import { dirige } from '../dados/participa'
@@ -25,7 +26,7 @@ export function QuemEvitar({ chave, valor, botao, aceitar, fechar }: { chave: st
       if (!ultima) return 'Ainda não dirigiu'
       return [novo && dizNovo(novo), `${novo ? 'a' : 'A'} última ${ultima >= hoje ? 'é' : 'foi'} a ${diaMes(ultima)}`, !novo && `${seis} em seis meses`].filter(Boolean).join(', ')
     }
-    return e.pessoas.filter((p) => p.ativo && dirige(p)).sort((a, b) => Number(novos.has(b.id)) - Number(novos.has(a.id)) || a.nome.localeCompare(b.nome, 'pt')).map((p) => ({ p, razao: dizer(p) }))
+    return e.pessoas.filter((p) => escolhivel(p) && dirige(p)).sort((a, b) => Number(novos.has(b.id)) - Number(novos.has(a.id)) || a.nome.localeCompare(b.nome, 'pt')).map((p) => ({ p, razao: dizer(p) }))
   }, [e, chave])
   return (
     <Janela titulo={`Evitar em ${nomeMes(chave)}`} sub="Só conta para a proposta. À mão podes pôr quem quiseres." fechar={fechar} fim={null}

@@ -1,4 +1,5 @@
 import { deIso, diaSemana, DIAS, diasEntre, inicioSemana, juntarPalavras, MESES, nomeMes, parteDoDia } from './calendario'
+import { parada } from './cargos'
 import { costumes, nomeacaoDe, vagaDe, casaDe, type Costumes } from './costume'
 import { noDia } from './disponivel'
 import { ausenteEm, candidatos, dizNovo, dizPerto, dizSemanas, impedimentoNoLugar, ritmo, semanasDescanso, semDescanso, trocaDe, trocas, usos, type Candidato, type Novo, type Troca, type Uso } from './distribuir'
@@ -132,7 +133,7 @@ export function razoesDe(e: Estado, d: Dia, s: Saida, indice: number, lista: Can
 /** Porque é que quem dirige não aparece neste mês. */
 function porqueFora(e: Estado, chave: string, p: Pessoa, media: number, novo: Novo | undefined, ultima: string | undefined, recentes: number): string {
   const m = e.meses[chave], lugares = m.dias.filter((d) => !d.anulado).flatMap((d) => d.saidas.flatMap((s) => s.nomes.map((_, i) => ({ d, s, i })))), meu = grupoDe(e, p)?.id ?? ''
-  if (!p.ativo) return 'Está em pausa'
+  if (parada(p)) return `Está ${parada(p)!.toLocaleLowerCase('pt')}`
   if (m.evitar?.includes(p.id)) return 'Pediste para evitar'
   const pode = lugares.filter(({ d, s, i }) => { const g = gruposDoLugar(e, d, i, s.hora); return (!g.length || g.includes(meu)) && !impedimentoNoLugar(e, p, d, s.hora, i) })
   if (!pode.length) return lugares.every(({ d }) => ausenteEm(p, d.data)) ? 'Está fora o mês todo' : 'Não pode em nenhum destes dias'

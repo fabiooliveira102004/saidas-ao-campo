@@ -2,6 +2,7 @@ import { costumes, foraDoCostume, foraDoFeriado, nomeacaoDe, type Costumes } fro
 import { dirige, entra, SAIDAS, soDeAlguns, ZOOM } from './participa'
 import { respostaDe } from './respostas'
 import { deIso, diaSemana, diasEntre, juntarPalavras, mesDe, MESES, paraIso, parteDoDia, partesMes, semSaidaPor, somarMeses } from './calendario'
+import { escolhivel, parada } from './cargos'
 import { noDia } from './disponivel'
 import { grupoDe, gruposPorOrdem } from './grupos'
 import { apanha, eDoFeriado, gruposDoLugar, reuniaoEmCima } from './horario'
@@ -25,7 +26,8 @@ export const ausenteEm = (d: Pessoa, data: string) => d.ausencias.find((a) => a.
 export function impedimento(d: Pessoa, data: string, hora: string, feriado = false, sempre = false): string | undefined {
   const a = ausenteEm(d, data)
   if (a) return 'Ausente neste dia'
-  if (!d.ativo) return 'Em pausa'
+  const p = parada(d)
+  if (p) return p
   if (feriado) return d.feriados ? undefined : 'Não pode nos feriados'
   if (sempre) return undefined
   const dia = diaSemana(data), parte = parteDoDia(hora)
@@ -131,7 +133,7 @@ export interface Ritmo {
 }
 export function ritmo(e: Pick<Estado, 'pessoas'>, mapa: Map<string, Uso[]>, chave: string): Ritmo {
   const mes = indiceMes(chave), novos: Ritmo['novos'] = new Map(), antes: Ritmo['antes'] = new Map()
-  const deles = e.pessoas.filter((p) => p.ativo && dirige(p)).map((p) => {
+  const deles = e.pessoas.filter((p) => escolhivel(p) && dirige(p)).map((p) => {
     const l = (mapa.get(p.id) ?? []).map((u) => mes - indiceMes(u.data.slice(0, 7))).filter((atras) => atras > 0)
     return { id: p.id, l, desde: Math.max(0, ...l) }
   })
@@ -491,7 +493,7 @@ export function verificar(estado: Estado, chave: string, hoje = paraIso(new Date
         const nome = textoNome(n, estado.pessoas)
         const d = n.d ? estado.pessoas.find((x) => x.id === n.d) : undefined
         const razaoNao = d && impedimentoNoLugar(estado, d, dia, s.hora, indice)
-        if (razaoNao) avisos.push({ nivel: ausenteEm(d, dia.data) || !d.ativo ? 'erro' : 'atencao', texto: `${nome} no ${quando(dia.data)}. ${razaoNao}`, curto: razaoNao, ...base })
+        if (razaoNao) avisos.push({ nivel: ausenteEm(d, dia.data) || parada(d) ? 'erro' : 'atencao', texto: `${nome} no ${quando(dia.data)}. ${razaoNao}`, curto: razaoNao, ...base })
         if (n.d && noExpositor(estado, n.d, dia.data, s.hora)) avisos.push({ nivel: 'erro', texto: `${nome} está no testemunho público no ${quando(dia.data)} à hora da saída das ${s.hora}`, curto: 'Está no testemunho público', ...base })
         if (n.d && respostaDe(estado.respostas, { data: dia.data, hora: s.hora, saida: s.id, indice }, n.d)?.pode === false) avisos.push({ nivel: 'erro', texto: `${nome} avisou que não pode no ${quando(dia.data)} às ${s.hora}`, curto: 'Avisou que não pode', ...base })
         const deles = d ? gruposDoLugar(estado, dia, indice, s.hora) : [], meu = d && grupoDe(estado, d)

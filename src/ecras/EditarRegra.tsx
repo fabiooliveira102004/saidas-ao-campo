@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { DIAS, DIAS_CURTOS, juntarPalavras as juntar, maiuscula, MESES, ORDEM_DIAS, paraIso } from '../dados/calendario'
+import { escolhivel } from '../dados/cargos'
 import { corDoGrupo, gruposPorOrdem } from '../dados/grupos'
 import { gruposVivos, juntarIguais, trocarNoTempo, type Prazo } from '../dados/horario'
 import { mudar, useEstado } from '../dados/loja'
@@ -54,7 +55,7 @@ export function EscolherGrupos({ ativos, tocar, rotulo }: { ativos: string[]; to
 /** Quem faz a saída por Zoom. Fica logo na ficha de cada um, porque não é do horário. Primeiro quem já a fez mais vezes. */
 function QuemFazOZoom() {
   const e = useEstado(), [todos, setTodos] = useState(false), ja = vezesNoZoom(e, paraIso(new Date()))
-  const gente = e.pessoas.filter((p) => p.ativo && dirige(p)).sort((a, b) => (ja.get(b.id) ?? 0) - (ja.get(a.id) ?? 0) || a.nome.localeCompare(b.nome, 'pt'))
+  const gente = e.pessoas.filter((p) => escolhivel(p) && dirige(p)).sort((a, b) => (ja.get(b.id) ?? 0) - (ja.get(a.id) ?? 0) || a.nome.localeCompare(b.nome, 'pt'))
   const primeiros = gente.filter((p) => entra(p, ZOOM) || ja.has(p.id)), vista = todos || !primeiros.length ? gente : primeiros
   return (
     <Grupo rotulo="Quem faz a do Zoom" ajuda={gente.some((p) => entra(p, ZOOM)) ? 'A proposta só escolhe entre estas pessoas, e vão uma de cada vez.' : 'Toca em quem costuma fazer. Enquanto não escolheres ninguém, pode calhar a qualquer pessoa.'}>

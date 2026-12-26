@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { deIso, DIAS_CURTOS, juntarPalavras, maiuscula, paraIso, somarDias } from '../dados/calendario'
+import { escolhivel } from '../dados/cargos'
 import { acertarDiscurso, discursoDe } from '../dados/oradores'
 import { largarPropostos, porSuplentes, verificarReuniao } from '../dados/designar'
 import { textoNome, vazio } from '../dados/distribuir'
@@ -104,7 +105,7 @@ function Fazer() {
   useSaber(e, x, x ? perguntasDaReuniao(x) : [])
   const quando = x?.publicado ?? q, link = n.ligacao === 'dentro' ? `${location.origin}${location.pathname}#designacoes` : undefined
   const semanas = useMemo(() => { const esta = semanaDe(paraIso(new Date())); return Array.from({ length: PARA_TRAS + PARA_A_FRENTE }, (_, i) => { const v = somarDias(esta, (i - PARA_TRAS) * 7); const t = estadoDaSemana(e, v); return { v, t: v < esta && t !== 'publicada' ? '' : t } }) }, [e])
-  const nomes = useMemo(() => e.pessoas.filter((p) => p.ativo).map((p) => p.nome), [e.pessoas])
+  const nomes = useMemo(() => e.pessoas.filter(escolhivel).map((p) => p.nome), [e.pessoas])
   useEffect(() => { pedida = undefined }, [])
   useEffect(() => { setLugar(undefined); setCantico(undefined); setPiscar([]); saltar() }, [semana, aba]) // eslint-disable-line react-hooks/exhaustive-deps
   const mudarOnde = (s: string, a: Aba) => { void largarPaineis().then(() => setOnde({ semana: s, aba: a })) }
@@ -166,11 +167,11 @@ function Fazer() {
 
   const contas = x && contasDe(e, x), avisos = useMemo(() => (x ? verificarReuniao(e, x) : []), [e, x]), graves = avisos.filter((a) => a.nivel !== 'falta'), pesam = graves.filter((a) => !a.dia)
   const mudouDia = !!x?.publicado && !!q && (q.data !== x.publicado.data || q.hora !== x.publicado.hora)
-  const semSexo = e.pessoas.filter((p) => p.ativo && !sexoDe(p)), recusas = x ? recusasDe(e.aceites, x) : [], recados = x ? recadosDaReuniao(e, x, link) : []
+  const semSexo = e.pessoas.filter((p) => escolhivel(p) && !sexoDe(p)), recusas = x ? recusasDe(e.aceites, x) : [], recados = x ? recadosDaReuniao(e, x, link) : []
   const vagos = x ? postosDe(x).filter((p) => vazio(p.nome)) : [], porPropor = vagos.filter((p) => p.lado || !papelDe(p.parte.papel).aMao)
   const dono = donoDoCargo(e, DAS_DESIGNACOES)
   // O som, os microfones e os indicadores são só de quem estiver marcado. Sem ninguém marcado ficam vazios, e convém saber porquê.
-  const semGente = podePessoas ? DA_EQUIPA.filter((c) => (x ? x.partes.some((p) => papelDe(p.papel).cargo === c) : true) && !PAPEIS.some((p) => p.cargo === c && e.pessoas.some((y) => y.ativo && podeFazer(y, p.v)))) : []
+  const semGente = podePessoas ? DA_EQUIPA.filter((c) => (x ? x.partes.some((p) => papelDe(p.papel).cargo === c) : true) && !PAPEIS.some((p) => p.cargo === c && e.pessoas.some((y) => escolhivel(y) && podeFazer(y, p.v)))) : []
   const aFazer = x?.partes.find((p) => p.id === lugar?.parte), discurso = x && discursoDe(e, x.semana)
   /** O que falta tratar. No telemóvel fica por cima do programa, e por isso é curto. */
   const aTratar = <>

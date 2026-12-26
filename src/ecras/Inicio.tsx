@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { agrupar, deIso, DIAS, diasEntre, feriado, maiuscula, MESES, nomeMes, numeroDia, paraIso, quandoE, semRepetir } from '../dados/calendario'
+import { escolhivel } from '../dados/cargos'
 import { ausenteEm, textoNome, vazio, verificar } from '../dados/distribuir'
 import { aPreparar, daqui, dizerQuando, proximosEventos } from '../dados/eventos'
 import { mudar, useEstado } from '../dados/loja'
@@ -37,7 +38,7 @@ export function Inicio({ abrirMes }: { abrirMes: (chave: string) => void }) {
   const mes = e.meses[chave]
   const avisos = useMemo(() => verificar(e, chave), [e, chave])
   const faltas = avisos.filter((a) => a.nivel === 'falta').length, erros = avisos.filter((a) => a.nivel === 'erro')
-  const fora = e.pessoas.filter((p) => dirige(p) && p.ativo && Array.from({ length: 31 }, (_, i) => `${chave}-${String(i + 1).padStart(2, '0')}`).some((d) => ausenteEm(p, d)))
+  const fora = e.pessoas.filter((p) => dirige(p) && escolhivel(p) && Array.from({ length: 31 }, (_, i) => `${chave}-${String(i + 1).padStart(2, '0')}`).some((d) => ausenteEm(p, d)))
   const como = mes && situacao(mes)
   const mudancas = mes && como === 'mudado' ? diferencas(mes, e.pessoas).length : 0
   // O que correu mal num mês já entregue é mais urgente do que preparar o seguinte.

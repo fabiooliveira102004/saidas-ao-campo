@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { DIAS, DIAS_CURTOS, juntarPalavras, maiuscula, ORDEM_DIAS, paraIso } from '../dados/calendario'
+import { escolhivel } from '../dados/cargos'
 import { habitosDe } from '../dados/costume'
 import { noDia, PARTES, pode, porVaga, quandoPode, vagasComSaida, type Vaga } from '../dados/disponivel'
 import { mudar, useEstado } from '../dados/loja'
@@ -87,7 +88,7 @@ export function PelosProgramas({ pessoa, alterar }: { pessoa: Pessoa; alterar: (
 export function QuandoPodem({ fechar, abrir }: { fechar: () => void; abrir: (id: string) => void }) {
   const e = useEstado()
   const vagas = vagasComSaida(e, paraIso(new Date()))
-  const gente = e.pessoas.filter((p) => entra(p, SAIDAS) && p.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
+  const gente = e.pessoas.filter((p) => entra(p, SAIDAS) && escolhivel(p)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
   const ler = (c: string) => { const i = c.lastIndexOf('/'); return { p: e.pessoas.find((x) => x.id === c.slice(0, i))!, v: paraVaga(c.slice(i + 1)) } }
   // A última coluna são os feriados, que não dependem do dia da semana.
   const eFeriado = (c: string) => c.endsWith('/feriados'), feriados = e.feriados.some((f) => !f.ate || f.ate >= paraIso(new Date()))

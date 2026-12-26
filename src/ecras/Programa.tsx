@@ -3,6 +3,7 @@ import { dirige, entra, SAIDAS, soDeAlguns, ZOOM } from '../dados/participa'
 import { respostaDe } from '../dados/respostas'
 import { esquecerAusencias } from '../dados/servico'
 import { chaveMes, criarMes, deIso, DIAS, diasNoMes, dizerFeriado, feriado, inicioSemana, juntarPalavras, maiuscula, MESES, mesDe, nomeMes, novoId, numeroDia, ordenar, paraIso, parteDoDia, porSemanas, regerarMes, semRepetir, somarDias, somarMeses, tituloMes } from '../dados/calendario'
+import { escolhivel } from '../dados/cargos'
 import { distribuir, dizSemanas, largarDaApp, semanasDescanso, textoNome, vazio, verificar, type Aviso } from '../dados/distribuir'
 import { costumeDe, eventosDoMes, eventosEm, linhaDoEvento } from '../dados/eventos'
 import { pausaEm, tirarPausa } from '../dados/horario'
@@ -128,7 +129,7 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
   const total = mes.dias.filter((d) => !d.anulado).reduce((n, d) => n + d.saidas.reduce((k, s) => k + s.nomes.length, 0), 0)
   /** As que já passaram e ficaram em branco. Não são para resolver, mas também não se diz que estão todas. */
   const semNome = mes.dias.some((d) => !d.anulado && d.saidas.some((s) => s.nomes.some(vazio)))
-  const daApp = mes.dias.some((d) => !d.anulado && d.saidas.some((s) => s.nomes.some((n) => n.a))), dirigem = e.pessoas.filter((p) => p.ativo && dirige(p))
+  const daApp = mes.dias.some((d) => !d.anulado && d.saidas.some((s) => s.nomes.some((n) => n.a))), dirigem = e.pessoas.filter((p) => escolhivel(p) && dirige(p))
   /** Numa saída que já passou o que interessa é se a pessoa foi. Antes disso é quem vai. */
   const abrirNome = (lugar: Lugar) => {
     const d = mes.dias.find((x) => x.id === lugar.diaId), s = d?.saidas.find((x) => x.id === lugar.saidaId)

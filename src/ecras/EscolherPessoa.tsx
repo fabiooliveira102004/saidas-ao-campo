@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cargosADizer } from '../dados/cargos'
+import { cargosADizer, eInativo } from '../dados/cargos'
 import { mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
 import { entra } from '../dados/participa'
@@ -36,7 +36,7 @@ export function EscolherPessoa({ titulo, sub, ativas, varias, escolher, fechar, 
   const [procura, setProcura] = useState('')
   const comTeclado = useLargo(800)
   const p = simples(procura)
-  const lista = e.pessoas.filter((x) => !fora.includes(x.id) && simples(x.nome).includes(p)).sort((a, b) => Number(antes.includes(b.id)) - Number(antes.includes(a.id)) || Number(depois.includes(b.id)) - Number(depois.includes(a.id)) || (primeiro ? Number(entra(b, primeiro)) - Number(entra(a, primeiro)) : 0) || a.nome.localeCompare(b.nome, 'pt'))
+  const lista = e.pessoas.filter((x) => !fora.includes(x.id) && simples(x.nome).includes(p)).sort((a, b) => Number(antes.includes(b.id)) - Number(antes.includes(a.id)) || Number(eInativo(a)) - Number(eInativo(b)) || Number(depois.includes(b.id)) - Number(depois.includes(a.id)) || (primeiro ? Number(entra(b, primeiro)) - Number(entra(a, primeiro)) : 0) || a.nome.localeCompare(b.nome, 'pt'))
   const um = (id: string) => { escolher(id); if (!varias) fechar() }
   const criar = () => {
     const n = novaPessoa(procura.trim(), { entra: [] })

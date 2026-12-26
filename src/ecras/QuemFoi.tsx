@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { agrupar, deIso, DIAS, maiuscula, MESES, quandoE } from '../dados/calendario'
+import { escolhivel } from '../dados/cargos'
 import { impedimentoNoLugar, textoNome } from '../dados/distribuir'
 import { agoraMesmo, dizDia, dizerIda, emAberto, idaDe, ultimasIdas, type PorConfirmar, type Resultado } from '../dados/idas'
 import { mudar, useEstado } from '../dados/loja'
@@ -39,7 +40,7 @@ export function QuemFoi({ chave, lugar, fechar, emendar, naoFoi }: { chave: stri
     // Quem estava noutra saída à mesma hora não foi a esta. Aparece no fim, porque às vezes o programa é que mudou.
     const ocupados = new Set(mes.dias.filter((d) => d.data === dia.data && !d.anulado).flatMap((d) => d.saidas.filter((s) => s.hora === saida.hora).flatMap((s) => s.nomes.map((n) => n.d))))
     return e.pessoas.filter((p) => p.id !== nome?.d).map((p) => {
-      const vai = dirige(p) && p.ativo, porque = ocupados.has(p.id) ? 'Estava marcado para a mesma hora' : !vai ? 'Não costuma dirigir' : impedimentoNoLugar(e, p, dia, saida.hora, lugar.indice) ?? ''
+      const vai = dirige(p) && escolhivel(p), porque = ocupados.has(p.id) ? 'Estava marcado para a mesma hora' : !vai ? 'Não costuma dirigir' : impedimentoNoLugar(e, p, dia, saida.hora, lugar.indice) ?? ''
       return { p, porque, ordem: ocupados.has(p.id) ? 2 : !vai ? 3 : porque ? 1 : 0 }
     }).sort((a, b) => a.ordem - b.ordem || a.p.nome.localeCompare(b.p.nome, 'pt'))
   }, [e, mes, dia, saida, nome, lugar.indice])

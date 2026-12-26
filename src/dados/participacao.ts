@@ -1,4 +1,5 @@
 import { somarMeses } from './calendario'
+import { escolhivel } from './cargos'
 import { impedimentoNoLugar, ritmo, textoNome, usos, vazio, type Novo, type Uso } from './distribuir'
 import { quemFoi } from './idas'
 import { dirige } from './participa'
@@ -25,7 +26,7 @@ export interface Participacoes { linhas: Linha[]; de: string; ate: string; total
 export function participacaoNasSaidas(e: Estado, meses: number, hoje: string): Participacoes {
   const de = somarMeses(hoje.slice(0, 7), 1 - meses), chaves = Object.keys(e.meses).filter((k) => k >= de && e.meses[k].dias.length).sort()
   const dentro = Object.fromEntries(chaves.map((k) => [k, e.meses[k]])), mapa = usos(dentro)
-  const gente = e.pessoas.filter((p) => dirige(p) && p.ativo), cabe = new Map(gente.map((p) => [p.id, 0]))
+  const gente = e.pessoas.filter((p) => dirige(p) && escolhivel(p)), cabe = new Map(gente.map((p) => [p.id, 0]))
   let total = 0, outros = 0
   for (const k of chaves) {
     const noMes = new Map<string, number>()

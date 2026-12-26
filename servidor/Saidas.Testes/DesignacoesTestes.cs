@@ -117,6 +117,19 @@ public class DesignacoesTestes(Servidor s)
     }
 
     [Fact]
+    public async Task Quem_ficou_inativo_depois_de_publicar_ja_nao_entra_no_lugar_de_ninguem()
+    {
+        var (pai, ana) = await Comecar(s, Encontro(suplentes: ["um", "dois", "tres"]));
+        pai.Ate = 0;
+        var fichas = (await pai.Trocar())["novos"]!.AsArray().Where(x => (string)x!["tipo"]! == "pessoa").ToDictionary(x => (string)x!["id"]!, x => (long)x!["versao"]!);
+        await pai.Trocar(("pessoa", "um", fichas["um"], new { nome = "Um", ativo = true, cargos = new[] { "inativo" } }), ("pessoa", "dois", fichas["dois"], new { nome = "Dois", ativo = true, cargos = new[] { "nao-batizado", "inativo" } }));
+        Assert.True((bool)(await ana.Bem(Put, "/meu/designacao", Resposta(false)))["entrou"]!);
+        Assert.Equal("tres", (string)(await Reuniao(pai))["partes"]![0]!["quem"]!["d"]!);
+        // Estar inativo não se conta a quem só vê o programa.
+        Assert.DoesNotContain("inativo", (await ana.Bem(Get, "/meu")).ToJsonString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Duas_pessoas_que_nao_podem_ficar_juntas_nunca_sao_chamadas_uma_para_a_outra()
     {
         var pai = s.NovoAparelho();

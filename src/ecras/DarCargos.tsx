@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { cargosADizer, comPublicadores, corDoCargo, eNaoBatizado, NAO_BATIZADO, ordenarCargos, porAssunto, PUBLICADOR, temCargo, TIPOS_CARGO } from '../dados/cargos'
+import { cargosADizer, cargosDe, comPublicadores, corDoCargo, deSempre, INATIVO, NAO_BATIZADO, ordenarCargos, porAssunto, PUBLICADOR, temCargo, TIPOS_CARGO } from '../dados/cargos'
 import type { Cor } from '../dados/cores'
 import { trocarCargo } from '../dados/grupos'
 import { mudar, useEstado } from '../dados/loja'
@@ -13,7 +13,7 @@ import { Icone } from '../ui/Icone'
 
 type Marca = { t: 'cargo' | 'entra'; id: string }
 /** Os que quase toda a gente precisa. Os outros ficam a um toque. */
-const FREQUENTES = ['anciao', 'servo', 'pioneiro-regular', NAO_BATIZADO]
+const FREQUENTES = ['anciao', 'servo', 'pioneiro-regular', NAO_BATIZADO, INATIVO]
 
 /** Os cargos de uma pessoa. A nomeação e a situação vêm numa etiqueta, e as responsabilidades escritas a seguir, para se lerem bem quando são muitas. */
 export function EtiquetasCargos({ pessoa, sem, semPublicador }: { pessoa: Pessoa; /** O que já está dito à volta. */ sem?: string; /** Numa lista grande, dizê-lo em quase todas as linhas só enche. */ semPublicador?: boolean }) {
@@ -68,8 +68,8 @@ export function DarCargos({ fechar, lista }: { fechar: () => void; lista: () => 
         <Grupo rotulo="Ou aquilo em que entra"><div className="opcoes miudas" role="group" aria-label="Entra em">{entradas.map((x) => chip({ t: 'entra', id: x.id }, x.nome))}</div></Grupo>
       </div>
       <TocarEmQuem titulo={marca.t === 'cargo' ? nome : `Entra em ${nome}`} cor={cor(marca)} tem={(p) => tem(p.id, marca)} tocar={tocar}
-        so={cargo?.id === NAO_BATIZADO ? (p) => eNaoBatizado(p) || !cargosADizer(p, e.cargos).some((c) => c.tipo !== 'funcao' && c.id !== PUBLICADOR) : undefined}
-        nota={cargo?.id === NAO_BATIZADO ? 'Todos os outros são publicadores. Os anciãos, os servos e os pioneiros não aparecem aqui, porque já o são.' : undefined}
+        so={cargo && deSempre(cargo.id) ? (p) => !cargosDe(p, e.cargos).some((c) => c.tipo !== 'funcao' && !deSempre(c.id)) : undefined}
+        nota={cargo?.id === NAO_BATIZADO ? 'Todos os outros são publicadores. Os anciãos, os servos e os pioneiros não aparecem aqui, porque já o são.' : cargo?.id === INATIVO ? 'Continuam a ser publicadores, mas a app não os escolhe para nada. Os anciãos, os servos e os pioneiros não aparecem aqui.' : undefined}
         info={(p) => <EtiquetasCargos pessoa={p} />} />
     </Janela>
   )

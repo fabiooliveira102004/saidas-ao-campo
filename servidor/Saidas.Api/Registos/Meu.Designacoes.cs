@@ -78,7 +78,7 @@ internal static partial class Meu
 
     /// <summary>
     /// A primeira pessoa da lista que ainda serve. A lista foi feita ao publicar, e desde então alguém pode ter ficado
-    /// ausente, entrado noutra parte ou recebido uma indicação dos anciãos. Aqui conta sempre o que está guardado agora.
+    /// ausente ou inativo, entrado noutra parte ou recebido uma indicação dos anciãos. Aqui conta sempre o que está guardado agora.
     /// </summary>
     private static async Task<string?> QuemEntra(BaseDados bd, Eu eu, JsonObject encontro, JsonObject parte, int lado, string data, HashSet<string> recusaram)
     {
@@ -93,7 +93,7 @@ internal static partial class Meu
         var fichas = guardados.Where(x => x.Tipo == "pessoa").ToDictionary(x => x.Id, x => JsonNode.Parse(x.Dados!)!);
         var ausentes = guardados.Where(x => x.Tipo == "ausencia").Select(x => JsonNode.Parse(x.Dados!)!).Where(x => string.CompareOrdinal(Texto(x["de"]), data) <= 0 && string.CompareOrdinal(data, Texto(x["ate"]) is { Length: > 0 } ate ? ate : Texto(x["de"])) <= 0).Select(x => Texto(x["pessoa"])).ToHashSet();
         var limites = QueValem(guardados.Where(x => x.Tipo == "limite").Select(x => x.Dados!), data);
-        return lista.FirstOrDefault(q => fichas.TryGetValue(q, out var f) && !(f["ativo"] is JsonValue v && v.TryGetValue<bool>(out var ativo) && !ativo)
+        return lista.FirstOrDefault(q => fichas.TryGetValue(q, out var f) && !(f["ativo"] is JsonValue v && v.TryGetValue<bool>(out var ativo) && !ativo) && !Cargos(f).Contains("inativo")
             && !ocupados.Contains(q) && !recusaram.Contains(q) && !ausentes.Contains(q) && !limites.Any(l => Impede(l, papel, q, par)));
     }
 

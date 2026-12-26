@@ -1,4 +1,5 @@
 import regras from '../../acessos.json'
+import { escolhivel } from './cargos'
 import type { Pessoa, TipoReuniao } from './tipos'
 
 export type Seccao = 'abertura' | 'tesouros' | 'ministerio' | 'vida' | 'publico' | 'sentinela' | 'fecho' | 'equipa'
@@ -93,7 +94,7 @@ export function costumaFazer(p: Pessoa, papel: string, haDirigente = false): boo
 /** Falta dizer se é irmão ou irmã, e esta parte depende disso. */
 export const porDizerSexo = (p: Pessoa, papel: string) => ['irmaos', 'irmas'].includes(papelDe(papel).quem) && !sexoDe(p)
 export const podeFazer = (p: Pessoa, papel: string, haDirigente = false) => p.faz?.[papel] ?? costumaFazer(p, papel, haDirigente)
-export const haDirigente = (pessoas: Pessoa[]) => pessoas.some((p) => p.ativo && p.cargos.includes(DIRIGENTE))
+export const haDirigente = (pessoas: Pessoa[]) => pessoas.some((p) => escolhivel(p) && p.cargos.includes(DIRIGENTE))
 /** Liga ou desliga uma parte. Só se guarda o que é diferente do que o cargo já diz. */
 export function porFaz(p: Pessoa, papel: string, sim: boolean, dirigente = false) {
   const { [papel]: _, ...resto } = p.faz ?? {}

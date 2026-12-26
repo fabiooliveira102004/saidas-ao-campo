@@ -1,4 +1,5 @@
 import { deIso, DIAS, diasEntre, somarDias } from './calendario'
+import { parada } from './cargos'
 import { ausenteEm, semanasDescanso, vazio } from './distribuir'
 import { costumaFazer, eAjudante, haDirigente, junta, papelDe, papelDoLado, podeFazer, porDizerSexo, sexoDe } from './papeis'
 import { idDoAceite } from './leitores'
@@ -96,7 +97,7 @@ export function avaliar(c: Contexto, pessoa: Pessoa, parte: Designacao, lado: nu
   // As demonstrações são das irmãs. Quando se põe um irmão à mão, quem o acompanha é outro irmão.
   const faz = podeFazer(pessoa, papel, c.dirigente) || (!!parceiro && sexoDe(parceiro) === 'h' && pessoa.faz?.[papel] === undefined && costumaFazer(pessoa, 'leitura'))
   const ausente = ausenteEm(pessoa, data), limite = limiteQueImpede(e.limites, pessoa.id, papel, companhia, data)
-  const impedido = !pessoa.ativo ? 'Em pausa'
+  const impedido = parada(pessoa) ? parada(pessoa)
     : ausente ? 'Ausente neste dia'
       : noutroSitio ? `Já está ${noutroSitio.parte.onde ? `em ${noutroSitio.parte.onde}` : 'noutro sítio'} nesta reunião`
       : choca ? `Já tem ${papelDe(papelDoLado(choca.parte.papel, choca.lado)).t.toLocaleLowerCase('pt')} nesta reunião`

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { deIso, maiuscula, MESES, novoId, paraIso, semSaidaPor, somarDias } from '../dados/calendario'
+import { eInativo, parada } from '../dados/cargos'
 import { ausenteEm, dirigeEntre, textoNome } from '../dados/distribuir'
 import { mudar, useEstado } from '../dados/loja'
 import { PUBLICO } from '../dados/participa'
@@ -62,7 +63,7 @@ function EditarTurno({ id, fechar }: { id: string; fechar: () => void }) {
   const t = e.turnos.find((x) => x.id === id)
   if (!t) return null
   const alterar = (f: (t: Turno) => void, fusao = '') => mudar((x) => f(x.turnos.find((y) => y.id === id)!), fusao && id + fusao)
-  const naoPode = (p: string) => { const s = dirigeEntre(e, p, t.data, t.de, t.ate); return ausenteEm(e.pessoas.find((x) => x.id === p)!, t.data) ? 'Ausente neste dia' : s ? `Dirige a saída das ${s.hora}` : '' }
+  const naoPode = (p: string) => { const s = dirigeEntre(e, p, t.data, t.de, t.ate), x = e.pessoas.find((y) => y.id === p)!; return eInativo(x) ? parada(x)! : ausenteEm(x, t.data) ? 'Ausente neste dia' : s ? `Dirige a saída das ${s.hora}` : '' }
   const locais = [...new Set(e.turnos.map((x) => x.local).filter(Boolean))]
   return (
     <Janela titulo={maiuscula(dataLonga(t.data))} sub={`Das ${t.de} às ${t.ate}`} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => { x.turnos = x.turnos.filter((y) => y.id !== id) }); dizer('Turno tirado.', true); fechar() }}>Tirar</Botao>}>

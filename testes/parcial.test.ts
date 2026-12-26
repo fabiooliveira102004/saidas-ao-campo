@@ -240,7 +240,7 @@ describe('o que a revisão encontrou', () => {
           "textoPorAtribuir",
           "titulo",
         ],
-        "formato": 16,
+        "formato": 17,
         "listas": [
           "aceite",
           "cargo",

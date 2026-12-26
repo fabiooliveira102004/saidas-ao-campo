@@ -16,7 +16,7 @@ const lista = (tipo: TipoCargo, ...nomes: [string, string, Acesso[]?][]): Omit<C
 
 /** Os mais comuns. Dá para mudar o nome, tirar e juntar outros. */
 export const cargosPadrao = (): Cargo[] => [
-  ...lista('situacao', ['publicador', 'Publicador'], ['nao-batizado', 'Publicador não batizado'], ['pioneiro-auxiliar', 'Pioneiro auxiliar'], ['pioneiro-regular', 'Pioneiro regular'], ['pioneiro-especial', 'Pioneiro especial']),
+  ...lista('situacao', ['publicador', 'Publicador'], ['nao-batizado', 'Publicador não batizado'], ['pioneiro-auxiliar', 'Pioneiro auxiliar'], ['pioneiro-regular', 'Pioneiro regular'], ['pioneiro-especial', 'Pioneiro especial'], ['inativo', 'Inativo']),
   ...lista('nomeacao', ['anciao', 'Ancião'], ['servo', 'Servo ministerial']),
   ...lista('funcao',
     ['superintendente-servico', 'Superintendente de serviço', TODOS_ACESSOS], ['coordenador', 'Coordenador do corpo de anciãos', ['designacoes']], ['secretario', 'Secretário', ['pessoas']],
@@ -35,9 +35,20 @@ export const PUBLICADOR = 'publicador', NAO_BATIZADO = 'nao-batizado', PIONEIROS
 const SO_BATIZADOS = ['anciao', 'servo', ...PIONEIROS]
 export const eNaoBatizado = (p: Pessoa) => p.cargos.includes(NAO_BATIZADO) && !p.cargos.some((c) => SO_BATIZADOS.includes(c))
 export const deTodos = (id: string) => id === PUBLICADOR || id === NAO_BATIZADO
-export const temCargo = (p: Pessoa, id: string) => (id === PUBLICADOR ? !eNaoBatizado(p) : id === NAO_BATIZADO ? eNaoBatizado(p) : p.cargos.includes(id))
-/** Estes dois existem sempre, mesmo que alguém os tenha tirado da lista antes de isto ser assim. */
-export const comPublicadores = (cargos: Cargo[]): Cargo[] => { const faltam = [PUBLICADOR, NAO_BATIZADO].filter((id) => !cargos.some((c) => c.id === id)); return faltam.length ? [...cargosPadrao().filter((c) => faltam.includes(c.id)), ...cargos] : cargos }
+/**
+ * Quem está inativo continua a ser publicador, ou publicador não batizado. Fica na lista e no grupo, mas a app não o escolhe
+ * para nada. Quem é ancião, servo ou pioneiro nunca está inativo.
+ */
+export const INATIVO = 'inativo'
+export const eInativo = (p: Pessoa) => p.cargos.includes(INATIVO) && !p.cargos.some((c) => SO_BATIZADOS.includes(c))
+/** Os que a app precisa de conhecer. Não se tiram da lista. */
+export const deSempre = (id: string) => deTodos(id) || id === INATIVO
+/** Porque é que a app não escolhe esta pessoa para nada, seja em que dia for. */
+export const parada = (p: Pessoa): string | undefined => (eInativo(p) ? (p.sexo === 'm' ? 'Inativa' : 'Inativo') : p.ativo ? undefined : 'Em pausa')
+export const escolhivel = (p: Pessoa) => !parada(p)
+export const temCargo = (p: Pessoa, id: string) => (id === PUBLICADOR ? !eNaoBatizado(p) : id === NAO_BATIZADO ? eNaoBatizado(p) : id === INATIVO ? eInativo(p) : p.cargos.includes(id))
+/** Estes existem sempre, mesmo que alguém os tenha tirado da lista antes de isto ser assim. */
+export const comPublicadores = (cargos: Cargo[]): Cargo[] => { const faltam = [PUBLICADOR, NAO_BATIZADO, INATIVO].filter((id) => !cargos.some((c) => c.id === id)); return faltam.length ? [...cargosPadrao().filter((c) => faltam.includes(c.id)), ...cargos] : cargos }
 
 /** Um cargo dos de sempre. Se esta congregação ainda não o tiver na lista, junta-o. */
 export function terCargo(e: Estado, id: string): Cargo {
@@ -49,7 +60,7 @@ export function terCargo(e: Estado, id: string): Cargo {
 }
 
 const COR_DE_COSTUME: Record<string, Cor> = {
-  anciao: 'roxo', servo: 'azul', publicador: 'verde', 'nao-batizado': 'amarelo', 'pioneiro-auxiliar': 'turquesa', 'pioneiro-regular': 'laranja', 'pioneiro-especial': 'vermelho',
+  anciao: 'roxo', servo: 'azul', publicador: 'verde', 'nao-batizado': 'amarelo', inativo: 'cinza', 'pioneiro-auxiliar': 'turquesa', 'pioneiro-regular': 'laranja', 'pioneiro-especial': 'vermelho',
   'superintendente-servico': 'indigo', coordenador: 'roxo', secretario: 'rosa', 'superintendente-grupo': 'laranja', 'ajudante-grupo': 'amarelo',
   som: 'indigo', palco: 'roxo', microfones: 'turquesa', indicador: 'laranja',
 }
@@ -68,7 +79,7 @@ export function porAssunto(cargos: Cargo[]): { t: string; cargos: Cargo[] }[] {
   return [...com, { t: 'Outras', cargos: outras }].filter((a) => a.cargos.length)
 }
 
-const PLURAL: Record<string, string> = { anciao: 'Anciãos', servo: 'Servos ministeriais', publicador: 'Publicadores', 'nao-batizado': 'Publicadores não batizados', 'pioneiro-auxiliar': 'Pioneiros auxiliares', 'pioneiro-regular': 'Pioneiros regulares', 'pioneiro-especial': 'Pioneiros especiais' }
+const PLURAL: Record<string, string> = { anciao: 'Anciãos', servo: 'Servos ministeriais', publicador: 'Publicadores', 'nao-batizado': 'Publicadores não batizados', 'pioneiro-auxiliar': 'Pioneiros auxiliares', 'pioneiro-regular': 'Pioneiros regulares', 'pioneiro-especial': 'Pioneiros especiais', inativo: 'Inativos' }
 /** O título de uma lista de pessoas com este cargo. Se lhe mudaram o nome, fica o nome que escolheram. */
 export const pluralDoCargo = (c: Cargo) => (cargosPadrao().some((p) => p.id === c.id && p.nome === c.nome) ? PLURAL[c.id] : undefined) ?? c.nome
 /** O cargo por que se conhece a pessoa. A nomeação, ou ser pioneiro, e só se não houver mais nada é que é publicador. */
@@ -77,8 +88,8 @@ export const cargoPrincipal = (p: Pessoa, cargos: Cargo[]) => { const l = cargos
 const ORDEM_TIPO: Record<TipoCargo, number> = { nomeacao: 0, situacao: 1, funcao: 2 }
 export const ordenarCargos = (l: Cargo[]) => [...l].sort((a, b) => ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo] || a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt'))
 export const cargosDe = (p: Pessoa, cargos: Cargo[]) => ordenarCargos(comPublicadores(cargos).filter((c) => temCargo(p, c.id)))
-/** Para escrever numa linha. De um ancião ou de um pioneiro já se sabe que é publicador. */
-export const cargosADizer = (p: Pessoa, cargos: Cargo[]) => { const l = cargosDe(p, cargos); return l.some((c) => c.tipo !== 'funcao' && !deTodos(c.id)) ? l.filter((c) => c.id !== PUBLICADOR) : l }
+/** Para escrever numa linha. De um ancião ou de um pioneiro já se sabe que é publicador, de quem está inativo não. */
+export const cargosADizer = (p: Pessoa, cargos: Cargo[]) => { const l = cargosDe(p, cargos); return l.some((c) => c.tipo !== 'funcao' && !deSempre(c.id)) ? l.filter((c) => c.id !== PUBLICADOR) : l }
 
 /** O que os cargos da pessoa sugerem. Nunca é dado sozinho, aparece já marcado para quem cria a conta confirmar. */
 export const acessoSugerido = (p: Pessoa, cargos: Cargo[]): Acesso[] => {
@@ -87,22 +98,28 @@ export const acessoSugerido = (p: Pessoa, cargos: Cargo[]): Acesso[] => {
 }
 
 export function alternarCargo(p: Pessoa, cargo: Cargo, cargos: Cargo[]) {
-  const tipo = (id: string) => cargos.find((x) => x.id === id)?.tipo
+  const tipo = (id: string) => cargos.find((x) => x.id === id)?.tipo, deAtivos = (id: string) => !deSempre(id) && (tipo(id) === 'nomeacao' || tipo(id) === 'situacao')
+  if (cargo.id === INATIVO) {
+    const fica = !eInativo(p)
+    p.cargos = p.cargos.filter((c) => c !== INATIVO && !(fica && deAtivos(c)))
+    if (fica) p.cargos.push(INATIVO)
+    return
+  }
   if (deTodos(cargo.id)) {
     // Um não batizado não tem nomeação nem é pioneiro. Tirar-lhe isto é o mesmo que dizer que é publicador.
     const fica = cargo.id === NAO_BATIZADO && !eNaoBatizado(p)
-    p.cargos = p.cargos.filter((c) => !deTodos(c) && !(fica && (tipo(c) === 'nomeacao' || tipo(c) === 'situacao')))
+    p.cargos = p.cargos.filter((c) => !deTodos(c) && !(fica && deAtivos(c)))
     if (fica) p.cargos.push(NAO_BATIZADO)
     return
   }
   if (p.cargos.includes(cargo.id)) { p.cargos = p.cargos.filter((c) => c !== cargo.id); return }
-  // Quem passa a ter uma nomeação ou a ser pioneiro fica logo publicador.
-  const outros = cargo.tipo === 'funcao' ? p.cargos : p.cargos.filter((c) => !deTodos(c) && tipo(c) !== cargo.tipo)
+  // Quem passa a ter uma nomeação ou a ser pioneiro fica logo publicador, e deixa de estar inativo.
+  const outros = cargo.tipo === 'funcao' ? p.cargos : p.cargos.filter((c) => !deSempre(c) && tipo(c) !== cargo.tipo)
   p.cargos = [...outros, cargo.id]
 }
 
 export const tirarCargo = (e: Estado, id: string) => {
-  if (deTodos(id)) return
+  if (deSempre(id)) return
   e.cargos = e.cargos.filter((c) => c.id !== id)
   for (const p of e.pessoas) p.cargos = p.cargos.filter((c) => c !== id)
   for (const t of e.tarefas) if (t.cargo === id) delete t.cargo

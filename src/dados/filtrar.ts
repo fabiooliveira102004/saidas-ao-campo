@@ -1,4 +1,4 @@
-import { corDoCargo, comPublicadores, deTodos, ordenarCargos, PIONEIROS, pluralDoCargo, temCargo } from './cargos'
+import { corDoCargo, comPublicadores, deSempre, deTodos, INATIVO, ordenarCargos, PIONEIROS, pluralDoCargo, temCargo } from './cargos'
 import type { Cor } from './cores'
 import { corDoGrupo, grupoDe, gruposPorOrdem } from './grupos'
 import { simples } from './nomes'
@@ -44,8 +44,9 @@ export function linhas(e: Estado, achadas: Pessoa[], filtro: Filtro, hoje: strin
     { f: 'quem', t: 'Cargo', sempre: true, escolhas: [
       ...cargos.filter((c) => c.tipo === 'nomeacao').map(cargo),
       { id: TODOS_PIONEIROS, t: 'Pioneiros', cor: 'laranja' },
-      ...cargos.filter((c) => c.tipo === 'situacao' && !deTodos(c.id) && !PIONEIROS.includes(c.id)).map(cargo),
+      ...cargos.filter((c) => c.tipo === 'situacao' && !deSempre(c.id) && !PIONEIROS.includes(c.id)).map(cargo),
       ...cargos.filter((c) => deTodos(c.id)).map(cargo),
+      ...cargos.filter((c) => c.id === INATIVO).map(cargo),
     ] },
     { f: 'grupo', t: 'Grupo', sempre: true, escolhas: [...grupos.map((g) => ({ id: g.id, t: curtos ? g.nome.split(' ')[1] : g.nome, nome: g.nome, cor: corDoGrupo(e, g.id) })), ...(grupos.length ? [{ id: SEM_GRUPO, t: 'Sem grupo', cor: 'cinza' as Cor }] : [])] },
     { f: 'entra', t: 'Entra em', escolhas: participacoes(e).map((x) => ({ id: x.id, t: x.nome })) },

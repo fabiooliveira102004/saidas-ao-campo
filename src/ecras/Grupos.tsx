@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cargoPrincipal, corDoCargo, PUBLICADOR } from '../dados/cargos'
+import { cargoPrincipal, corDoCargo, escolhivel, PUBLICADOR } from '../dados/cargos'
 import { deIso, DIAS, diasEntre, juntarPalavras, maiuscula, MESES, novoId, paraIso } from '../dados/calendario'
 import { acabarGrupo, corDoGrupo, darPapel, grupoDe, gruposPorOrdem, mudarDeGrupo, PAPEIS, papelDe, pessoasDoGrupo, semGrupo, type Papel } from '../dados/grupos'
 import { casaDoGrupo, casas, porGrupoEm } from '../dados/horario'
@@ -28,7 +28,7 @@ function Gente({ lista, abrir, papel }: { lista: Pessoa[]; abrir?: (id: string) 
       {lista.map((p) => {
         const [primeiro, ...resto] = p.nome.split(' '), c = cargoPrincipal(p, e.cargos), x = papel ? papelDe(e, p.id)?.papel.curto : undefined
         const dentro = <><span><b>{primeiro || 'Sem nome'}</b>{resto.length > 0 && ` ${resto.join(' ')}`}</span>{x ? <small>{x}</small> : c && c.id !== PUBLICADOR && <small data-cor={corDoCargo(c)}>{c.nome}</small>}</>
-        return <li key={p.id} className={p.ativo ? '' : 'pausa'}>{abrir ? <button type="button" onClick={() => abrir(p.id)}>{dentro}</button> : <div>{dentro}</div>}</li>
+        return <li key={p.id} className={escolhivel(p) ? '' : 'pausa'}>{abrir ? <button type="button" onClick={() => abrir(p.id)}>{dentro}</button> : <div>{dentro}</div>}</li>
       })}
     </ul>
   )

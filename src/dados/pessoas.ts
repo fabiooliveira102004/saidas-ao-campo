@@ -1,6 +1,6 @@
 import { SAIDAS } from './participa'
 import { novoId, paraIso, somarDias } from './calendario'
-import { eNaoBatizado, NAO_BATIZADO } from './cargos'
+import { eInativo, eNaoBatizado, INATIVO, NAO_BATIZADO } from './cargos'
 import { acertarCasamentos, juntarCasamentos } from './casamento'
 import { reconhecer, simples } from './nomes'
 import { porNome, postosDe } from './reunioes'
@@ -75,9 +75,11 @@ export function juntarPessoas(e: Estado, fica: string, sai: string) {
   if (!a || !b || a === b) return
   trocarNomes(e, (n) => (n.d === sai ? { ...n, d: fica } : n))
   const unico = new Set(e.cargos.filter((c) => c.tipo !== 'funcao').map((c) => c.id))
+  // Estar inativo não ocupa o lugar de ser pioneiro nem de ser não batizado, por isso não entra nestas contas.
   const tipoDe = (id: string) => e.cargos.find((c) => c.id === id)?.tipo
-  a.cargos = [...a.cargos, ...b.cargos.filter((c) => !a.cargos.includes(c) && !(unico.has(c) && a.cargos.some((x) => tipoDe(x) === tipoDe(c))))]
+  a.cargos = [...a.cargos, ...b.cargos.filter((c) => !a.cargos.includes(c) && !(unico.has(c) && c !== INATIVO && a.cargos.some((x) => x !== INATIVO && tipoDe(x) === tipoDe(c))))]
   if (!eNaoBatizado(a)) a.cargos = a.cargos.filter((c) => c !== NAO_BATIZADO)
+  if (!eInativo(a)) a.cargos = a.cargos.filter((c) => c !== INATIVO)
   a.ausencias = [...a.ausencias, ...b.ausencias]
   a.entra = [...new Set([...a.entra, ...b.entra])]
   a.grupo ??= b.grupo
