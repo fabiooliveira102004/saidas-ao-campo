@@ -16,7 +16,7 @@ const lista = (tipo: TipoCargo, ...nomes: [string, string, Acesso[]?][]): Omit<C
 
 /** Os mais comuns. Dá para mudar o nome, tirar e juntar outros. */
 export const cargosPadrao = (): Cargo[] => [
-  ...lista('situacao', ['publicador', 'Publicador'], ['nao-batizado', 'Publicador não batizado'], ['pioneiro-auxiliar', 'Pioneiro auxiliar'], ['pioneiro-regular', 'Pioneiro regular'], ['pioneiro-especial', 'Pioneiro especial'], ['inativo', 'Inativo']),
+  ...lista('situacao', ['publicador', 'Publicador'], ['nao-batizado', 'Publicador não batizado'], ['pioneiro-auxiliar', 'Pioneiro auxiliar'], ['pioneiro-regular', 'Pioneiro regular'], ['pioneiro-especial', 'Pioneiro especial'], ['inativo', 'Publicador inativo']),
   ...lista('nomeacao', ['anciao', 'Ancião'], ['servo', 'Servo ministerial']),
   ...lista('funcao',
     ['superintendente-servico', 'Superintendente de serviço', TODOS_ACESSOS], ['coordenador', 'Coordenador do corpo de anciãos', ['designacoes']], ['secretario', 'Secretário', ['pessoas']],
@@ -28,25 +28,24 @@ export const cargosPadrao = (): Cargo[] => [
 ].map((c, i) => ({ ...c, ordem: i }))
 
 /**
- * Toda a gente é publicador, ou publicador não batizado. Não se escreve nem se escolhe quem é publicador. É quem não estiver
- * marcado como não batizado, e quem é ancião, servo ou pioneiro é sempre batizado, diga a ficha o que disser.
+ * Toda a gente é publicador, publicador não batizado ou publicador inativo. Não se escreve quem é publicador. É quem não
+ * estiver marcado como outra coisa, e quem é ancião, servo ou pioneiro é sempre publicador, diga a ficha o que disser.
  */
-export const PUBLICADOR = 'publicador', NAO_BATIZADO = 'nao-batizado', PIONEIROS = ['pioneiro-auxiliar', 'pioneiro-regular', 'pioneiro-especial']
+export const PUBLICADOR = 'publicador', NAO_BATIZADO = 'nao-batizado', INATIVO = 'inativo', PIONEIROS = ['pioneiro-auxiliar', 'pioneiro-regular', 'pioneiro-especial']
 const SO_BATIZADOS = ['anciao', 'servo', ...PIONEIROS]
-export const eNaoBatizado = (p: Pessoa) => p.cargos.includes(NAO_BATIZADO) && !p.cargos.some((c) => SO_BATIZADOS.includes(c))
+export const eNaoBatizado = (p: Pessoa) => p.cargos.includes(NAO_BATIZADO) && !p.cargos.includes(INATIVO) && !p.cargos.some((c) => SO_BATIZADOS.includes(c))
 export const deTodos = (id: string) => id === PUBLICADOR || id === NAO_BATIZADO
 /**
- * Quem está inativo continua a ser publicador, ou publicador não batizado. Fica na lista e no grupo, mas a app não o escolhe
- * para nada. Quem é ancião, servo ou pioneiro nunca está inativo.
+ * Quem está inativo fica na lista e no grupo, mas não tem mais nenhum cargo e a app não o escolhe para nada. Dar-lhe um
+ * cargo é o mesmo que dizer que voltou.
  */
-export const INATIVO = 'inativo'
 export const eInativo = (p: Pessoa) => p.cargos.includes(INATIVO) && !p.cargos.some((c) => SO_BATIZADOS.includes(c))
 /** Os que a app precisa de conhecer. Não se tiram da lista. */
 export const deSempre = (id: string) => deTodos(id) || id === INATIVO
 /** Porque é que a app não escolhe esta pessoa para nada, seja em que dia for. */
-export const parada = (p: Pessoa): string | undefined => (eInativo(p) ? (p.sexo === 'm' ? 'Inativa' : 'Inativo') : p.ativo ? undefined : 'Em pausa')
+export const parada = (p: Pessoa): string | undefined => (eInativo(p) ? 'Publicador inativo' : p.ativo ? undefined : 'Em pausa')
 export const escolhivel = (p: Pessoa) => !parada(p)
-export const temCargo = (p: Pessoa, id: string) => (id === PUBLICADOR ? !eNaoBatizado(p) : id === NAO_BATIZADO ? eNaoBatizado(p) : id === INATIVO ? eInativo(p) : p.cargos.includes(id))
+export const temCargo = (p: Pessoa, id: string) => (id === INATIVO || eInativo(p) ? id === INATIVO && eInativo(p) : id === PUBLICADOR ? !eNaoBatizado(p) : id === NAO_BATIZADO ? eNaoBatizado(p) : p.cargos.includes(id))
 /** Estes existem sempre, mesmo que alguém os tenha tirado da lista antes de isto ser assim. */
 export const comPublicadores = (cargos: Cargo[]): Cargo[] => { const faltam = [PUBLICADOR, NAO_BATIZADO, INATIVO].filter((id) => !cargos.some((c) => c.id === id)); return faltam.length ? [...cargosPadrao().filter((c) => faltam.includes(c.id)), ...cargos] : cargos }
 
@@ -79,7 +78,7 @@ export function porAssunto(cargos: Cargo[]): { t: string; cargos: Cargo[] }[] {
   return [...com, { t: 'Outras', cargos: outras }].filter((a) => a.cargos.length)
 }
 
-const PLURAL: Record<string, string> = { anciao: 'Anciãos', servo: 'Servos ministeriais', publicador: 'Publicadores', 'nao-batizado': 'Publicadores não batizados', 'pioneiro-auxiliar': 'Pioneiros auxiliares', 'pioneiro-regular': 'Pioneiros regulares', 'pioneiro-especial': 'Pioneiros especiais', inativo: 'Inativos' }
+const PLURAL: Record<string, string> = { anciao: 'Anciãos', servo: 'Servos ministeriais', publicador: 'Publicadores', 'nao-batizado': 'Publicadores não batizados', 'pioneiro-auxiliar': 'Pioneiros auxiliares', 'pioneiro-regular': 'Pioneiros regulares', 'pioneiro-especial': 'Pioneiros especiais', inativo: 'Publicadores inativos' }
 /** O título de uma lista de pessoas com este cargo. Se lhe mudaram o nome, fica o nome que escolheram. */
 export const pluralDoCargo = (c: Cargo) => (cargosPadrao().some((p) => p.id === c.id && p.nome === c.nome) ? PLURAL[c.id] : undefined) ?? c.nome
 /** O cargo por que se conhece a pessoa. A nomeação, ou ser pioneiro, e só se não houver mais nada é que é publicador. */
@@ -88,7 +87,7 @@ export const cargoPrincipal = (p: Pessoa, cargos: Cargo[]) => { const l = cargos
 const ORDEM_TIPO: Record<TipoCargo, number> = { nomeacao: 0, situacao: 1, funcao: 2 }
 export const ordenarCargos = (l: Cargo[]) => [...l].sort((a, b) => ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo] || a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt'))
 export const cargosDe = (p: Pessoa, cargos: Cargo[]) => ordenarCargos(comPublicadores(cargos).filter((c) => temCargo(p, c.id)))
-/** Para escrever numa linha. De um ancião ou de um pioneiro já se sabe que é publicador, de quem está inativo não. */
+/** Para escrever numa linha. De um ancião ou de um pioneiro já se sabe que é publicador. */
 export const cargosADizer = (p: Pessoa, cargos: Cargo[]) => { const l = cargosDe(p, cargos); return l.some((c) => c.tipo !== 'funcao' && !deSempre(c.id)) ? l.filter((c) => c.id !== PUBLICADOR) : l }
 
 /** O que os cargos da pessoa sugerem. Nunca é dado sozinho, aparece já marcado para quem cria a conta confirmar. */
@@ -99,22 +98,17 @@ export const acessoSugerido = (p: Pessoa, cargos: Cargo[]): Acesso[] => {
 
 export function alternarCargo(p: Pessoa, cargo: Cargo, cargos: Cargo[]) {
   const tipo = (id: string) => cargos.find((x) => x.id === id)?.tipo, deAtivos = (id: string) => !deSempre(id) && (tipo(id) === 'nomeacao' || tipo(id) === 'situacao')
-  if (cargo.id === INATIVO) {
-    const fica = !eInativo(p)
-    p.cargos = p.cargos.filter((c) => c !== INATIVO && !(fica && deAtivos(c)))
-    if (fica) p.cargos.push(INATIVO)
-    return
-  }
+  if (cargo.id === INATIVO) { p.cargos = eInativo(p) ? [] : [INATIVO]; return }
   if (deTodos(cargo.id)) {
     // Um não batizado não tem nomeação nem é pioneiro. Tirar-lhe isto é o mesmo que dizer que é publicador.
     const fica = cargo.id === NAO_BATIZADO && !eNaoBatizado(p)
-    p.cargos = p.cargos.filter((c) => !deTodos(c) && !(fica && deAtivos(c)))
+    p.cargos = p.cargos.filter((c) => !deSempre(c) && !(fica && deAtivos(c)))
     if (fica) p.cargos.push(NAO_BATIZADO)
     return
   }
   if (p.cargos.includes(cargo.id)) { p.cargos = p.cargos.filter((c) => c !== cargo.id); return }
-  // Quem passa a ter uma nomeação ou a ser pioneiro fica logo publicador, e deixa de estar inativo.
-  const outros = cargo.tipo === 'funcao' ? p.cargos : p.cargos.filter((c) => !deSempre(c) && tipo(c) !== cargo.tipo)
+  // Quem passa a ter uma nomeação ou a ser pioneiro fica logo publicador. Com qualquer cargo deixa de estar inativo.
+  const outros = cargo.tipo === 'funcao' ? p.cargos.filter((c) => c !== INATIVO) : p.cargos.filter((c) => !deSempre(c) && tipo(c) !== cargo.tipo)
   p.cargos = [...outros, cargo.id]
 }
 

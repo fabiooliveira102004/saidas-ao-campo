@@ -6,7 +6,7 @@ import { mudar, useEstado } from '../dados/loja'
 import { diferencas, tituloDia } from '../dados/publicar'
 import type { Mes } from '../dados/tipos'
 import { podePartilharTexto, partilharTexto } from '../folha/exportar'
-import { Botao, dizer, Janela } from '../ui/base'
+import { avisar, Botao, dizer, Janela } from '../ui/base'
 
 export function Mudancas({ chave, fechar, publicar }: { chave: string; fechar: () => void; publicar: () => void }) {
   const e = useEstado()
@@ -18,7 +18,7 @@ export function Mudancas({ chave, fechar, publicar }: { chave: string; fechar: (
       {!l.length && <p className="nada">Só mudaram pormenores, como uma nota.</p>}
       <div className="botoes">
         {podePartilharTexto() && <Botao icone="enviar" onClick={() => partilharTexto(texto)}>Enviar só as mudanças</Botao>}
-        <Botao icone="copiar" onClick={() => navigator.clipboard.writeText(texto).then(() => dizer('Mudanças copiadas.'), () => dizer('Não deu para copiar.'))}>Copiar</Botao>
+        <Botao icone="copiar" onClick={() => navigator.clipboard.writeText(texto).then(() => dizer('Mudanças copiadas.'), () => avisar('Não deu para copiar.'))}>Copiar</Botao>
       </div>
     </Janela>
   )

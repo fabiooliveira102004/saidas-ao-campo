@@ -5,7 +5,7 @@ import { estadoAtual, mudar, useEstado } from '../dados/loja'
 import { ANTES, nuvemAtual, podeTudo, useNuvem } from '../dados/nuvem'
 import { abrirCopia } from '../dados/pessoas'
 import { guardar } from '../folha/exportar'
-import { Botao, dizer, EscolherFicheiro } from '../ui/base'
+import { avisar, Botao, dizer, EscolherFicheiro } from '../ui/base'
 
 const simples = (t: string) => t.trim().toLocaleLowerCase('pt')
 
@@ -16,7 +16,7 @@ export async function abrirFicheiro(f: File): Promise<string | undefined> {
     if (bytes[0] === 0x25 && bytes[1] === 0x50) {
       const { lerPdf } = await import('../folha/pdf')
       const lido = await lerPdf(bytes)
-      if (!lido) { dizer('Este PDF não foi feito por esta app. Para trazer programas antigos vai a Programas antigos.'); return }
+      if (!lido) { avisar('Este PDF não foi feito por esta app. Para trazer programas antigos vai a Programas antigos.'); return }
       const primeira = !estadoAtual().regras.length && !Object.keys(estadoAtual().meses).length
       mudar((x) => {
         if (primeira) x.folha = lido.folha
@@ -27,7 +27,7 @@ export async function abrirFicheiro(f: File): Promise<string | undefined> {
       dizer(`${tituloMes(lido.mes.chave)} aberto do PDF.`, true)
       return lido.mes.chave
     }
-    if (!podeTudo()) { dizer('Uma cópia troca tudo. Só a pode abrir quem tem todos os acessos.'); return }
+    if (!podeTudo()) { avisar('Uma cópia troca tudo. Só a pode abrir quem tem todos os acessos.'); return }
     const novo = lerEstado(JSON.parse(new TextDecoder().decode(bytes)))
     const n = nuvemAtual()
     mudar((x) => abrirCopia(x, novo, n.ligacao === 'dentro' ? [...new Set([...n.comConta, n.sessao!.eu!.pessoa])] : []))
@@ -35,7 +35,7 @@ export async function abrirFicheiro(f: File): Promise<string | undefined> {
     return Object.keys(novo.meses).sort().at(-1)
   } catch (x) {
     console.error(x)
-    dizer('Não deu para abrir este ficheiro. Escolhe uma cópia ou um PDF feito por esta app.')
+    avisar('Não deu para abrir este ficheiro. Escolhe uma cópia ou um PDF feito por esta app.')
   }
 }
 

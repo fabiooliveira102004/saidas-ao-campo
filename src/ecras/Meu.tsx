@@ -15,7 +15,7 @@ import { deixarDeVer, type VerComo } from '../dados/ver-como'
 import type { Ausencia, Estado } from '../dados/tipos'
 import { guardar, pdfDoMes } from '../folha/exportar'
 import { Folha } from '../folha/Folha'
-import { Botao, dizer, Recado } from '../ui/base'
+import { avisar, Botao, dizer, Recado } from '../ui/base'
 import { eZoom } from '../dados/zoom'
 import { LogoZoom, VerFotos } from '../ui/Fotos'
 import { Icone } from '../ui/Icone'
@@ -58,7 +58,7 @@ function OsTeusLembretes({ meu, ler }: { meu: OMeu; ler: () => Promise<void> }) 
   const l = tarefasDoMes({ ...estadoVazio(), tarefas }, este, hoje).filter((t) => !t.feita && (t.atrasada || diasEntre(hoje, t.data) <= 7))
   const feito = async (id: string, data: string) => {
     setAEnviar(id)
-    try { await pedir('PUT', '/meu/lembrete', { id, mes: data.slice(0, 7) }); await ler(); dizer('Feito.') } catch (x) { dizer((x as Error).message) } finally { setAEnviar('') }
+    try { await pedir('PUT', '/meu/lembrete', { id, mes: data.slice(0, 7) }); await ler(); dizer('Feito.') } catch (x) { avisar((x as Error).message) } finally { setAEnviar('') }
   }
   return l.length ? (
     <section>
@@ -103,7 +103,7 @@ function QuandoFora({ meu, ler }: { meu: OMeu; ler: () => Promise<void> }) {
       <h2>Quando vais estar fora</h2>
       <p className="nada">Nestes dias não te escolhem. Não é preciso dizer porquê.</p>
       <Ausencias lista={ausencias} mudar={(f) => { const l = structuredClone(ausencias); f(l); if (!fora) setEram(meu.ausencias); setFora(l) }} />
-      {fora && <Botao tipo="forte" onClick={async () => { try { await pedir('PUT', '/meu/ausencias', mudancasDeAusencias(eram, fora)); await ler(); setFora(undefined); dizer('Datas guardadas.') } catch (x) { dizer((x as Error).message) } }}>Guardar as datas</Botao>}
+      {fora && <Botao tipo="forte" onClick={async () => { try { await pedir('PUT', '/meu/ausencias', mudancasDeAusencias(eram, fora)); await ler(); setFora(undefined); dizer('Datas guardadas.') } catch (x) { avisar((x as Error).message) } }}>Guardar as datas</Botao>}
     </section>
   )
 }
@@ -140,7 +140,7 @@ function ProgramaDoMes({ meu }: { meu: OMeu }) {
               {sitios(ver).length > 0 && <div className="sitios"><h3>Onde fica</h3><ul>{sitios(ver).map((l) => <li key={l.nome}>{l.fotos.length > 0 && <div className="rolo">{l.fotos.map((f, i) => <button type="button" key={f} aria-label={`Ver em grande, ${l.nome}, fotografia ${i + 1}`} onClick={() => setVerFotos({ nome: l.nome, fotos: l.fotos, inicio: i })}><img src={f} loading="lazy" alt="" onError={(ev) => { ev.currentTarget.parentElement!.hidden = true }} /></button>)}</div>}<div>{eZoom(l.nome) && <LogoZoom />}<strong>{l.nome}</strong>{l.mapa && <a className="abrir-mapa" href={l.mapa} target="_blank" rel="noopener noreferrer"><Icone n={eZoom(l.nome) ? 'sair' : 'mapa'} t={18} />{eZoom(l.nome) ? 'Entrar' : 'Ver no mapa'}</a>}</div></li>)}</ul></div>}
               {verFotos && <VerFotos {...verFotos} fechar={() => setVerFotos(undefined)} />}
               <div className="mesa" aria-label={tituloMes(ver)}><Folha concelho={meu.concelho ?? undefined} eventos={estado.eventos} mes={estado.meses[ver]} pessoas={estado.pessoas} cfg={estado.folha} /></div>
-              <Botao icone="guardar" onClick={() => pdfDoMes({ ...estado, opcoes: { feriado: meu.concelho ?? undefined } }, ver).then(guardar, () => dizer('Não deu para criar o PDF.'))}>Guardar em PDF</Botao>
+              <Botao icone="guardar" onClick={() => pdfDoMes({ ...estado, opcoes: { feriado: meu.concelho ?? undefined } }, ver).then(guardar, () => avisar('Não deu para criar o PDF.'))}>Guardar em PDF</Botao>
             </>
           ) : <p className="nada">Ainda não há nenhum programa publicado.</p>}
         </section>

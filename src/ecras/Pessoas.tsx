@@ -6,17 +6,17 @@ import { arrumar, marcar, paraLigar, paraWhatsApp, temWhatsApp } from '../dados/
 import type { Cor } from '../dados/cores'
 import { quandoPode } from '../dados/disponivel'
 import { dizFiltro, filtrar, linhas, procurar, type Faceta, type Filtro, type Linha } from '../dados/filtrar'
-import { corDoGrupo, grupoDe, gruposPorOrdem, mudarDeGrupo, papelDe, trocarCargo } from '../dados/grupos'
+import { corDoGrupo, grupoDe, gruposPorOrdem, mudarDeGrupo, papelDe } from '../dados/grupos'
 import { comQuem } from '../dados/casamento'
 import { usos } from '../dados/distribuir'
 import { estadoAtual, mudar, semVolta, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
 import { vezesNoZoom } from '../dados/zoom'
 import { juntarPessoas, mesmoNome, novaPessoa, parecida, quantosPorVir, tirarPessoa } from '../dados/pessoas'
-import { DA_EQUIPA, sexoDe } from '../dados/papeis'
+import { DA_EQUIPA } from '../dados/papeis'
 import { alternarEntra, dirige, entra, participacoes, SAIDAS, ZOOM } from '../dados/participa'
 import type { Cargo, Pessoa, TipoCargo } from '../dados/tipos'
-import { Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Interruptor, Janela, Opcoes, Secao, useLargo } from '../ui/base'
+import { avisar, Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Interruptor, Janela, Opcoes, Secao, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { Cargos } from './Cargos'
 import { casadoOuCasada, Casamento } from './Casamento'
@@ -28,6 +28,7 @@ import { GrelhaDias, PelosProgramas, QuandoPodem } from './Disponivel'
 import { EscolherPessoa } from './EscolherPessoa'
 import { Historia } from './Historia'
 import { LimitesDaPessoa } from './Limites'
+import { marcarCargo } from './marcarCargo'
 import { NasReunioes } from './NasReunioes'
 
 const partir = (t: string) => t.split(/[\n,;\t]+/).map((x) => x.trim()).filter(Boolean)
@@ -183,7 +184,7 @@ function CriarPessoas({ nome, grupo, criou, abrir }: { nome: string; grupo?: str
   }
   const juntar = (nomes: string[]) => {
     const bons = nomes.filter((n, i) => nomes.findIndex((y) => mesmoNome(n, y)) === i && !e.pessoas.some((d) => mesmoNome(d.nome, n)))
-    if (!bons.length) { if (nomes.length) dizer(nomes.length === 1 ? 'Essa pessoa já está na lista.' : 'Já estão todos na lista.'); return }
+    if (!bons.length) { if (nomes.length) avisar(nomes.length === 1 ? 'Essa pessoa já está na lista.' : 'Já estão todos na lista.'); return }
     const existe = bons.length === 1 ? parecida(bons[0], e.pessoas) : undefined
     if (existe) { setDuvida({ nome: bons[0], existe }); return }
     criar(bons)
@@ -192,7 +193,7 @@ function CriarPessoas({ nome, grupo, criou, abrir }: { nome: string; grupo?: str
     <form className="juntar criar-pessoa" onSubmit={(ev) => { ev.preventDefault(); juntar(partir(novo)) }}>
       <input type="text" value={novo} autoFocus={e.pessoas.length > 0} placeholder="Nome da pessoa nova" aria-label="Nome da pessoa nova" autoComplete="off" onChange={(ev) => { setNovo(ev.target.value); setDuvida(undefined) }}
         onPaste={(ev) => { const t = ev.clipboardData.getData('text'); if (/\n/.test(t.trim())) { ev.preventDefault(); juntar(partir(t)) } }} />
-      <select value={cargo} aria-label="Cargo" onChange={(ev) => setCargo(ev.target.value)}>{escolhiveis.map((c) => <option key={c.id} value={c.id}>{c.id === INATIVO ? `Publicador ${c.nome.toLocaleLowerCase('pt')}` : c.nome}</option>)}</select>
+      <select value={cargo} aria-label="Cargo" onChange={(ev) => setCargo(ev.target.value)}>{escolhiveis.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>
       {e.grupos.length > 0 && <select value={noGrupo} aria-label="Grupo" onChange={(ev) => setNoGrupo(ev.target.value)}><option value="">Sem grupo</option>{gruposPorOrdem(e).map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}</select>}
       <Botao tipo="forte" type="submit" icone="mais" disabled={!novo.trim()}>Criar</Botao>
       {duvida ? (
@@ -211,17 +212,15 @@ function LinhaCargo({ nome, cor, tem, tocar }: { nome: string; cor: Cor; tem: bo
   return <li><button type="button" className="linha-cargo" data-cor={cor} aria-pressed={tem} onClick={tocar}><span className="marca-cargo"><Icone n="certo" t={18} /></span>{nome}</button></li>
 }
 
-const inativoOuInativa = (p: Pessoa) => (sexoDe(p) === 'm' ? 'inativa' : 'inativo')
-
 /** O som, o palco, os microfones e os indicadores não estão aqui. Têm o seu sítio na ficha, logo a seguir. */
 function EscolherCargos({ pessoa }: { pessoa: Pessoa }) {
   const e = useEstado()
   const [novo, setNovo] = useState<{ tipo: TipoCargo; nome: string }>()
   const [juntar, setJuntar] = useState(false)
-  const cargos = ordenarCargos(e.cargos), tem = (c: Cargo) => pessoa.cargos.includes(c.id), trocar = (c: Cargo) => mudar((x) => trocarCargo(x, pessoa.id, c))
+  const cargos = ordenarCargos(e.cargos), tem = (c: Cargo) => pessoa.cargos.includes(c.id), trocar = (c: Cargo) => marcarCargo(pessoa.id, c)
   const nomeacoes = cargos.filter((c) => c.tipo === 'nomeacao'), nomeado = nomeacoes.find(tem)
   const pioneiros = cargos.filter((c) => c.tipo === 'situacao' && !deSempre(c.id)), pioneiro = pioneiros.find(tem), soPioneiros = pioneiros.every((c) => PIONEIROS.includes(c.id))
-  const [publicador, naoBatizado, inativo] = [PUBLICADOR, NAO_BATIZADO, INATIVO].map((id) => comPublicadores(e.cargos).find((c) => c.id === id)!), porBatizar = eNaoBatizado(pessoa)
+  const [publicador, naoBatizado, inativo] = [PUBLICADOR, NAO_BATIZADO, INATIVO].map((id) => comPublicadores(e.cargos).find((c) => c.id === id)!), porBatizar = eNaoBatizado(pessoa), parado = eInativo(pessoa)
   const funcoes = cargos.filter((c) => c.tipo === 'funcao' && !DA_EQUIPA.includes(c.id)), minhas = funcoes.filter(tem)
   const criar = () => {
     const nome = novo!.nome.trim()
@@ -237,14 +236,14 @@ function EscolherCargos({ pessoa }: { pessoa: Pessoa }) {
   }
   return (
     <>
-      <Grupo rotulo="Publicador ou não batizado" ajuda={nomeado || pioneiro ? 'Os anciãos, os servos e os pioneiros são sempre publicadores, e nunca estão inativos.' : undefined}>
-        <div className="opcoes" role="group" aria-label="Publicador ou não batizado">
-          <button type="button" data-cor={corDoCargo(publicador)} aria-pressed={!porBatizar} onClick={() => porBatizar && trocar(naoBatizado)}>{publicador.nome}</button>
+      <Grupo rotulo="Situação" ajuda={parado ? 'Quem está inativo não tem cargos nem responsabilidades. Para lhe dar algum, escolhe primeiro Publicador.' : nomeado || pioneiro ? 'Os anciãos, os servos e os pioneiros são sempre publicadores. Com Publicador inativo ficam sem cargos.' : undefined}>
+        <div className="opcoes" role="group" aria-label="Situação">
+          <button type="button" data-cor={corDoCargo(publicador)} aria-pressed={!porBatizar && !parado} onClick={() => (porBatizar ? trocar(naoBatizado) : parado && trocar(inativo))}>{publicador.nome}</button>
           <button type="button" data-cor={corDoCargo(naoBatizado)} aria-pressed={porBatizar} disabled={!!(nomeado || pioneiro)} onClick={() => !porBatizar && trocar(naoBatizado)}>{naoBatizado.nome}</button>
+          <button type="button" data-cor={corDoCargo(inativo)} aria-pressed={parado} onClick={() => !parado && trocar(inativo)}>{inativo.nome}</button>
         </div>
       </Grupo>
-      {!nomeado && !pioneiro && <Interruptor rotulo={`Está ${inativoOuInativa(pessoa)}`} ajuda="Continua a ser publicador e fica na lista, mas a app não escolhe esta pessoa para nada." valor={eInativo(pessoa)} mudar={() => trocar(inativo)} />}
-      <div className="dois-cargos">
+      {!parado && <><div className="dois-cargos">
         <Grupo rotulo="Nomeação"><ul className="lista-cargos">{[...nomeacoes].map((c) => <LinhaCargo key={c.id} nome={c.nome} cor={corDoCargo(c)} tem={tem(c)} tocar={() => trocar(c)} />)}<LinhaCargo nome="Nenhuma" cor="cinza" tem={!nomeado} tocar={() => nomeado && trocar(nomeado)} /></ul></Grupo>
         {pioneiros.length > 0 && <Grupo rotulo={soPioneiros ? 'Pioneiro' : 'Serviço de campo'}><ul className="lista-cargos">{pioneiros.map((c) => <LinhaCargo key={c.id} nome={c.nome} cor={corDoCargo(c)} tem={tem(c)} tocar={() => trocar(c)} />)}<LinhaCargo nome={soPioneiros ? 'Não é pioneiro' : 'Nenhum destes'} cor="cinza" tem={!pioneiro} tocar={() => pioneiro && trocar(pioneiro)} /></ul></Grupo>}
       </div>
@@ -268,7 +267,7 @@ function EscolherCargos({ pessoa }: { pessoa: Pessoa }) {
           <Opcoes rotulo="Tipo" opcoes={TIPOS_CARGO.map((t) => ({ v: t.v, t: t.t }))} ativas={[novo.tipo]} escolher={(v) => setNovo({ ...novo, tipo: v })} />
           <div className="botoes"><Botao tipo="forte" type="submit">{novo.nome.trim() ? 'Criar e dar' : 'Fechar'}</Botao></div>
         </form>
-      )}
+      )}</>}
     </>
   )
 }
@@ -288,7 +287,7 @@ export function Contactar({ telefone }: { telefone?: string }) {
 function Telefone({ valor = '', guardar }: { valor?: string; guardar: (v: string | undefined) => void }) {
   const [aEscrever, setAEscrever] = useState<string>()
   const v = aEscrever ?? valor
-  const acabar = () => { if (aEscrever === undefined) return; const n = arrumar(aEscrever); if (n !== valor) guardar(n || undefined); setAEscrever(undefined) }
+  const acabar = () => { if (aEscrever === undefined) return; const n = arrumar(aEscrever); if (n !== valor) guardar(n || undefined); if (n && !marcar(n)) avisar('Parece faltar algum algarismo no telefone.'); setAEscrever(undefined) }
   return (
     <div className="telefone">
       <Campo rotulo="Telefone" ajuda={aEscrever === undefined && v && !marcar(v) ? 'Parece faltar algum algarismo.' : v ? undefined : 'Só se quiseres. Serve para ligar ou mandar o recado com um toque.'}>
@@ -316,15 +315,15 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
   /** Outra pessoa pode ter criado uma conta há pouco. Pergunta-se ao servidor antes de mexer. */
   const confirmar = async () => {
     if (await emDia()) return true
-    dizer('Para isto é preciso internet. Tenta daqui a pouco.')
+    avisar('Para isto é preciso internet. Tenta daqui a pouco.')
     return false
   }
   const tirar = async () => {
     if (!(await confirmar())) return
-    if (!temConta && nuvemAtual().comConta.includes(id)) { dizer('Esta pessoa passou a ter conta na app. Tirar da lista tira também a conta.'); return }
+    if (!temConta && nuvemAtual().comConta.includes(id)) { avisar('Esta pessoa passou a ter conta na app. Tirar da lista tira também a conta.'); return }
     if (temConta) {
       if (!certeza) { setCerteza(true); return }
-      try { await pedir('DELETE', `/contas/${id}`); await sincronizar(); void lerContas().catch(() => undefined) } catch (x) { dizer((x as Error).message); return }
+      try { await pedir('DELETE', `/contas/${id}`); await sincronizar(); void lerContas().catch(() => undefined) } catch (x) { avisar((x as Error).message); return }
     }
     porGuardar.current = null
     const tinha = quantosPorVir(estadoAtual(), id)
@@ -363,7 +362,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
       </Secao>
       <Historia pessoa={d} />
       <NasReunioes pessoa={d} alterar={alterar} so={inativo} />
-      {inativo && <p className="faixa aviso-leve"><Icone n="aviso" t={20} /><span>Está {inativoOuInativa(d)}, por isso a app não escolhe esta pessoa para nada. O que fazia antes fica guardado para quando voltar.{porVir > 0 && ` Ainda tem ${porVir === 1 ? '1 lugar marcado' : `${porVir} lugares marcados`} daqui para a frente, que podes trocar no programa.`}</span></p>}
+      {inativo && <p className="faixa aviso-leve"><Icone n="aviso" t={20} /><span>Está como publicador inativo, por isso não tem cargos e a app não escolhe esta pessoa para nada.{porVir > 0 && ` Ainda tem ${porVir === 1 ? '1 lugar marcado' : `${porVir} lugares marcados`} daqui para a frente, que podes trocar no programa.`}</span></p>}
       {!inativo && <div className="entra-em">
         <Grupo rotulo="Entra em" ajuda="A app só escolhe esta pessoa para o que estiver ligado aqui.">
           {participacoes(e).map((x) => <Interruptor key={x.id} rotulo={x.nome} ajuda={x.id === ZOOM && noZoom ? `Já a fez ${noZoom === 1 ? '1 vez' : `${noZoom} vezes`} no último ano` : x.ajuda} valor={entra(d, x.id)} mudar={() => alterar((y) => alternarEntra(y, x.id))} />)}
@@ -397,7 +396,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
             if (outra === id || !(await confirmar())) return
             const contas = nuvemAtual().comConta, temConta = n.ligacao === 'dentro' && contas.includes(id)
             // A ficha que tem conta é sempre a que fica, senão a pessoa perdia o acesso.
-            if (temConta && contas.includes(outra)) { dizer('As duas têm conta na app. Tira primeiro a conta que está a mais.'); return }
+            if (temConta && contas.includes(outra)) { avisar('As duas têm conta na app. Tira primeiro a conta que está a mais.'); return }
             const [fica, sai] = temConta ? [id, outra] : [outra, id]
             mudar((x) => juntarPessoas(x, fica, sai))
             dizer(`Ficou tudo em ${e.pessoas.find((x) => x.id === fica)?.nome}.`, true)

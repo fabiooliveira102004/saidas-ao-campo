@@ -14,7 +14,7 @@ import { DAS_DESIGNACOES, donoDoCargo } from '../dados/responsavel'
 import { acertarVisita, apagarReuniao, contasDe, DISCURSO, dizerLado, dizerSemana, encontroDe, encontroNovo, estadoDaSemana, idEncontro, juntarParte, porAcertarVisita, porqueNaoReune, postosDe, quandoReune, recusasDe, respostaEm, semanaDe, sitiosDosIndicadores, type Quando } from '../dados/reunioes'
 import type { Encontro, Estado, TipoReuniao } from '../dados/tipos'
 import { ir, usePode } from '../rotas'
-import { Abre, AoLado, Botao, BotaoIcone, dizer, Janela, largarPaineis, useLargo } from '../ui/base'
+import { Abre, AoLado, avisar, Botao, BotaoIcone, dizer, Janela, largarPaineis, useLargo } from '../ui/base'
 import { limpezaDaReuniao } from '../dados/limpeza'
 import { corDoGrupo } from '../dados/grupos'
 import { Icone } from '../ui/Icone'
@@ -124,7 +124,7 @@ function Fazer() {
     setAPropor(true)
     const r = await proporComIndicacoes(e, de, semente).catch(() => undefined)
     setAPropor(false)
-    if (!r) { dizer('Para propor é preciso ter internet. Tenta daqui a pouco.'); return }
+    if (!r) { avisar('Para propor é preciso ter internet. Tenta daqui a pouco.'); return }
     const antes = new Map(x ? postosDe(x).map((p) => [`${p.parte.id} ${p.lado}`, p.nome.d]) : [])
     mudar((est) => { est.encontros = [...est.encontros.filter((y) => y.id !== r.encontro.id), r.encontro]; if (r.encontro.publicado) porSuplentes(comIndicacoes(est), est.encontros.at(-1)!) })
     const novos = postosDe(r.encontro).filter((p) => p.nome.a && antes.get(`${p.parte.id} ${p.lado}`) !== p.nome.d).map((p) => `${p.parte.id} ${p.lado}`)

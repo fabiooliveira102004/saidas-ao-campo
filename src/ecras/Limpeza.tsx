@@ -8,7 +8,7 @@ import { DA_LIMPEZA, donoDoCargo } from '../dados/responsavel'
 import type { ComoLimpa, Estado, Limpeza, LimpezaGeral } from '../dados/tipos'
 import { paginasDaLimpeza, partilharTexto, pdfDaLimpeza, podePartilharTexto } from '../folha/exportar'
 import { ir, usePode } from '../rotas'
-import { Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Janela, Opcoes } from '../ui/base'
+import { avisar, Botao, BotaoIcone, Campo, CampoData, dizer, Grupo, Janela, Opcoes } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { manutencoesPorVir, dizerManutencao, quemNaManutencao } from '../dados/manutencao'
 import { SeccaoManutencao } from './Manutencao'
@@ -38,7 +38,7 @@ export function PaginaLimpeza() {
   const cabeca = (
     <header className="cabeca-pagina com-acao">
       <div><h1>Limpeza e manutenção</h1><p>Que grupo limpa o salão, e quando é a manutenção de cada mês. Todos na congregação veem, e cada um vê a vez do seu grupo.</p></div>
-      {l && (comecada || l.manutencao) && <Botao tipo="forte" icone="enviar" onClick={() => { const t = textoLimpeza(e, l, vezes.slice(0, 14), hoje); if (podePartilharTexto()) void partilharTexto(t); else navigator.clipboard.writeText(t).then(() => dizer('Texto copiado. É só colar no grupo.'), () => dizer('Não deu para copiar.')) }}>Enviar</Botao>}
+      {l && (comecada || l.manutencao) && <Botao tipo="forte" icone="enviar" onClick={() => { const t = textoLimpeza(e, l, vezes.slice(0, 14), hoje); if (podePartilharTexto()) void partilharTexto(t); else navigator.clipboard.writeText(t).then(() => dizer('Texto copiado. É só colar no grupo.'), () => avisar('Não deu para copiar.')) }}>Enviar</Botao>}
     </header>
   )
   if (!e.grupos.length) return <div className="pagina limpeza">{cabeca}<div className="sem-reuniao"><Icone n="grupos" t={44} /><h2>Primeiro os grupos</h2><p>A limpeza reparte-se pelos grupos de serviço de campo, e ainda não há nenhum.</p>{veGrupos && <Botao tipo="forte" onClick={() => ir('grupos')}>Criar os grupos</Botao>}</div><div className="resumo-reuniao a-parte"><SeccaoManutencao /></div></div>

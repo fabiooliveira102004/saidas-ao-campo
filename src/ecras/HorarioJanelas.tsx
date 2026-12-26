@@ -9,7 +9,7 @@ import { simples } from '../dados/nomes'
 import { igual } from '../dados/registos'
 import type { Estado, Pausa, Reuniao, SaidaFeriados, TipoReuniao } from '../dados/tipos'
 import { ir, usePode } from '../rotas'
-import { Botao, BotaoIcone, Campo, dizer, EscolherFicheiro, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
+import { avisar, Botao, BotaoIcone, Campo, dizer, EscolherFicheiro, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
 import { eZoom } from '../dados/zoom'
 import { VerFotos } from '../ui/Fotos'
 import { lerFoto } from '../ui/foto'
@@ -156,7 +156,7 @@ export function EditarLocal({ nome, onde, usado, quando, fechar }: { nome: strin
       {certo && <a className="botao leve abrir-mapa" href={certo} target="_blank" rel="noopener noreferrer"><Icone n={zoom ? 'sair' : 'mapa'} t={20} /><span>{zoom ? 'Entrar no Zoom' : 'Abrir no mapa'}</span></a>}
       {(!zoom || fotos.length > 0) && <Grupo rotulo="Fotografias" ajuda="Para quem lá vai pela primeira vez reconhecer o sítio. Não aparecem na folha.">
         {fotos.length > 0 && <ul className="fotos">{fotos.map((f, i) => <li key={f.slice(-40)}><button type="button" aria-label={`Ver a fotografia ${i + 1} em grande`} onClick={() => setVer(i)}><img src={f} alt="" /></button><BotaoIcone icone="fechar" rotulo={`Tirar a fotografia ${i + 1}`} onClick={() => { mudarFotos((x) => x.filter((y) => y !== f)); dizer('Fotografia tirada.', true) }} /></li>)}</ul>}
-        {fotos.length < MAX_FOTOS && <EscolherFicheiro icone="imagem" aceita="image/*" escolher={(f) => lerFoto(f).then((x) => mudarFotos((y) => [...y.filter((z) => z !== x), x].slice(0, MAX_FOTOS)), () => dizer('Não deu para abrir essa fotografia.'))}>{fotos.length ? 'Juntar outra' : 'Juntar uma fotografia'}</EscolherFicheiro>}
+        {fotos.length < MAX_FOTOS && <EscolherFicheiro icone="imagem" aceita="image/*" escolher={(f) => lerFoto(f).then((x) => mudarFotos((y) => [...y.filter((z) => z !== x), x].slice(0, MAX_FOTOS)), () => avisar('Não deu para abrir essa fotografia.'))}>{fotos.length ? 'Juntar outra' : 'Juntar uma fotografia'}</EscolherFicheiro>}
       </Grupo>}
       {usado && (e.grupos.length > 0 ? (
         <Grupo rotulo="Grupos que saem daqui" ajuda={grupos.length ? 'A proposta escolhe entre as pessoas destes grupos, e só vai buscar outra se nenhuma puder.' : 'Sem nenhum escolhido, pode dirigir aqui qualquer pessoa.'}>

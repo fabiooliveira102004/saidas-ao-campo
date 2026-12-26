@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cargoPrincipal, corDoCargo, escolhivel, PUBLICADOR } from '../dados/cargos'
+import { cargoPrincipal, corDoCargo, eInativo, escolhivel, PUBLICADOR } from '../dados/cargos'
 import { deIso, DIAS, diasEntre, juntarPalavras, maiuscula, MESES, novoId, paraIso } from '../dados/calendario'
 import { acabarGrupo, corDoGrupo, darPapel, grupoDe, gruposPorOrdem, mudarDeGrupo, PAPEIS, papelDe, pessoasDoGrupo, semGrupo, type Papel } from '../dados/grupos'
 import { casaDoGrupo, casas, porGrupoEm } from '../dados/horario'
@@ -158,7 +158,7 @@ function EscolherPapel({ grupo, papel, fechar }: { grupo: string; papel: Papel; 
   if (!g) return null
   const tem = g[papel], nome = (id?: string) => e.pessoas.find((p) => p.id === id)?.nome
   return (
-    <EscolherPessoa titulo={x.t} sub={`${g.nome}. ${podePessoas ? 'Quem escolheres passa para este grupo e fica com o cargo.' : ''}`.trim()} ativas={tem ? [tem] : []} podeCriar={podePessoas} fechar={fechar}
+    <EscolherPessoa titulo={x.t} sub={`${g.nome}. ${podePessoas ? 'Quem escolheres passa para este grupo e fica com o cargo.' : ''}`.trim()} ativas={tem ? [tem] : []} podeCriar={podePessoas} fora={e.pessoas.filter(eInativo).map((p) => p.id)} fechar={fechar}
       antes={e.pessoas.filter((p) => p.grupo === grupo && entra(p, SAIDAS)).map((p) => p.id)} depois={e.pessoas.filter((p) => p.grupo === grupo).map((p) => p.id)}
       tirar={tem ? { t: `Tirar ${nome(tem) ?? ''}`.trim(), f: () => { mudar((y) => darPapel(y, grupo, papel, undefined, podePessoas)); dizer(`${g.nome} ficou sem ${x.curto.toLowerCase()}.`, true) } } : undefined}
       info={(p) => { const o = papelDe(e, p); return o && !(o.grupo.id === grupo && o.papel.v === papel) ? `${o.papel.curto}, ${o.grupo.nome}` : '' }}

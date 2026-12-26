@@ -4,11 +4,11 @@ import { recadosDaReuniao, textoDaReuniao, type Recado } from '../dados/recados'
 import { useEstado } from '../dados/loja'
 import type { Encontro } from '../dados/tipos'
 import { partilharTexto, podePartilharTexto } from '../folha/exportar'
-import { Botao, dizer, Janela } from '../ui/base'
+import { avisar, Botao, dizer, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { DIZ } from './ProgramaReuniao'
 
-export const copiar = async (t: string, aviso: string) => { try { await navigator.clipboard.writeText(t); dizer(aviso) } catch { dizer('Não deu para copiar. Experimenta outra vez.') } }
+export const copiar = async (t: string, aviso: string) => { try { await navigator.clipboard.writeText(t); dizer(aviso) } catch { avisar('Não deu para copiar. Experimenta outra vez.') } }
 
 /** Abre a conversa da pessoa com o recado escrito. Sem telefone na ficha, copia-o. */
 export function Avisar({ r }: { r: Recado }) {
@@ -24,7 +24,7 @@ export function AvisarReuniao({ x, sub, link, fechar }: { x: Encontro; sub: stri
       <section className="avisar">
         <h3>Programa para o grupo</h3>
         <p className="nada">A reunião inteira escrita, para colar no WhatsApp.</p>
-        <div className="botoes">{podePartilharTexto() && <Botao icone="enviar" onClick={() => partilharTexto(texto).catch(() => dizer('Não deu para abrir a partilha. Copia o texto.'))}>Enviar</Botao>}<Botao icone="copiar" onClick={() => void copiar(texto, 'Programa copiado.')}>Copiar</Botao></div>
+        <div className="botoes">{podePartilharTexto() && <Botao icone="enviar" onClick={() => partilharTexto(texto).catch(() => avisar('Não deu para abrir a partilha. Copia o texto.'))}>Enviar</Botao>}<Botao icone="copiar" onClick={() => void copiar(texto, 'Programa copiado.')}>Copiar</Botao></div>
       </section>
       <section className="avisar">
         <h3>Recado para cada pessoa</h3>

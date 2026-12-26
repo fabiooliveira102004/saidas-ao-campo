@@ -4,14 +4,14 @@ import { verificar } from '../dados/distribuir'
 import { useEstado } from '../dados/loja'
 import { paraWhatsApp } from '../dados/telefone'
 import { excelDoMes, guardar, imagemDoMes, mapasDoMes, mensagens, pdfDoMes, podePartilhar, textoGrupo } from '../folha/exportar'
-import { Botao, dizer, Interruptor, Janela } from '../ui/base'
+import { avisar, Botao, dizer, Interruptor, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
 async function copiar(t: string, aviso: string) {
-  try { await navigator.clipboard.writeText(t); dizer(aviso) } catch { dizer('Não deu para copiar. Experimenta outra vez.') }
+  try { await navigator.clipboard.writeText(t); dizer(aviso) } catch { avisar('Não deu para copiar. Experimenta outra vez.') }
 }
 async function enviar(d: ShareData) {
-  try { await navigator.share(d) } catch (x) { if ((x as Error).name !== 'AbortError') dizer('Não deu para abrir a partilha. Guarda o ficheiro e envia-o à mão.') }
+  try { await navigator.share(d) } catch (x) { if ((x as Error).name !== 'AbortError') avisar('Não deu para abrir a partilha. Guarda o ficheiro e envia-o à mão.') }
 }
 
 export function Partilhar({ chave, fechar }: { chave: string; fechar: () => void }) {
@@ -78,7 +78,7 @@ export function Partilhar({ chave, fechar }: { chave: string; fechar: () => void
           <h3>Excel</h3>
           <p>A mesma tabela num ficheiro que se pode continuar a mexer.</p>
         </div>
-        <div className="botoes"><Botao icone="guardar" onClick={() => excelDoMes(e, chave).then(guardar, () => dizer('Não deu para criar o ficheiro.'))}>Guardar</Botao></div>
+        <div className="botoes"><Botao icone="guardar" onClick={() => excelDoMes(e, chave).then(guardar, () => avisar('Não deu para criar o ficheiro.'))}>Guardar</Botao></div>
       </section>
       {lista.length > 0 && (
         <section className="por-dirigente">

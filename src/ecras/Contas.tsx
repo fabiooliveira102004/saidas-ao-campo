@@ -9,7 +9,7 @@ import { verComo } from '../dados/ver-como'
 import { podePartilharTexto, partilharTexto } from '../folha/exportar'
 import { NOME } from '../nome'
 import { paginasCom } from '../rotas'
-import { Botao, Campo, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
+import { avisar, Botao, Campo, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
 /** As contas pedem-se ao servidor quando são precisas e nunca ficam guardadas no aparelho, porque têm emails. */
@@ -69,7 +69,6 @@ function Formulario({ pessoa, conta, outras, porGuardar }: { pessoa: Pessoa; con
   const [mexeu, setMexeu] = useState(false)
   const [convite, setConvite] = useState<string>()
   const [aEnviar, setAEnviar] = useState(false)
-  const [erro, setErro] = useState('')
   const [certeza, setCerteza] = useState(false)
   const souEu = n.sessao?.eu?.pessoa === pessoa.id
   useEffect(() => { if (!conta && !mexeu) setPode(sugerido()) }, [cargos])
@@ -78,8 +77,8 @@ function Formulario({ pessoa, conta, outras, porGuardar }: { pessoa: Pessoa; con
   const mudou = !conta || email.trim().toLowerCase() !== conta.email || [...pode].sort().join() !== [...conta.pode].sort().join()
 
   const fazer = async (f: () => Promise<void>) => {
-    setAEnviar(true); setErro('')
-    try { await f(); return true } catch (x) { setErro((x as Error).message); return false } finally { setAEnviar(false) }
+    setAEnviar(true)
+    try { await f(); return true } catch (x) { avisar((x as Error).message); return false } finally { setAEnviar(false) }
   }
   const guardar = () => fazer(async () => {
     await sincronizar()
@@ -104,7 +103,6 @@ function Formulario({ pessoa, conta, outras, porGuardar }: { pessoa: Pessoa; con
       </Campo>
       {(conta || email.trim()) && <EscolherAcesso pode={pode} mudar={(p) => { setPode(p); setMexeu(true) }} />}
       {semPrograma && <p className="faixa falta"><Icone n="aviso" t={20} />Assim ninguém fica a fazer o programa. Dá primeiro esse acesso a outra pessoa, e espera que ela entre.</p>}
-      {erro && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />{erro}</p>}
       {(conta || email.trim()) && mudou && <Botao tipo="forte" disabled={aEnviar || !email.trim()} onClick={guardar}>{aEnviar ? 'A guardar' : conta ? 'Guardar a conta' : 'Criar a conta'}</Botao>}
       {podeTudo(n) && !souEu && !pendente && <Botao tipo="leve" icone="conta" onClick={() => verComo({ pessoa: pessoa.id, nome: pessoa.nome, paginas: paginasCom(conta?.pode ?? []) })}>Ver a app como esta pessoa</Botao>}
       {convite && texto && (
@@ -113,7 +111,7 @@ function Formulario({ pessoa, conta, outras, porGuardar }: { pessoa: Pessoa; con
           <p>Envia este link a {pessoa.nome.split(' ')[0]}. Só vale uma vez.</p>
           <div className="botoes">
             {podePartilharTexto() && <Botao tipo="forte" icone="enviar" onClick={() => partilharTexto(texto)}>Enviar o convite</Botao>}
-            <Botao icone="copiar" onClick={() => navigator.clipboard.writeText(texto).then(() => dizer('Convite copiado.'), () => dizer('Não deu para copiar.'))}>Copiar o convite</Botao>
+            <Botao icone="copiar" onClick={() => navigator.clipboard.writeText(texto).then(() => dizer('Convite copiado.'), () => avisar('Não deu para copiar.'))}>Copiar o convite</Botao>
           </div>
         </div>
       )}

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { guardar, podePartilhar } from '../folha/exportar'
 import { familia } from '../folha/letras'
 import type { Composicao } from '../folha/compor'
-import { Botao, dizer, Janela } from '../ui/base'
+import { avisar, Botao, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
 /** Uma folha para imprimir ou enviar. O que se vê aqui é o que sai no papel. O `fazer` só muda quando a folha muda. */
@@ -16,7 +16,7 @@ export function Papel({ titulo, sub, paginas, fazer, vazio, fechar, children }: 
     return () => { vivo = false }
   }, [fazer, ha])
   const abrir = (f: File) => { const url = URL.createObjectURL(f); if (!window.open(url, '_blank')) guardar(f); setTimeout(() => URL.revokeObjectURL(url), 120000) }
-  const enviar = (f: File) => navigator.share({ files: [f] }).catch((x) => { if ((x as Error).name !== 'AbortError') dizer('Não deu para abrir a partilha. Guarda o ficheiro e envia-o à mão.') })
+  const enviar = (f: File) => navigator.share({ files: [f] }).catch((x) => { if ((x as Error).name !== 'AbortError') avisar('Não deu para abrir a partilha. Guarda o ficheiro e envia-o à mão.') })
   return (
     <Janela titulo={titulo} sub={sub} fechar={fechar} larga fim={null}
       rodape={<>

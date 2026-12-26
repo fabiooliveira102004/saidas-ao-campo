@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { pedir } from '../dados/api'
 import { useEstado } from '../dados/loja'
 import { ANTES, faltaEnviar, limparAparelho, podeTudo, sair, useNuvem, verSessao } from '../dados/nuvem'
-import { Botao, Campo, dizer } from '../ui/base'
+import { avisar, Botao, Campo, dizer } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { esquecerContas, resumoAcesso } from './Contas'
 
@@ -12,14 +12,12 @@ export function ContaEu({ nome: dado }: { nome?: string }) {
   const nome = dado ?? e.pessoas.find((p) => p.id === eu?.pessoa)?.nome
   const [senha, setSenha] = useState<{ atual: string; nova: string }>()
   const [apagar, setApagar] = useState<string>()
-  const [erro, setErro] = useState('')
   const [aEnviar, setAEnviar] = useState(false)
   if (!eu) return null
-  const fazer = async (f: () => Promise<void>) => { setErro(''); setAEnviar(true); try { await f() } catch (x) { setErro((x as Error).message) } finally { setAEnviar(false) } }
+  const fazer = async (f: () => Promise<void>) => { setAEnviar(true); try { await f() } catch (x) { avisar((x as Error).message) } finally { setAEnviar(false) } }
   return (
     <div className="pagina estreita">
       <header className="cabeca-pagina"><h1>{nome || 'A minha conta'}</h1><p>{eu.email}, {n.sessao?.congregacao}. {resumoAcesso(eu.pode.filter((a) => a !== 'anciao'), 'Vês o que é teu e os programas publicados')}.</p></header>
-      {erro && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />{erro}</p>}
       <section className="bloco">
         <h2>Palavra-passe</h2>
         {senha ? (

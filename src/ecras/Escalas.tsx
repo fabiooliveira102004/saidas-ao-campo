@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { chaveMes, datasDoMes, deIso, DIAS, DIAS_CURTOS, maiuscula, nomeMes, novoId, numeroDia, ORDEM_DIAS, paraIso, tituloMes } from '../dados/calendario'
+import { eInativo } from '../dados/cargos'
 import { ausenteEm, textoNome, vazio } from '../dados/distribuir'
 import { datasDaEscala, IDEIAS, lugarDe, nomesDaEscala, paraEscala, porGrupos, porLugar, preencherEscala, quemFaz } from '../dados/escalas'
 import { eventoNaReuniao, haReuniao, REUNIOES, reunioesEm } from '../dados/horario'
@@ -8,7 +9,7 @@ import { alternarEntra, entra } from '../dados/participa'
 import type { DiaSemana, Escala, Estado } from '../dados/tipos'
 import { podePartilharTexto, partilharTexto } from '../folha/exportar'
 import { usePode } from '../rotas'
-import { Botao, BotaoIcone, Campo, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
+import { avisar, Botao, BotaoIcone, Campo, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { EscolherPessoa } from './EscolherPessoa'
 import { MudarMes } from './Programa'
@@ -70,7 +71,7 @@ export function Escalas() {
             <MudarMes chave={chave} setChave={setChave} />
             <div className="acoes">
               {faltam > 0 && quantos > 0 && <Botao tipo="forte" icone="distribuir" onClick={repartir}>Distribuir</Botao>}
-              {datas.length > 0 && !faltam && <Botao tipo="forte" icone="enviar" onClick={() => { const t = textoEscala(e, s, chave); if (podePartilharTexto()) void partilharTexto(t); else navigator.clipboard.writeText(t).then(() => dizer('Escala copiada. É só colar no grupo.'), () => dizer('Não deu para copiar.')) }}>Enviar</Botao>}
+              {datas.length > 0 && !faltam && <Botao tipo="forte" icone="enviar" onClick={() => { const t = textoEscala(e, s, chave); if (podePartilharTexto()) void partilharTexto(t); else navigator.clipboard.writeText(t).then(() => dizer('Escala copiada. É só colar no grupo.'), () => avisar('Não deu para copiar.')) }}>Enviar</Botao>}
               <Botao icone="editar" aria-label={`Mudar a escala ${s.nome}`} onClick={() => setEditar(s.id)}>Mudar a escala</Botao>
             </div>
           </div>
@@ -161,7 +162,7 @@ function EditarEscala({ id, fechar }: { id: string; fechar: () => void }) {
         {dentro.length > 0 && <p className="quem-entra">{dentro.map((p) => p.nome).join(', ')}</p>}
         {podePessoas && <Botao tipo={dentro.length ? 'leve' : 'normal'} icone="pessoas" onClick={() => setEscolher(true)}>{dentro.length ? 'Mudar quem entra' : 'Escolher pessoas'}</Botao>}
       </Grupo>}
-      {escolher && <EscolherPessoa varias titulo="Quem entra" sub={s.nome} ativas={dentro.map((p) => p.id)} fechar={() => setEscolher(false)} escolher={(p) => mudar((x) => alternarEntra(x.pessoas.find((y) => y.id === p)!, id))} />}
+      {escolher && <EscolherPessoa varias titulo="Quem entra" sub={s.nome} fora={e.pessoas.filter((p) => eInativo(p) && !entra(p, id)).map((p) => p.id)} ativas={dentro.map((p) => p.id)} fechar={() => setEscolher(false)} escolher={(p) => mudar((x) => alternarEntra(x.pessoas.find((y) => y.id === p)!, id))} />}
     </Janela>
   )
 }

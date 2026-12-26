@@ -286,6 +286,18 @@ input[type=checkbox]:not([role=switch]) { appearance: none; -webkit-appearance: 
 .recado-zona { position: fixed; inset: auto 0 1.5rem var(--nav); display: grid; justify-items: center; padding: 0 1rem; pointer-events: none; z-index: 20; } .entrada .recado-zona { left: 0; }
 .recado.a-sair { opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity .17s, transform .17s; }
 .recado { pointer-events: auto; display: flex; align-items: center; gap: .5rem; min-height: 52px; padding: .5rem 1.2rem; border-radius: 13px; background: var(--tinta); color: #fff; box-shadow: 0 10px 34px rgb(21 33 44 / .32); animation: entrar .3s var(--suave); } .recado button { min-height: 44px; padding: 0 .8rem; margin-right: -.7rem; border: 0; border-radius: 9px; background: none; color: #a9d0f7; font-weight: 700; } .recado button:hover { background: rgb(255 255 255 / .12); }
+/* A linha em baixo diz quanto falta para o aviso sair. Para enquanto se está a ler com o rato em cima. */
+.recado { position: relative; overflow: hidden; max-width: 36rem; } .recado .tempo { position: absolute; inset: auto 0 0; height: 4px; background: #a9d0f7; opacity: .75; transform-origin: left; animation: esgotar linear forwards; } .recado.parado .tempo { animation-play-state: paused; }
+@keyframes esgotar { to { transform: scaleX(0); } }
+.recado.mal { gap: .75rem; padding: .7rem .7rem calc(.7rem + 4px) .8rem; border: 1px solid #f1c4c0; border-radius: 15px; background: var(--papel); color: var(--tinta); font-weight: 500; box-shadow: 0 2px 6px rgb(21 33 44 / .08), 0 16px 40px -6px rgb(21 33 44 / .3); animation: chegar .42s var(--suave); }
+.recado.mal .tempo { background: var(--erro); opacity: 1; } .recado.mal > span:not(.sinal) { flex: 1; min-width: 0; text-wrap: pretty; overflow-wrap: anywhere; }
+.recado .sinal { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--erro-leve); color: var(--erro); }
+.recado .fechar { flex: none; display: grid; place-items: center; width: 44px; margin: 0; padding: 0; color: var(--tinta2); } .recado .fechar:hover { background: var(--fundo); color: var(--tinta); }
+@keyframes chegar { from { opacity: 0; transform: translateY(-16px) scale(.96); } 60% { transform: translateY(2px) scale(1.005); } } .recado.mal.a-sair { transform: translateY(-6px); }
+/* Um erro aparece em cima, porque em baixo tapava o botão em que se tocou e ficava atrás do teclado do telemóvel. */
+.recado-zona:has(> .mal) { top: max(1rem, env(safe-area-inset-top)); bottom: auto; }
+@media (prefers-reduced-motion: reduce) { .recado .tempo { display: none; } }
+.campo input[aria-invalid='true'], input[type='date'][aria-invalid='true'] { border-color: var(--erro); box-shadow: 0 0 0 3px var(--erro-leve); }
 
 @media (min-width: 1280px) { .so-estreito { display: none !important; } .so-barra { display: grid; } nav { overflow-y: auto; scrollbar-width: thin; } nav a { min-height: 44px; } }
 @media (max-width: 999px) { .com-folha { grid-template-columns: minmax(0, 1fr); } .lado-lista { max-width: 46rem; } }

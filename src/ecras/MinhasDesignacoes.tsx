@@ -10,7 +10,7 @@ import { juntarPostos } from '../dados/respostas'
 import { nomeEm, postosDe, tituloDaParte } from '../dados/reunioes'
 import { ficheiroCalendario, minhasSaidas } from '../folha/calendarioIcs'
 import { guardar } from '../folha/exportar'
-import { Abre, Botao, dizer, Janela } from '../ui/base'
+import { Abre, avisar, Botao, dizer, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { useDeslizar } from '../ui/movimento'
 import { encontrosDoMeu } from './VerReunioes'
@@ -50,7 +50,7 @@ export function MinhasDesignacoes({ meu, ler }: { meu: OMeu; ler: () => Promise<
       if (!pode) setForam((f) => [...f, ...quais.filter((x) => x.reuniao).map((x) => x.k)])
       await ler()
       dizer(pode ? 'Obrigado. Ficou confirmado.' : !quais[0].reuniao ? 'Ficou avisado. Quem faz o programa escolhe outra pessoa.' : entrou ? 'Obrigado por avisares. Já passou a outra pessoa.' : 'Obrigado por avisares. Quem trata das designações vai escolher outra pessoa.')
-    } catch (x) { dizer((x as Error).message); void ler() } finally { setAEnviar('') }
+    } catch (x) { avisar((x as Error).message); void ler() } finally { setAEnviar('') }
   }
   const saidas = minhasSaidas(meu.meses, meu.pessoa).filter((s) => s.dia.data >= paraIso(new Date()))
   return (

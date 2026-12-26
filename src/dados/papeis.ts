@@ -95,6 +95,11 @@ export function costumaFazer(p: Pessoa, papel: string, haDirigente = false): boo
 export const porDizerSexo = (p: Pessoa, papel: string) => ['irmaos', 'irmas'].includes(papelDe(papel).quem) && !sexoDe(p)
 export const podeFazer = (p: Pessoa, papel: string, haDirigente = false) => p.faz?.[papel] ?? costumaFazer(p, papel, haDirigente)
 export const haDirigente = (pessoas: Pessoa[]) => pessoas.some((p) => escolhivel(p) && p.cargos.includes(DIRIGENTE))
+/** De quem fica inativo sai o que lhe tinham dado a mais. O que não faz continua escrito, para se saber se voltar. */
+export function deixarPartes(p: Pessoa) {
+  const fica = Object.entries(p.faz ?? {}).filter(([v, sim]) => !sim && !papelDe(v).cargo)
+  if (fica.length) p.faz = Object.fromEntries(fica); else delete p.faz
+}
 /** Liga ou desliga uma parte. Só se guarda o que é diferente do que o cargo já diz. */
 export function porFaz(p: Pessoa, papel: string, sim: boolean, dirigente = false) {
   const { [papel]: _, ...resto } = p.faz ?? {}

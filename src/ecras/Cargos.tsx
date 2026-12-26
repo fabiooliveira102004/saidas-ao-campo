@@ -45,7 +45,7 @@ function EditarCargo({ id, fechar }: { id: string; fechar: () => void }) {
     <Janela titulo={c.nome || 'Cargo novo'} sub={n ? `${n === 1 ? '1 pessoa tem' : `${n} pessoas têm`} este cargo` : undefined} fechar={fechar}
       rodape={!deSempre(id) && <Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => tirarCargo(x, id)); dizer('Cargo tirado.', true); fechar() }}>Tirar</Botao>}>
       <Campo rotulo="Nome"><input type="text" autoFocus={!c.nome} value={c.nome} placeholder="Por exemplo, Limpeza do salão" onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
-      {deSempre(id) ? <p className="nada">{id === INATIVO ? 'A app não escolhe para nada quem está inativo, por isso este não se tira.' : 'Toda a gente é publicador ou publicador não batizado, por isso este não se tira.'} O nome e a cor podes mudar.</p> : (
+      {deSempre(id) ? <p className="nada">Toda a gente é publicador, publicador não batizado ou publicador inativo, por isso este não se tira. O nome e a cor podes mudar.</p> : (
         <Grupo rotulo="Tipo" ajuda="Cada pessoa só pode ter um do serviço de campo e uma nomeação. Responsabilidades pode ter várias.">
           <Opcoes rotulo="Tipo" opcoes={TIPOS_CARGO.map((t) => ({ v: t.v, t: t.t }))} ativas={[c.tipo]} escolher={(v) => alterar((x) => { x.tipo = v })} />
         </Grupo>

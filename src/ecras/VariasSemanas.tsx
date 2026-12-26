@@ -6,7 +6,7 @@ import { mudar, useEstado } from '../dados/loja'
 import { useNuvem } from '../dados/nuvem'
 import { dizerSemana, encontroDe } from '../dados/reunioes'
 import { daParaPropor, prontasAPublicar, proporVarias, QUANTAS, semanasSeguintes, type UmaReuniao } from '../dados/semanas'
-import { Botao, dizer, Grupo, Janela, Opcoes } from '../ui/base'
+import { avisar, Botao, dizer, Grupo, Janela, Opcoes } from '../ui/base'
 import { parado } from '../ui/movimento'
 
 const dia = (iso: string) => `${maiuscula(DIAS_CURTOS[deIso(iso).getDay()])} ${deIso(iso).getDate()}`
@@ -34,7 +34,7 @@ export function VariasSemanas({ abrir, fechar }: { abrir: (r: UmaReuniao) => voi
     const feitas = await proporVarias(e, porPropor, async (est, x) => { await new Promise((r) => setTimeout(r, parado() ? 0 : 70)); return proporComIndicacoes(est, x, 0) }, (feitas) => vivo.current && setAFazer({ ids, feitas })).catch(() => undefined)
     if (!vivo.current) return
     setAFazer(undefined)
-    if (!feitas) { dizer('Para propor é preciso ter internet. Tenta daqui a pouco.'); return }
+    if (!feitas) { avisar('Para propor é preciso ter internet. Tenta daqui a pouco.'); return }
     // Se entretanto alguém publicou uma destas noutro aparelho, a dele é que conta.
     mudar((x) => { for (const { encontro } of feitas) if (!encontroDe(x, encontro.semana, encontro.tipo)?.publicado) x.encontros = [...x.encontros.filter((y) => y.id !== encontro.id), encontro] })
     setTentadas(ids)

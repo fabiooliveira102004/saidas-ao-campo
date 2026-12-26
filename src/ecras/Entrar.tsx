@@ -3,7 +3,7 @@ import { ErroDoServidor, pedir, type Sessao } from '../dados/api'
 import { estadoAtual } from '../dados/loja'
 import { mesmoNome, novaPessoa } from '../dados/pessoas'
 import { entrou, limparAparelho, porSeguir, sincronizar, useNuvem } from '../dados/nuvem'
-import { Botao, Campo } from '../ui/base'
+import { avisar, Botao, Campo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { Marca } from '../ui/Marca'
 import { NOME } from '../nome'
@@ -22,15 +22,13 @@ function Moldura({ titulo, texto, children }: { titulo: string; texto?: string; 
 }
 
 function useEnvio() {
-  const [erro, setErro] = useState('')
   const [aEnviar, setAEnviar] = useState(false)
   const enviar = async (f: () => Promise<void>) => {
-    setErro(''); setAEnviar(true)
-    try { await f() } catch (x) { setErro((x as Error).message) } finally { setAEnviar(false) }
+    setAEnviar(true)
+    try { await f() } catch (x) { avisar((x as Error).message) } finally { setAEnviar(false) }
   }
-  return { erro, setErro, aEnviar, enviar }
+  return { aEnviar, enviar }
 }
-const Erro = ({ t }: { t: string }) => (t ? <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />{t}</p> : null)
 
 function Senha({ valor, por, rotulo = 'Palavra-passe', nova, ajuda }: { valor: string; por: (v: string) => void; rotulo?: string; nova?: boolean; ajuda?: string }) {
   const [ver, setVer] = useState(false)
@@ -66,7 +64,7 @@ export function Entrar({ criar }: { criar: () => void }) {
   const [senha, setSenha] = useState('')
   const [esqueci, setEsqueci] = useState(false)
   const [limpar, setLimpar] = useState(false)
-  const { erro, aEnviar, enviar } = useEnvio()
+  const { aEnviar, enviar } = useEnvio()
   const acabou = n.ligacao === 'acabou'
   const google = n.sessao?.google
   /** Outra pessoa a entrar por cima de uma sessão que acabou com coisas por enviar. */
@@ -76,7 +74,6 @@ export function Entrar({ criar }: { criar: () => void }) {
       <form className="formulario" onSubmit={(ev) => { ev.preventDefault(); void enviar(async () => { confirmar(email.trim().toLowerCase()); await pedir('POST', '/entrar', { email: email.trim(), senha }); await entrou() }) }}>
         <Campo rotulo="Email"><input type="email" value={email} required autoComplete="username" onChange={(ev) => setEmail(ev.target.value)} /></Campo>
         <Senha valor={senha} por={setSenha} />
-        <Erro t={erro} />
         <Botao tipo="forte" type="submit" disabled={aEnviar}>{aEnviar ? 'A entrar' : 'Entrar'}</Botao>
       </form>
       {google && <><small>ou</small><BotaoGoogle id={google} receber={(credencial) => void enviar(async () => { await pedir('POST', '/entrar/google', { credencial }); await entrou() })} /></>}
@@ -94,7 +91,7 @@ export function CriarCongregacao({ voltar, temDados }: { voltar: () => void; tem
   const n = useNuvem()
   const [f, setF] = useState({ congregacao: '', pessoa: '', email: '', senha: '', codigo: '' })
   const [trazer, setTrazer] = useState(temDados)
-  const { erro, aEnviar, enviar } = useEnvio()
+  const { aEnviar, enviar } = useEnvio()
   const por = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: ev.target.value })
   return (
     <Moldura titulo="Congregação nova" texto="Esta primeira conta pode tudo. Depois és tu que dás acesso aos outros.">
@@ -111,7 +108,6 @@ export function CriarCongregacao({ voltar, temDados }: { voltar: () => void; tem
         <Senha nova valor={f.senha} por={(senha) => setF({ ...f, senha })} ajuda="Pelo menos 8 letras ou números. Uma frase curta serve bem." />
         {n.sessao?.pedeCodigo && <Campo rotulo="Código para criar" ajuda="Só quem instalou a app o tem."><input type="text" value={f.codigo} required autoComplete="off" onChange={por('codigo')} /></Campo>}
         {temDados && <label className="marcar"><input type="checkbox" checked={trazer} onChange={(ev) => setTrazer(ev.target.checked)} /><span>Levar o que já está neste aparelho</span></label>}
-        <Erro t={erro} />
         <Botao tipo="forte" type="submit" disabled={aEnviar}>{aEnviar ? 'A criar' : 'Criar'}</Botao>
       </form>
       <button type="button" className="ligacao" onClick={voltar}>Já tenho conta</button>
@@ -129,7 +125,9 @@ export function AceitarConvite({ convite, acabar }: { convite: string; acabar: (
   const [senha, setSenha] = useState('')
   const [semEfeito, setSemEfeito] = useState(false)
   const aceite = useRef(false)
-  const { erro, setErro, aEnviar, enviar } = useEnvio()
+  const { aEnviar, enviar } = useEnvio()
+  // Sem o convite não há mais nada neste ecrã, por isso a razão fica escrita e não desaparece.
+  const [erro, setErro] = useState('')
   const ver = () => { setErro(''); pedir<{ email: string; congregacao: string; novo: boolean }>('POST', '/convite/ver', { convite }).then(setVisto, (x) => { setSemEfeito(x instanceof ErroDoServidor && x.estado === 404); setErro((x as Error).message) }) }
   useEffect(ver, [convite])
   const google = n.sessao?.google, outra = n.sessao?.eu && visto && n.sessao.eu.email !== visto.email ? n.sessao.eu.email : undefined
@@ -152,12 +150,11 @@ export function AceitarConvite({ convite, acabar }: { convite: string; acabar: (
         <form className="formulario" onSubmit={(ev) => { ev.preventDefault(); void entrar(() => pedir('POST', '/convite/aceitar', { convite, senha })) }}>
           <Campo rotulo="Email"><input type="email" value={visto.email} readOnly autoComplete="username" /></Campo>
           <Senha nova valor={senha} por={setSenha} ajuda="Pelo menos 8 letras ou números. Uma frase curta serve bem." />
-          <Erro t={erro} />
           <Botao tipo="forte" type="submit" disabled={aEnviar}>{aEnviar ? 'A entrar' : 'Entrar'}</Botao>
         </form>
       )}
       {visto && google && <><small>ou, se este email é do Google</small><BotaoGoogle id={google} receber={(credencial) => void entrar(() => pedir('POST', '/entrar/google', { credencial }))} /></>}
-      {!visto && <Erro t={erro} />}
+      {!visto && erro && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />{erro}</p>}
       {!visto && erro && (semEfeito ? <Botao onClick={acabar}>Ir para a entrada</Botao> : <Botao tipo="forte" onClick={ver}>Tentar outra vez</Botao>)}
     </Moldura>
   )

@@ -29,7 +29,7 @@ import { parado } from './ui/movimento'
 import { editor, podeTudo, sincronizar, soContas, useNuvem, verSessao } from './dados/nuvem'
 import { useVerComo } from './dados/ver-como'
 import { emBaixo, ir, podeVer, ROTAS, useEcra, ZONAS, type Ecra, type Rota } from './rotas'
-import { Botao, BotaoIcone, dizer, EscolherFicheiro, Recado, useLargo } from './ui/base'
+import { avisar, Botao, BotaoIcone, dizer, EscolherFicheiro, Recado, useLargo } from './ui/base'
 import { Icone } from './ui/Icone'
 import { Marca } from './ui/Marca'
 import { NOME } from './nome'
@@ -66,7 +66,7 @@ export function App() {
   useEffect(() => { if (n.ligacao === 'dentro') setCriar(false) }, [n.ligacao])
   const temDados = loja.atual.pessoas.length > 0 || Object.keys(loja.atual.meses).length > 0
 
-  if (convite && n.ligacao !== 'sem-servidor') return <AceitarConvite convite={convite} acabar={() => { history.replaceState(null, '', location.pathname); setConvite(null) }} />
+  if (convite && n.ligacao !== 'sem-servidor') return <><AceitarConvite convite={convite} acabar={() => { history.replaceState(null, '', location.pathname); setConvite(null) }} /><Recado /></>
   if (n.ligacao === 'a-ver') return <main className="entrada"><Marca grande /><p className="so-leitor">A abrir</p></main>
   if (n.ligacao === 'sem-rede') return <main className="entrada"><Marca grande /><h1>Sem ligação</h1><p>Não deu para falar com o servidor. Vê se tens internet e tenta outra vez.</p><Botao tipo="forte" onClick={() => void verSessao()}>Tentar outra vez</Botao></main>
   if (n.ligacao === 'fora' || n.ligacao === 'acabou') return <>{criar && n.ligacao === 'fora' ? <CriarCongregacao voltar={() => setCriar(false)} temDados={temDados} /> : <Entrar criar={() => setCriar(true)} />}<Recado /></>
@@ -96,7 +96,7 @@ function Trabalho() {
     return () => window.removeEventListener('keydown', f)
   }, [])
 
-  useEffect(() => { if (n.recado) dizer(n.recado) }, [n.recado])
+  useEffect(() => { if (n.recado) avisar(n.recado) }, [n.recado])
 
   const e = loja.atual
   const abrirMes = (c?: string) => { if (c) setChave(c); ir('programa') }

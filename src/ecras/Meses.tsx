@@ -7,7 +7,7 @@ import { novaPessoa } from '../dados/pessoas'
 import { situacao } from '../dados/publicar'
 import { lerPaginas, ligarNomes, lerPrograma, textoDoPdf, type Lido } from '../folha/lerAntigo'
 import { usePode } from '../rotas'
-import { Botao, dizer, Janela } from '../ui/base'
+import { avisar, Botao, dizer, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { useRef } from 'react'
 import { abrirFicheiro } from './Copias'
@@ -18,14 +18,13 @@ export function Meses({ abrir }: { abrir: (chave: string) => void }) {
   const e = useEstado()
   const [lidos, setLidos] = useState<Lido[]>()
   const [aLer, setALer] = useState(false)
-  const [falhas, setFalhas] = useState<string[]>([])
   const [largar, setLargar] = useState(false)
   const entrada = useRef<HTMLInputElement>(null)
   const meses = Object.values(e.meses).sort((a, b) => b.chave.localeCompare(a.chave))
 
   const trazer = async (ficheiros: File[]) => {
     if (!ficheiros.length) return
-    setALer(true); setFalhas([])
+    setALer(true)
     const bons: Lido[] = [], maus: string[] = []
     for (const f of ficheiros) {
       try {
@@ -43,7 +42,7 @@ export function Meses({ abrir }: { abrir: (chave: string) => void }) {
       } catch (x) { console.error(x); maus.push(f.name) }
     }
     setALer(false)
-    setFalhas(maus)
+    if (maus.length) avisar(`Não consegui ler ${juntarPalavras(maus)}. Tem de ser o PDF original ou um ficheiro .xlsx, e não uma fotografia.`)
     if (bons.length) setLidos([...new Map(bons.map((l) => [l.mes.chave, l])).values()].sort((a, b) => a.mes.chave.localeCompare(b.mes.chave)))
   }
 
@@ -55,7 +54,6 @@ export function Meses({ abrir }: { abrir: (chave: string) => void }) {
         <Botao tipo="forte" icone="copias" disabled={aLer} onClick={() => entrada.current?.click()}>{aLer ? 'A ler' : 'Escolher ficheiros'}</Botao>
         <input ref={entrada} type="file" hidden multiple accept=".pdf,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(ev) => { const f = [...(ev.target.files ?? [])]; ev.target.value = ''; void trazer(f) }} />
       </div>
-      {falhas.length > 0 && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} /><span>Não consegui ler {falhas.join(', ')}. Tem de ser o PDF original ou um ficheiro .xlsx, e não uma fotografia.</span></p>}
       {meses.length ? (
         <ul className="lista">
           {meses.map((m) => {

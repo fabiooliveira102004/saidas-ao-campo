@@ -6,7 +6,7 @@ import { mudar, useEstado } from '../dados/loja'
 import { PUBLICO } from '../dados/participa'
 import type { Estado, Turno } from '../dados/tipos'
 import { podePartilharTexto, partilharTexto } from '../folha/exportar'
-import { Botao, BotaoIcone, Campo, dizer, Grupo, Janela } from '../ui/base'
+import { avisar, Botao, BotaoIcone, Campo, dizer, Grupo, Janela } from '../ui/base'
 import { EscolherPessoa } from './EscolherPessoa'
 import { dataLonga } from './Grupos'
 
@@ -42,7 +42,7 @@ export function Publico() {
           <ul className="lista">{proximos.map(linha)}</ul>
           <div className="botoes depois">
             {podePartilharTexto() && <Botao icone="enviar" onClick={() => partilharTexto(texto)}>Enviar ao grupo</Botao>}
-            <Botao icone="copiar" onClick={() => navigator.clipboard.writeText(texto).then(() => dizer('Turnos copiados.'), () => dizer('Não deu para copiar.'))}>Copiar</Botao>
+            <Botao icone="copiar" onClick={() => navigator.clipboard.writeText(texto).then(() => dizer('Turnos copiados.'), () => avisar('Não deu para copiar.'))}>Copiar</Botao>
           </div>
         </>
       ) : (

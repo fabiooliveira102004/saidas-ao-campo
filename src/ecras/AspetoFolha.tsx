@@ -5,7 +5,7 @@ import { mudar, useEstado } from '../dados/loja'
 import type { ConfigFolha, Modelo } from '../dados/tipos'
 import { soPorZoom } from '../dados/zoom'
 import { Folha } from '../folha/Folha'
-import { Botao, Campo, dizer, EscolherFicheiro, Grupo, Interruptor, Opcoes, useLargo } from '../ui/base'
+import { avisar, Botao, Campo, dizer, EscolherFicheiro, Grupo, Interruptor, Opcoes, useLargo } from '../ui/base'
 
 const MODELOS: { v: Modelo; t: string; d: string }[] = [
   { v: 'classico', t: 'Clássico', d: 'A tabela de sempre' },
@@ -76,7 +76,7 @@ export function AspetoFolha({ chave }: { chave: string }) {
             <Interruptor rotulo="Destacar o dia" ajuda="O dia da semana e o número ficam em fundo cheio." valor={f.destacarDia} mudar={(v) => por('destacarDia', v)} />
             <Grupo rotulo="Símbolo">
               <Opcoes rotulo="Símbolo" opcoes={[{ v: 'conversa', t: 'Conversa' }, { v: 'nenhum', t: 'Nenhum' }, ...(f.imagem ? [{ v: 'proprio' as const, t: 'A minha imagem' }] : [])]} ativas={[f.icone]} escolher={(v) => por('icone', v as ConfigFolha['icone'])} />
-              <EscolherFicheiro icone="imagem" aceita="image/png,image/jpeg,image/webp" escolher={(x) => lerImagem(x).then((i) => mudar((y) => { y.folha.imagem = i; y.folha.icone = 'proprio' })).catch(() => dizer('Não deu para abrir essa imagem.'))}>{f.imagem ? 'Trocar a imagem' : 'Usar uma imagem minha'}</EscolherFicheiro>
+              <EscolherFicheiro icone="imagem" aceita="image/png,image/jpeg,image/webp" escolher={(x) => lerImagem(x).then((i) => mudar((y) => { y.folha.imagem = i; y.folha.icone = 'proprio' })).catch(() => avisar('Não deu para abrir essa imagem.'))}>{f.imagem ? 'Trocar a imagem' : 'Usar uma imagem minha'}</EscolherFicheiro>
             </Grupo>
             <Grupo rotulo="Letra"><Opcoes rotulo="Letra" opcoes={[{ v: 'serif', t: 'Times' }, { v: 'sans', t: 'Arial' }]} ativas={[f.letra]} escolher={(v) => por('letra', v as ConfigFolha['letra'])} /></Grupo>
             <Campo rotulo={`Tamanho da letra, ${f.tamanho}`}><input type="range" min={9} max={15} step={0.5} value={f.tamanho} onChange={(ev) => por('tamanho', Number(ev.target.value), true)} /></Campo>

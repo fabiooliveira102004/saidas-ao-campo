@@ -196,9 +196,9 @@ export function Opcoes<T extends string | number>({ opcoes, ativas, escolher, ro
   )
 }
 
-interface Mensagem { id: number; texto: string; desfaz: boolean; aSair?: boolean }
+interface Mensagem { id: number; texto: string; desfaz: boolean; /** Alguma coisa correu mal, ou falta preencher. */ mal: boolean; /** Quanto tempo fica à vista. */ dura: number; /** Com o rato ou o teclado em cima, o tempo não passa. */ parada?: boolean; aSair?: boolean }
 let mensagem: Mensagem | null = null, numero = 0
-let relogio: ReturnType<typeof setTimeout>
+let relogio: ReturnType<typeof setTimeout>, acaba = 0, resta = 0
 const ouvintes = new Set<() => void>()
 const avisarTodos = () => ouvintes.forEach((f) => f())
 /** Desaparece devagar. Se entretanto chegar outra mensagem, é essa que fica. */
@@ -209,12 +209,17 @@ function tirarRecado() {
   avisarTodos()
   setTimeout(() => { if (mensagem?.id === id) { mensagem = null; avisarTodos() } }, 180)
 }
-export function dizer(texto: string, desfaz = false) {
-  mensagem = { id: ++numero, texto, desfaz }
-  clearTimeout(relogio)
-  relogio = setTimeout(tirarRecado, desfaz ? 7000 : 4000)
+function contar(tempo: number) { clearTimeout(relogio); resta = tempo; acaba = Date.now() + tempo; relogio = setTimeout(tirarRecado, tempo) }
+function mostrar(texto: string, desfaz: boolean, mal: boolean, dura: number) { mensagem = { id: ++numero, texto, desfaz, mal, dura }; contar(dura); avisarTodos() }
+function parar(sim: boolean) {
+  if (!mensagem || mensagem.aSair || !!mensagem.parada === sim) return
+  if (sim) { clearTimeout(relogio); resta = Math.max(0, acaba - Date.now()) } else contar(resta)
+  mensagem = { ...mensagem, parada: sim }
   avisarTodos()
 }
+export const dizer = (texto: string, desfaz = false) => mostrar(texto, desfaz, false, desfaz ? 7000 : 4000)
+/** O que correu mal ou falta preencher. Fica mais tempo do que os outros avisos, e mais ainda se houver muito para ler. */
+export const avisar = (texto: string) => mostrar(texto, false, true, Math.min(12_000, Math.max(6000, texto.length * 75)))
 
 // O Desfazer do aviso é para aquilo que ele diz. Se entretanto se mudou outra coisa, o aviso sai.
 aoMudar(() => { if (mensagem?.desfaz) tirarRecado() })
@@ -225,9 +230,13 @@ export function Recado() {
   const zona = (
     <div className={`recado-zona ${dentro ? 'em-janela' : ''}`} role="status" aria-live="polite">
       {m && (
-        <div className={`recado ${m.aSair ? 'a-sair' : ''}`} key={m.id}>
+        <div className={`recado ${m.mal ? 'mal' : ''} ${m.parada ? 'parado' : ''} ${m.aSair ? 'a-sair' : ''}`} key={m.id} role={m.mal ? 'alert' : undefined}
+          onPointerEnter={(ev) => ev.pointerType === 'mouse' && parar(true)} onPointerLeave={(ev) => ev.pointerType === 'mouse' && parar(false)} onFocus={() => parar(true)} onBlur={() => parar(false)}>
+          {m.mal && <span className="sinal"><Icone n="aviso" t={20} /></span>}
           <span>{m.texto}</span>
           {m.desfaz && <button type="button" disabled={m.aSair} onClick={() => { desfazer(); tirarRecado() }}>Desfazer</button>}
+          {m.mal && <button type="button" className="fechar" aria-label="Fechar o aviso" disabled={m.aSair} onClick={tirarRecado}><Icone n="fechar" t={18} /></button>}
+          <i className="tempo" style={{ animationDuration: `${m.dura}ms` }} />
         </div>
       )}
     </div>
@@ -265,9 +274,9 @@ export function EscolherFicheiro({ aceita, escolher, children, icone }: { aceita
 export function CampoData({ rotulo, valor, min, limpa, classe, mudar: guardar }: { rotulo: string; valor: string; min?: string; /** Pode ficar vazia. */ limpa?: boolean; classe?: string; mudar: (v: string) => void }) {
   const [aEscrever, setAEscrever] = useState<string>()
   const v = aEscrever ?? valor, mal = !!min && !!v && v < min
-  const acabar = () => { if (aEscrever !== undefined && (aEscrever || limpa) && !mal && aEscrever !== valor) guardar(aEscrever); if (!mal) setAEscrever(undefined) }
+  const acabar = () => { if (mal) avisar('Essa data é antes do primeiro dia. Escolhe outra.'); if (aEscrever !== undefined && (aEscrever || limpa) && !mal && aEscrever !== valor) guardar(aEscrever); if (!mal) setAEscrever(undefined) }
   const escrever = (n: string) => {
     if (n && !(min && n < min) && matchMedia('(pointer: coarse)').matches) { setAEscrever(undefined); if (n !== valor) guardar(n) } else setAEscrever(n)
   }
-  return <label className={classe}>{rotulo}<input type="date" value={v} min={min} aria-invalid={mal || undefined} onChange={(ev) => escrever(ev.target.value)} onBlur={acabar} onKeyDown={(ev) => { if (ev.key === 'Enter') acabar() }} />{mal && <small className="fora">É antes do primeiro dia</small>}</label>
+  return <label className={classe}>{rotulo}<input type="date" value={v} min={min} aria-invalid={mal || undefined} onChange={(ev) => escrever(ev.target.value)} onBlur={acabar} onKeyDown={(ev) => { if (ev.key === 'Enter') acabar() }} /></label>
 }

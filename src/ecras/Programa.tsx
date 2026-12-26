@@ -13,7 +13,7 @@ import { comPrevia, outrasVezes, type Lugar, type Previa } from '../dados/previa
 import type { Dia, Estado, Mes, Pessoa } from '../dados/tipos'
 import { tomDaSaida } from '../folha/compor'
 import { Folha } from '../folha/Folha'
-import { Abre, AoLado, Botao, BotaoIcone, dizer, Interruptor, Janela, largarPaineis, useHaPainel, useLargo } from '../ui/base'
+import { Abre, AoLado, avisar, Botao, BotaoIcone, dizer, Interruptor, Janela, largarPaineis, useHaPainel, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { transicao } from '../ui/movimento'
 import { EditarDia } from './EditarDia'
@@ -97,7 +97,7 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
     const base = criar ? { ...e, meses: { ...e.meses, [chave]: { ...criarMes(e, chave, paraIso(new Date())), ...(evitados.length && { evitar: evitados }) } } } : e
     const r = distribuir(base, chave)
     if (!criar && !r.preenchidos) {
-      dizer(e.pessoas.length ? 'Ninguém está livre para os lugares que faltam.' : 'Diz primeiro quem dirige, em Pessoas.')
+      avisar(e.pessoas.length ? 'Ninguém está livre para os lugares que faltam.' : 'Diz primeiro quem dirige, em Pessoas.')
       return
     }
     // Ao criar um mês aproveita-se para esquecer ausências com mais de um ano.

@@ -1,7 +1,8 @@
 import { paraIso, somarDias } from './calendario'
-import { alternarCargo } from './cargos'
+import { alternarCargo, eInativo, INATIVO } from './cargos'
 import { corNumero, type Cor } from './cores'
 import { tirarGrupo } from './manutencao'
+import { deixarPartes, sexoDe } from './papeis'
 import type { Cargo, Estado, Grupo, Pessoa } from './tipos'
 
 /** Quem cuida do grupo. O superintendente do grupo é quem o preside e o ajudante é quem o substitui, se houver. */
@@ -36,7 +37,7 @@ function cargoCerto(e: Estado, pessoa: string | undefined) {
   for (const { v, cargo } of PAPEIS) {
     if (!e.cargos.some((c) => c.id === cargo)) continue
     const tem = e.grupos.some((g) => g[v] === pessoa)
-    p.cargos = tem ? [...new Set([...p.cargos, cargo])] : p.cargos.filter((c) => c !== cargo)
+    p.cargos = tem ? [...new Set([...p.cargos.filter((c) => c !== INATIVO), cargo])] : p.cargos.filter((c) => c !== cargo)
   }
 }
 /** Devolve quem deixou de ter um papel. */
@@ -69,11 +70,17 @@ export function mudarDeGrupo(e: Estado, pessoa: string, grupo: string | undefine
   if (g) for (const { v, cargo } of PAPEIS) if (!g[v] && p.cargos.includes(cargo) && !papelDe(e, pessoa)) g[v] = pessoa
 }
 
-/** Dar o cargo a quem já está num grupo sem ninguém nesse lugar põe essa pessoa a cuidar dele. Tirar o cargo tira o lugar. */
+/**
+ * Dar o cargo a quem já está num grupo sem ninguém nesse lugar põe essa pessoa a cuidar dele. Tirar o cargo tira o lugar.
+ * Quem fica inativo larga tudo o que tinha, também o grupo de que cuidava e aquilo em que entrava.
+ */
 export function trocarCargo(e: Estado, pessoa: string, cargo: Cargo) {
   const p = e.pessoas.find((x) => x.id === pessoa)
   if (!p) return
+  const sexo = sexoDe(p)
   alternarCargo(p, cargo, e.cargos)
+  // De um ancião ou de um servo sabia-se pelo cargo que é irmão. Sem o cargo tem de ficar escrito.
+  if (eInativo(p)) { if (sexo) p.sexo = sexo; largarPapeis(e, pessoa); p.entra = []; deixarPartes(p); return }
   const papel = PAPEIS.find((x) => x.cargo === cargo.id), g = grupoDe(e, p)
   if (!papel || !g) return
   if (!p.cargos.includes(cargo.id)) { if (g[papel.v] === pessoa) delete g[papel.v] } else if (!g[papel.v]) darPapel(e, g.id, papel.v, pessoa)

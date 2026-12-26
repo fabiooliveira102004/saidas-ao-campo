@@ -5,7 +5,7 @@ import { mudar, useEstado } from '../dados/loja'
 import { diaEMes, nomeDoOrador, numeroDoTema } from '../dados/oradores'
 import { escrito, porExtenso, procurarTemas, trocarTemas, variosTemas, vezesDosTemas } from '../dados/temas'
 import type { Tema } from '../dados/tipos'
-import { Abre, Botao, BotaoIcone, Campo, CampoData, dizer, EscolherFicheiro, Janela } from '../ui/base'
+import { Abre, avisar, Botao, BotaoIcone, Campo, CampoData, dizer, EscolherFicheiro, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
 const SUGESTOES = 6
@@ -19,7 +19,7 @@ export function TrazerTemas({ children }: { children: string }) {
     setALer(true)
     const l = await lerFicheiroTemas(f).catch(() => [])
     setALer(false)
-    if (!l.length) { dizer('Não encontrei os temas neste ficheiro. Tem de ser o S-34, dos esboços de discursos.'); return }
+    if (!l.length) { avisar('Não encontrei os temas neste ficheiro. Tem de ser o S-34, dos esboços de discursos.'); return }
     mudar((e) => trocarTemas(e, l))
     dizer(`Ficaram ${l.length} temas na app.`, true)
   }

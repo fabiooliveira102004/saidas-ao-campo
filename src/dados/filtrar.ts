@@ -13,7 +13,7 @@ export interface Escolha { id: string; t: string; /** O nome por inteiro, quando
 export interface Linha { f: Faceta; t: string; /** Fica sempre à vista. As outras abrem em Mais filtros. */ sempre?: true; /** Quantas ficam sem escolher nada aqui. */ todos: number; escolhas: Escolha[] }
 
 /** Para os botões caberem todos numa linha. */
-const CURTOS: Record<string, string> = { 'Servos ministeriais': 'Servos', 'Publicadores não batizados': 'Não batizados' }
+const CURTOS: Record<string, string> = { 'Servos ministeriais': 'Servos', 'Publicadores não batizados': 'Não batizados', 'Publicadores inativos': 'Inativos' }
 const TODOS_PIONEIROS = 'pioneiros', SEM_GRUPO = 'sem-grupo'
 
 function serve(e: Estado, p: Pessoa, f: Faceta, v: string, hoje: string): boolean {
