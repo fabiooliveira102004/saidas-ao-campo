@@ -6,7 +6,7 @@ import { useNuvem } from '../dados/nuvem'
 import { DO_SERVICO, DOS_TERRITORIOS, donoDaTarefa, donoDoCargo } from '../dados/responsavel'
 import { mudarDia } from '../dados/servico'
 import type { Tarefa } from '../dados/tipos'
-import { Botao, Campo, CampoData, dizer, Grupo, Janela, Opcoes } from '../ui/base'
+import { Botao, Campo, CampoData, dizer, Grupo, Janela, logo, Opcoes } from '../ui/base'
 
 /** Ajudam a começar quando se cria um lembrete. Escolher uma só enche os campos. */
 const IDEIAS: { titulo: string; cargo: string; dia: number; meses?: number[] }[] = [
@@ -39,7 +39,7 @@ export function EditarLembrete({ id, fechar }: { id?: string; fechar: () => void
       antes={() => { if (id && !t.titulo.trim()) alterar((x) => { x.titulo = 'Sem nome' }, 'titulo'); return true }}
       rodape={id ? <Botao tipo="perigo" icone="lixo" onClick={() => { fechar(); eliminarLembrete(id) }}>Eliminar</Botao> : <Botao tipo="forte" disabled={!t.titulo.trim()} onClick={criar}>Criar lembrete</Botao>}
     >
-      <Campo rotulo="O que é"><input type="text" autoFocus={!id} maxLength={200} value={t.titulo} placeholder="Por exemplo, pedir os convites" onKeyDown={(ev) => { if (ev.key === 'Enter' && !id) criar() }} onChange={(ev) => alterar((x) => { x.titulo = ev.target.value }, 'titulo')} /></Campo>
+      <Campo rotulo="O que é"><input type="text" {...logo(!id)} maxLength={200} value={t.titulo} placeholder="Por exemplo, pedir os convites" onKeyDown={(ev) => { if (ev.key === 'Enter' && !id) criar() }} onChange={(ev) => alterar((x) => { x.titulo = ev.target.value }, 'titulo')} /></Campo>
       {ideias.length > 0 && (
         <Grupo rotulo="Ou começa por uma ideia">
           <div className="atalhos">{ideias.map((i) => <button type="button" key={i.titulo} onClick={() => alterar((x) => { x.titulo = i.titulo; x.meses = i.meses ?? []; if (donoDoCargo(e, i.cargo)) { x.cargo = i.cargo; delete x.quem } mudarDia(x, i.dia, hoje) })}>{i.titulo}</button>)}</div>

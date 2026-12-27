@@ -10,6 +10,16 @@
     "contas": { "nome": "Administrar as contas", "ajuda": "Dar e tirar acessos. Com os outros ligados vê tudo, também as indicações dos anciãos. Sozinho só vê os nomes" }
   },
   "nomeados": { "anciao": "As indicações sobre pessoas. São de quem é ancião, pela ficha, e de quem administra as contas. Não se dá à parte" },
+  "vistas": {
+    "reunioes": { "nome": "O programa das reuniões", "frase": "as reuniões", "ajuda": "Quem faz cada parte nas semanas já publicadas", "de": ["publicador", "nao-batizado", "inativo"] },
+    "saidas": { "nome": "O programa das saídas ao campo", "frase": "as saídas", "ajuda": "Quem dirige em cada dia, a folha em PDF e onde fica cada sítio", "de": ["publicador", "nao-batizado", "inativo"] },
+    "eventos": { "nome": "Assembleias e eventos", "frase": "os eventos", "ajuda": "Assembleias, congresso, Celebração e visitas", "de": ["publicador", "nao-batizado", "inativo"] },
+    "limpeza": { "nome": "A limpeza e a manutenção", "frase": "a limpeza", "ajuda": "Que grupo limpa o salão em cada semana", "de": ["publicador", "nao-batizado", "inativo"] },
+    "falar": { "nome": "Com quem falar", "frase": "com quem falar", "ajuda": "O nome de quem trata das saídas, das reuniões, dos territórios e do resto", "de": ["publicador", "nao-batizado", "inativo"] },
+    "grupo": { "nome": "Quem está no seu grupo", "frase": "quem está no seu grupo", "ajuda": "Os nomes das pessoas do grupo de serviço a que pertence", "de": [] },
+    "grupos": { "nome": "Todos os grupos", "frase": "todos os grupos", "ajuda": "Os nomes de quem está em cada grupo", "de": ["anciao"] },
+    "assistencia": { "nome": "A assistência às reuniões", "frase": "a assistência", "ajuda": "Quantos estiveram e a média de cada mês", "de": ["anciao"] }
+  },
   "partes": {
     "segundos": { "estudo": "leitor-estudo", "sentinela": "leitor-sentinela" }
   },

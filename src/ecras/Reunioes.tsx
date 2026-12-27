@@ -68,9 +68,9 @@ export function ondeComecar(quando: (semana: string, tipo: TipoReuniao) => strin
   return { semana: esta, aba: 'meio' }
 }
 
-export function SemanaEAbas({ semana, aba, mudar: ir, quando, saidas = true, porPublicar, semanas }: { semana: string; aba: Aba; mudar: (s: string, a: Aba) => void; quando: (t: TipoReuniao) => Pick<Quando, 'data' | 'hora'> | undefined; saidas?: boolean; /** Para quem só vê, falta publicar em vez de não haver. */ porPublicar?: boolean; /** As semanas para escolher de uma vez, com o que se sabe de cada uma. */ semanas: { v: string; t?: string }[] }) {
+export function SemanaEAbas({ semana, aba, mudar: ir, quando, so, porPublicar, semanas }: { semana: string; aba: Aba; mudar: (s: string, a: Aba) => void; quando: (t: TipoReuniao) => Pick<Quando, 'data' | 'hora'> | undefined; /** Só estes separadores. */ so?: (a: Aba) => boolean; /** Para quem só vê, falta publicar em vez de não haver. */ porPublicar?: boolean; /** As semanas para escolher de uma vez, com o que se sabe de cada uma. */ semanas: { v: string; t?: string }[] }) {
   const esta = semanaDe(paraIso(new Date())), lista = (semanas.some((s) => s.v === semana) ? semanas : [...semanas, { v: semana }]).sort((a, b) => a.v.localeCompare(b.v))
-  const andar = (n: number) => void transicao(() => ir(somarDias(semana, n * 7), aba), n > 0 ? 'frente' : 'tras')
+  const andar = (n: number) => void transicao(() => ir(somarDias(semana, n * 7), aba), n > 0 ? 'frente' : 'tras'), abas = ABAS.filter((a) => !so || so(a.v))
   return (
     <>
       <div className="mudar-semana">
@@ -81,11 +81,11 @@ export function SemanaEAbas({ semana, aba, mudar: ir, quando, saidas = true, por
         <BotaoIcone icone="direita" rotulo="Semana seguinte" onClick={() => andar(1)} />
         {semana !== esta && <Botao tipo="leve" onClick={() => transicao(() => ir(esta, aba), semana < esta ? 'frente' : 'tras')}>Esta semana</Botao>}
       </div>
-      <div className="abas" role="tablist" aria-label="Reunião">
-        {ABAS.filter((a) => saidas || a.v !== 'saidas').map((a) => { const q = a.v === 'saidas' ? undefined : quando(a.v); return (
+      {abas.length > 1 && <div className="abas" role="tablist" aria-label="Reunião">
+        {abas.map((a) => { const q = a.v === 'saidas' ? undefined : quando(a.v); return (
           <button type="button" role="tab" key={a.v} aria-selected={a.v === aba} onClick={() => { if (a.v !== aba) transicao(() => ir(semana, a.v)) }}><strong>{a.t}</strong><small>{a.v === 'saidas' ? 'Quem dirige' : q ? `${maiuscula(DIAS_CURTOS[deIso(q.data).getDay()])} ${deIso(q.data).getDate()}, ${q.hora}` : porPublicar ? 'Por publicar' : 'Não há'}</small></button>
         ) })}
-      </div>
+      </div>}
     </>
   )
 }
@@ -248,7 +248,7 @@ function Fazer() {
       <div className={`com-resumo ${aba === 'saidas' ? 'sozinho' : ''}`}>
         <div className="lado-reuniao">
           <p className="nome-pagina">Reuniões da semana</p>
-          <SemanaEAbas semana={semana} aba={aba} mudar={mudarOnde} quando={(t) => encontroDe(e, semana, t)?.publicado ?? quandoReune(e, semana, t)} saidas={veSaidas} semanas={semanas} />
+          <SemanaEAbas semana={semana} aba={aba} mudar={mudarOnde} quando={(t) => encontroDe(e, semana, t)?.publicado ?? quandoReune(e, semana, t)} so={(a) => veSaidas || a !== 'saidas'} semanas={semanas} />
           {aba === 'saidas' ? <SaidasDaSemana dias={Object.values(e.meses).flatMap((m) => m.dias).filter((d) => d.data >= semana && d.data <= somarDias(semana, 6))} pessoas={e.pessoas} concelho={e.opcoes.feriado} abrir={() => ir('programa')} />
             : x ? (
               <div className="folha-reuniao" key={x.id}>

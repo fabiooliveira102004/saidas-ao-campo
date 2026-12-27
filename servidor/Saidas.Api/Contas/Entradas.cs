@@ -106,7 +106,7 @@ internal static class Entradas
         var pedeCodigo = !string.IsNullOrEmpty(definicoes["ChaveCriacao"]);
         if (eu is null) return new { ligado = false, google = google.IdCliente, pedeCodigo };
         var nome = await bd.Congregacoes.Where(x => x.Id == eu.Congregacao).Select(x => x.Nome).SingleAsync();
-        return new { ligado = true, google = google.IdCliente, pedeCodigo, eu = new { pessoa = eu.Conta.PessoaId, email = eu.Conta.Email, pode = eu.Pode, temSenha = eu.Conta.PasswordHash is not null }, congregacao = nome };
+        return new { ligado = true, google = google.IdCliente, pedeCodigo, eu = new { pessoa = eu.Conta.PessoaId, email = eu.Conta.Email, pode = eu.Pode, ve = await Registos.Meu.QueVe(bd, eu.Congregacao, eu.Conta.PessoaId, eu.Pode.Contains(Acessos.Contas)), temSenha = eu.Conta.PasswordHash is not null }, congregacao = nome };
     }
 
     private static async Task Abrir(SignInManager<Utilizador> entrada, UserManager<Utilizador> contas, Utilizador conta, TimeProvider relogio)

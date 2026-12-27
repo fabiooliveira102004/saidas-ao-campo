@@ -2,6 +2,8 @@ import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
 import { defineConfig, type Plugin } from 'vite'
 import type { AcceptedPlugin, Rule } from 'postcss'
+import { NOME } from './src/nome'
+import { AVE, ESPELHO } from './src/ui/ave'
 
 /**
  * Faz o sw.js com a lista exata dos ficheiros, para a app abrir sem internet logo à segunda vez. O servidor adormece e demora
@@ -46,10 +48,19 @@ const soComRato: AcceptedPlugin = {
   },
 }
 
+/** A ave que voa enquanto a app abre vai já desenhada na página, com o mesmo desenho do símbolo. */
+const aEntrada = (): Plugin => {
+  const nuvem = (w: string, x: string, y: string, v: number) => `<div class="voo-nuvem" style="--w:${w};--x:${x};--y:${y};--v:${v}"><svg viewBox="8 -4 72 44"><path d="M20 40a12 12 0 0 1 1-24A19 19 0 0 1 56 10a14 14 0 0 1 18 12 9 9 0 0 1-2 18z"/></svg></div>`
+  const ave = `<svg viewBox="0 0 64 64"><path d="${AVE.corpo}"/><path class="voo-asa" d="${AVE.asa}"/><g transform="${ESPELHO}"><path class="voo-asa" d="${AVE.asa}"/></g></svg>`
+  const nome = [...NOME].map((l, n) => `<i style="--n:${n}">${l}</i>`).join('')
+  const tudo = `${nuvem('min(46vmin,19rem)', '-34vw', '-27vh', 26)}${nuvem('min(30vmin,12rem)', '30vw', '-15vh', 14)}${nuvem('min(58vmin,25rem)', '25vw', '30vh', 40)}<div class="voo-ave"><div class="voo-x"><div class="voo-y"><div class="voo-rumo"><div class="voo-no-ar">${ave}</div></div></div></div></div><div class="voo-nome">${nome}</div>`
+  return { name: 'a-entrada', transformIndexHtml: (html) => html.replace('<!--voo-->', tudo) }
+}
+
 export default defineConfig({
   base: './',
   css: { postcss: { plugins: [soComRato] } },
   server: { proxy: { '/api': process.env.SAIDAS_API ?? 'http://127.0.0.1:5290' } },
-  plugins: [react(), semRede()],
+  plugins: [react(), aEntrada(), semRede()],
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1500 },
 })

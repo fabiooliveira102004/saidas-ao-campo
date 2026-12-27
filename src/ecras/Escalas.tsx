@@ -9,7 +9,7 @@ import { alternarEntra, entra } from '../dados/participa'
 import type { DiaSemana, Escala, Estado } from '../dados/tipos'
 import { podePartilharTexto, partilharTexto } from '../folha/exportar'
 import { usePode } from '../rotas'
-import { avisar, Botao, BotaoIcone, Campo, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
+import { avisar, Botao, BotaoIcone, Campo, dizer, Grupo, Interruptor, Janela, logo, Opcoes } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { EscolherPessoa } from './EscolherPessoa'
 import { MudarMes } from './Programa'
@@ -145,7 +145,7 @@ function EditarEscala({ id, fechar }: { id: string; fechar: () => void }) {
   const dentro = e.pessoas.filter((p) => entra(p, id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
   return (
     <Janela titulo={s.nome || 'Tarefa nova'} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => tirarEscala(x, id)); dizer('Tarefa tirada.', true); fechar() }}>Tirar</Botao>}>
-      <Campo rotulo="Nome"><input type="text" autoFocus={!s.nome} value={s.nome} placeholder="Por exemplo, Jardim" onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
+      <Campo rotulo="Nome"><input type="text" {...logo(!s.nome)} value={s.nome} placeholder="Por exemplo, Jardim" onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
       {(e.reunioes.length > 0 || s.reunioes) && <Interruptor rotulo="Nos dias das reuniões" ajuda="Se o horário das reuniões mudar, a tarefa muda também." valor={!!s.reunioes} mudar={(v) => alterar((x) => { if (v) x.reunioes = true; else delete x.reunioes })} />}
       {!s.reunioes && <Grupo rotulo="Dias"><Opcoes colunas={7} rotulo="Dias" opcoes={ORDEM_DIAS.map((x) => ({ v: x, t: DIAS_CURTOS[x], nome: DIAS[x] }))} ativas={s.dias} escolher={(v: DiaSemana) => alterar((x) => { x.dias = x.dias.includes(v) ? x.dias.filter((y) => y !== v) : [...x.dias, v] })} /></Grupo>}
       {(e.grupos.length > 0 || s.grupos) && <Interruptor rotulo="Reparte-se pelos grupos" ajuda="Em vez de pessoas, cada dia é de um grupo de serviço." valor={!!s.grupos} mudar={(v) => mudar((x) => porGrupos(x, aDe(x, id), v, paraIso(new Date())))} />}

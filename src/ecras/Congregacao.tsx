@@ -4,6 +4,7 @@ import { anosDe } from '../dados/assistencia'
 import { corNumero } from '../dados/cores'
 import { Abre } from '../ui/base'
 import { Icone } from '../ui/Icone'
+import { deixaVer } from '../dados/vistas'
 import { TabelaAssistencia } from './Assistencia'
 import { VerLimpeza } from './VerLimpeza'
 
@@ -29,8 +30,7 @@ function OutroGrupo({ g }: { g: OMeuGrupo }) {
 }
 
 /**
- * O grupo da pessoa e com quem falar. Quem cuida de um grupo vê também quem lá está, e um ancião vê os grupos todos e a
- * assistência. É o servidor que decide o que manda, aqui só se mostra o que veio.
+ * O grupo da pessoa e com quem falar. O resto depende do cargo dela, como quem administra tiver escolhido. É o servidor que decide o que manda, aqui só se mostra o que veio.
  */
 export function Congregacao({ meu }: { meu: OMeu }) {
   const g = meu.grupo, outros = (meu.grupos ?? []).filter((x) => x.ordem !== g?.ordem), falar = meu.falar ?? [], anos = anosDe(meu.assistencia ?? [])
@@ -46,10 +46,10 @@ export function Congregacao({ meu }: { meu: OMeu }) {
           </div>
         ) : <p className="nada">Ainda não estás em nenhum grupo de serviço de campo.</p>}
       </section>
-      <VerLimpeza meu={meu} />
+      {deixaVer(meu, 'limpeza') && <VerLimpeza meu={meu} />}
       {falar.length > 0 && <section><h2>Com quem falar</h2><dl className="com-quem-falar">{falar.map((x) => <div key={x.sobre}><dt>{SOBRE[x.sobre] ?? x.sobre}</dt><dd>{x.nomes.join(' ou ')}</dd></div>)}</dl></section>}
-      {outros.length > 0 && <section><h2>{g ? 'Os outros grupos' : 'Os grupos'}</h2><p className="nada">Vês isto por seres ancião.</p><ul className="outros-grupos">{outros.map((x) => <OutroGrupo key={x.ordem} g={x} />)}</ul></section>}
-      {anos.length > 0 && <section><h2>Assistência às reuniões</h2><p className="nada">A média de cada mês. Vês isto por seres ancião.</p><TabelaAssistencia anos={anos} /></section>}
+      {outros.length > 0 && <section><h2>{g ? 'Os outros grupos' : 'Os grupos'}</h2><ul className="outros-grupos">{outros.map((x) => <OutroGrupo key={x.ordem} g={x} />)}</ul></section>}
+      {anos.length > 0 && <section><h2>Assistência às reuniões</h2><p className="nada">A média de cada mês.</p><TabelaAssistencia anos={anos} /></section>}
     </div>
   )
 }

@@ -8,7 +8,7 @@ import { emTrocaDe, razoesDe, sugestoes, trocasExplicadas, type TrocaExplicada }
 import type { Lugar, Previa } from '../dados/previa'
 import type { Nome } from '../dados/tipos'
 import { usePode } from '../rotas'
-import { Abre, Botao, dizer, Janela, useLargo } from '../ui/base'
+import { Abre, Botao, dizer, Janela, logo, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { Opcao, useExperimentar } from './Opcao'
 import { ProgramaCurto } from './ProgramaCurto'
@@ -78,7 +78,7 @@ export function EscolherNome({ chave, lugar, previa, ver, mudou, fechar }: { cha
   const so = (d: string): Previa => ({ aqui: lugar, nome: { d } })
   const caixa = (
     <input
-      className="procura" type="search" autoFocus={comTeclado} value={procura} placeholder="Procurar ou escrever outro nome" aria-label="Procurar ou escrever outro nome"
+      className="procura" type="search" autoCorrect="off" autoComplete="off" spellCheck={false} {...logo(comTeclado)} value={procura} placeholder="Procurar ou escrever outro nome" aria-label="Procurar ou escrever outro nome"
       onChange={(ev) => { setProcura(ev.target.value); largar() }}
       onKeyDown={(ev) => { if (ev.key === 'Enter' && procura.trim()) { ev.preventDefault(); const p = filtrada[0]?.pessoa ?? outros[0]; por(p ? { d: p.id } : { t: procura.trim() }) } }}
     />
@@ -89,6 +89,7 @@ export function EscolherNome({ chave, lugar, previa, ver, mudou, fechar }: { cha
       titulo={esta ? 'Trocar quem dirige' : 'Quem dirige'}
       sub={`${maiuscula(DIAS[data.getDay()])}, ${data.getDate()} de ${MESES[data.getMonth()]}, às ${saida.hora}${dia.locais[lugar.indice] ? `. ${dia.locais[lugar.indice]}` : ''}`}
       fechar={fechar}
+      procurar={caixa}
       vista={!aoLado && <ProgramaCurto mes={mes} pessoas={e.pessoas} cfg={e.folha} aqui={lugar} previa={previa} />}
       rodape={!vazio(atual) && <Botao tipo="leve" onClick={() => por({})}>Deixar por atribuir</Botao>}
     >
@@ -102,7 +103,6 @@ export function EscolherNome({ chave, lugar, previa, ver, mudou, fechar }: { cha
           </Abre>
         </div>
       )}
-      {(aoLado || !!procura) && <div className="caixa-procura" key="procura">{caixa}</div>}
       {!procura && sugeridas.length > 0 && (
         <section className="trocar">
           <h3>{esta ? 'Pôr outra pessoa' : 'Sugestões'}</h3>
@@ -126,7 +126,6 @@ export function EscolherNome({ chave, lugar, previa, ver, mudou, fechar }: { cha
         </section>
       )}
       {!procura && filtrada.length > 0 && <h3 className="os-outros">{sugeridas.length ? 'Os outros' : 'Ninguém está livre'}</h3>}
-      {!aoLado && !procura && <div className="caixa-procura em-baixo" key="procura-baixo">{caixa}</div>}
       <ul className="candidatos escolher">
         {filtrada.map((c) => (
           <Opcao key={c.pessoa.id} nome={c.pessoa.nome} sub={razao(c, dia.data)} fraco={!!c.impedido || c.mesmoDia} atual={atual?.d === c.pessoa.id} acao="Pôr" fazer={() => por({ d: c.pessoa.id })} {...aVer(`l${c.pessoa.id}`, so(c.pessoa.id))} />

@@ -5,8 +5,9 @@ import { CORES, NOMES_CORES } from '../dados/cores'
 import { mudar, useEstado } from '../dados/loja'
 import type { Cargo } from '../dados/tipos'
 import { useNuvem } from '../dados/nuvem'
-import { Botao, Campo, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
+import { Botao, Campo, dizer, Grupo, Interruptor, Janela, logo, Opcoes } from '../ui/base'
 import { Icone } from '../ui/Icone'
+import { VistasDoCargo } from './Vistas'
 
 export function Cargos({ fechar }: { fechar: () => void }) {
   const e = useEstado()
@@ -36,7 +37,7 @@ export function Cargos({ fechar }: { fechar: () => void }) {
 
 function EditarCargo({ id, fechar }: { id: string; fechar: () => void }) {
   const e = useEstado()
-  const { ligacao } = useNuvem()
+  const { ligacao, sessao } = useNuvem()
   const c = comPublicadores(e.cargos).find((x) => x.id === id)
   if (!c) return null
   const alterar = (f: (c: Cargo) => void, fusao = '') => mudar((x) => f(terCargo(x, id)), fusao && id + fusao)
@@ -44,7 +45,7 @@ function EditarCargo({ id, fechar }: { id: string; fechar: () => void }) {
   return (
     <Janela titulo={c.nome || 'Cargo novo'} sub={n ? `${n === 1 ? '1 pessoa tem' : `${n} pessoas têm`} este cargo` : undefined} fechar={fechar}
       rodape={!deSempre(id) && <Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => tirarCargo(x, id)); dizer('Cargo tirado.', true); fechar() }}>Tirar</Botao>}>
-      <Campo rotulo="Nome"><input type="text" autoFocus={!c.nome} value={c.nome} placeholder="Por exemplo, Limpeza do salão" onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
+      <Campo rotulo="Nome"><input type="text" {...logo(!c.nome)} value={c.nome} placeholder="Por exemplo, Limpeza do salão" onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
       {deSempre(id) ? <p className="nada">Toda a gente é publicador, publicador não batizado ou publicador inativo, por isso este não se tira. O nome e a cor podes mudar.</p> : (
         <Grupo rotulo="Tipo" ajuda="Cada pessoa só pode ter um do serviço de campo e uma nomeação. Responsabilidades pode ter várias.">
           <Opcoes rotulo="Tipo" opcoes={TIPOS_CARGO.map((t) => ({ v: t.v, t: t.t }))} ativas={[c.tipo]} escolher={(v) => alterar((x) => { x.tipo = v })} />
@@ -53,6 +54,7 @@ function EditarCargo({ id, fechar }: { id: string; fechar: () => void }) {
       <Grupo rotulo="Cor">
         <div className="escolher-cor" role="group" aria-label="Cor">{CORES.map((k) => <button type="button" key={k} data-cor={k} aria-pressed={corDoCargo(c) === k} aria-label={NOMES_CORES[k]} title={NOMES_CORES[k]} onClick={() => alterar((x) => { x.cor = k })}><Icone n="certo" t={20} /></button>)}</div>
       </Grupo>
+      {ligacao === 'dentro' && sessao?.eu?.pode.includes('contas') && c.nome.trim() && <Grupo rotulo="O que vê na app" ajuda="O que é da própria pessoa vê-se sempre. Isto vale logo para toda a gente com este cargo."><VistasDoCargo cargo={c} /></Grupo>}
       {ligacao !== 'sem-servidor' && id !== INATIVO && (
         <Grupo rotulo="O que costuma poder fazer na app" ajuda="Fica já marcado quando criares a conta de alguém com este cargo. Podes sempre mudar pessoa a pessoa, e mudar aqui não mexe em contas que já existem.">
           {ACESSOS.map((a) => <Interruptor key={a.v} rotulo={a.t} ajuda={a.ajuda} valor={c.acesso.includes(a.v)} mudar={(v) => alterar((x) => { x.acesso = v ? [...x.acesso, a.v] : x.acesso.filter((y) => y !== a.v) })} />)}

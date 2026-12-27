@@ -87,10 +87,10 @@ const LEITOR_ESTUDO = 'leitor-estudo'
 const guardar = (p: Pessoa, papel: string) => (!p.cargos.includes('anciao') || p.faz?.[papel] ? 0 : papel === LEITOR_ESTUDO ? SO_SE_FALTAR : papelDe(papel).equipa ? 90 : 0)
 
 /** O nome de um lugar, como se diz numa frase. */
-const nomeDoLugar = (o: Posto) => papelDe(papelDoLado(o.parte.papel, o.lado)).t.toLocaleLowerCase('pt')
+const nomeDoLugar = (o: Posto) => { const { t } = papelDe(papelDoLado(o.parte.papel, o.lado)); return t.charAt(0).toLocaleLowerCase('pt') + t.slice(1) }
 /** O que esta pessoa já tem nesta reunião, sem contar com este lugar. */
 export const jaTem = (x: Encontro, pessoa: string, parte: string, lado: number) => postosDe(x).filter((o) => o.nome.d === pessoa && !(o.parte.id === parte && o.lado === lado))
-export const dizerLugares = (l: Posto[]) => juntarPalavras(l.map(nomeDoLugar))
+export const dizerLugares = (l: Posto[]) => juntarPalavras([...new Set(l.map(nomeDoLugar))])
 export const dizerDeMais = (nome: string, l: Posto[]) => `${nome} tem ${l.length === 2 ? 'duas' : l.length} responsabilidades nesta reunião, ${dizerLugares(l)}`
 
 /** Como fica esta pessoa neste lugar. Quanto menor o custo, mais indicada. Com `aParte` não se olha ao que ela já tem nesta reunião. */

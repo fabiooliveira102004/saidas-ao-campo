@@ -31,6 +31,7 @@ public sealed class Servidor : WebApplicationFactory<Saidas.Api.Dados.BaseDados>
         builder.UseSetting("ConnectionStrings:Saidas", _postgres.GetConnectionString());
         builder.UseSetting("ChaveCriacao", "codigo-de-teste");
         builder.UseSetting("Limites:Entrar", "100000");
+        builder.UseSetting("Limites:Tudo", "100000");
         builder.ConfigureTestServices(s => s.AddSingleton<IGoogle, GoogleAFingir>());
     }
 

@@ -4,6 +4,7 @@ import { deIso, DIAS, feriado, maiuscula, numeroDia, paraIso, semRepetir, somarD
 import { textoNome } from '../dados/distribuir'
 import { corDoGrupo } from '../dados/grupos'
 import { lerEncontro } from '../dados/leitores'
+import { deixaVer } from '../dados/vistas'
 import { limpezaDaReuniao, limpezaDoMeu } from '../dados/limpeza'
 import { novaPessoa } from '../dados/pessoas'
 import { diaDaReuniao } from '../dados/recados'
@@ -22,13 +23,14 @@ export const encontrosDoMeu = (meu: OMeu): Encontro[] => (meu.encontros ?? []).f
 
 /** O programa da semana, para quem não o faz. O próprio nome fica marcado. */
 export function VerReunioes({ meu }: { meu: OMeu }) {
+  const asReunioes = deixaVer(meu, 'reunioes'), asSaidas = deixaVer(meu, 'saidas')
   const l = useMemo(() => encontrosDoMeu(meu), [meu]), pessoas = useMemo(() => meu.pessoas.map((p) => novaPessoa(p.nome, { id: p.id })), [meu])
   const de = (s: string, t: string) => l.find((x) => x.semana === s && x.tipo === t)
-  const [{ semana, aba }, setOnde] = useState(() => ondeComecar((s, t) => de(s, t)?.publicado?.data)), x = aba === 'saidas' ? undefined : de(semana, aba), q = x?.publicado
+  const [{ semana, aba: escolhida }, setOnde] = useState(() => ondeComecar((s, t) => de(s, t)?.publicado?.data)), aba = asReunioes ? escolhida : 'saidas', x = aba === 'saidas' ? undefined : de(semana, aba), q = x?.publicado
   const limpeza = useMemo(() => limpezaDoMeu(meu), [meu]), limpa = x && limpeza ? limpezaDaReuniao({ limpezas: [limpeza.l], grupos: limpeza.grupos }, x.semana, x.tipo) : undefined, manutencao = aba !== 'saidas' && limpeza ? manutencaoNaSemana({ limpezas: [limpeza.l], eventos: limpeza.eventos }, semana) : undefined, aManutencao = manutencao && <ManutencaoNaReuniao v={manutencao} quem={quemNaManutencao({ grupos: limpeza!.grupos }, manutencao)} />
   return (
     <div className="ver-reunioes">
-      <SemanaEAbas semana={semana} aba={aba} mudar={(s, a) => setOnde({ semana: s, aba: a })} quando={(t) => de(semana, t)?.publicado} porPublicar semanas={[...new Set([semanaDe(paraIso(new Date())), ...l.map((y) => y.semana)])].map((v) => ({ v }))} />
+      <SemanaEAbas semana={semana} aba={aba} mudar={(s, a) => setOnde({ semana: s, aba: a })} quando={(t) => de(semana, t)?.publicado} porPublicar so={(a) => (a === 'saidas' ? asSaidas : asReunioes)} semanas={[...new Set([semanaDe(paraIso(new Date())), ...l.map((y) => y.semana)])].map((v) => ({ v }))} />
       {aba === 'saidas' ? <SaidasDaSemana dias={meu.meses.flatMap((m) => m.dias).filter((d) => d.data >= semana && d.data <= somarDias(semana, 6))} pessoas={pessoas} concelho={meu.concelho ?? undefined} eu={meu.pessoa} />
         : x && q ? <div className="folha-reuniao" key={x.id}><p className="quando-reuniao"><strong>{maiuscula(diaDaReuniao(q.data))}</strong>{[q.hora && `às ${q.hora}`, q.local].filter(Boolean).join(', ')}</p><CabecaReuniao leitura={x.leitura} /><ProgramaReuniao x={x} nome={(v) => textoNome(v, pessoas)} eu={meu.pessoa} />{limpa && <LimpaNaReuniao nome={limpa.nome} cor={corDoGrupo({ grupos: limpeza!.grupos }, limpa.grupo!)} meu={limpa.grupo === limpeza!.meu} />}{aManutencao}</div>
           : <div className="sem-reuniao"><Icone n="reuniao" t={44} /><h2>Ainda não está publicada</h2><p>Assim que estiver, aparece aqui.</p>{aManutencao}</div>}

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#F4F6F8" />
+    <meta name="theme-color" content="#1F5C9E" />
     <meta name="robots" content="noindex" />
     <meta name="description" content="Os programas da congregação, e o que cada um tem para fazer." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,9 +12,36 @@
     <link rel="apple-touch-icon" href="./icone-180.png" />
     <link rel="manifest" href="./app.webmanifest" />
     <title>JW Aves</title>
+    <style>
+      /* A entrada. Está aqui para se ver logo, antes de chegar o resto da app. O fim dela está em src/ui/entrada.ts. */
+      #voo { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; overflow: hidden; background: #1F5C9E; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+      #voo > * { grid-area: 1 / 1; }
+      #voo svg { display: block; width: 100%; height: 100%; overflow: visible; fill: #fff; }
+      #voo .voo-ave { width: min(50vmin, 15rem); height: min(50vmin, 15rem); }
+      #voo .voo-ave div { height: 100%; }
+      #voo .voo-x { animation: voo-x 1.1s cubic-bezier(.25, .6, .35, 1) both; }
+      #voo .voo-y { animation: voo-y 1.1s both; }
+      #voo .voo-rumo { transform-origin: 50% 44%; animation: voo-rumo 1.1s cubic-bezier(.45, .1, .4, 1) both; }
+      #voo .voo-no-ar { animation: voo-no-ar 1.6s 1.3s ease-in-out infinite alternate; }
+      #voo .voo-asa { transform-box: view-box; transform-origin: 33px 24px; animation: voo-asa .27s ease-in-out 3 alternate-reverse both, voo-abre .5s .81s cubic-bezier(.3, 1.5, .5, 1) forwards; }
+      #voo .voo-nome { margin-top: min(56vmin, 17rem); font: 700 clamp(1.6rem, 5.5vmin, 2.3rem)/1.2 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif; letter-spacing: -.01em; }
+      #voo .voo-nome i { display: inline-block; white-space: pre; font-style: normal; animation: voo-letra .45s calc(.82s + var(--n) * .03s) cubic-bezier(.2, .8, .2, 1) both; }
+      #voo .voo-nuvem { width: var(--w); height: calc(var(--w) * .5); opacity: .16; animation: voo-nuvem 2.6s cubic-bezier(.15, .6, .4, 1) both; translate: var(--x) var(--y); }
+      @keyframes voo-x { from { transform: translateX(calc(-50vw - 5rem)) scale(.4); } }
+      @keyframes voo-y { 0% { transform: translateY(34vh); animation-timing-function: cubic-bezier(.3, .3, .4, 1); } 74% { transform: translateY(-2.6vh); animation-timing-function: ease-in-out; } }
+      @keyframes voo-rumo { 0% { transform: rotate(62deg); } 50% { transform: rotate(40deg); } 84% { transform: rotate(-5deg); } }
+      @keyframes voo-asa { from { transform: scaleX(.42) skewY(16deg); } to { transform: scaleX(1.04) skewY(-9deg); } }
+      @keyframes voo-abre { from { transform: scaleX(.42) skewY(16deg); } to { transform: none; } }
+      @keyframes voo-no-ar { to { transform: translateY(-2%); } }
+      @keyframes voo-letra { from { opacity: 0; transform: translateY(.7em); } }
+      @keyframes voo-nuvem { from { transform: translateX(calc(var(--v) * 1vw)); opacity: 0; } 40% { opacity: .16; } }
+      @media (prefers-reduced-motion: reduce), print { #voo { display: none; } }
+    </style>
   </head>
   <body>
     <div id="raiz"></div>
+    <div id="voo" aria-hidden="true"><!--voo--></div>
+    <noscript><style>#voo { display: none; }</style></noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -94,7 +94,7 @@ export function Pessoas({ chave }: { chave: string }) {
           {todos.length > 8 && (
             <search className="achar">
               <div className="achar-topo">
-                <label className="caixa-lupa"><Icone n="procurar" t={20} /><input type="search" value={texto} placeholder="Procurar pelo nome" aria-label="Procurar pelo nome" autoComplete="off" onChange={(ev) => setTexto(ev.target.value)} /></label>
+                <label className="caixa-lupa"><Icone n="procurar" t={20} /><input type="search" autoCorrect="off" value={texto} placeholder="Procurar pelo nome" aria-label="Procurar pelo nome" autoComplete="off" onChange={(ev) => setTexto(ev.target.value)} /></label>
                 {escondidas.length > 0 && <Botao icone="escala" className={escolhidas ? 'com-escolhas' : ''} aria-expanded={mais} onClick={() => setMais(!mais)}>{`${largo ? 'Mais filtros' : 'Filtros'}${escolhidas ? `, ${escolhidas}` : ''}`}</Botao>}
               </div>
               {escolhas.filter(aVista).map(linha)}

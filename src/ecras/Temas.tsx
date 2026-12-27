@@ -5,7 +5,7 @@ import { mudar, useEstado } from '../dados/loja'
 import { diaEMes, nomeDoOrador, numeroDoTema } from '../dados/oradores'
 import { escrito, porExtenso, procurarTemas, trocarTemas, variosTemas, vezesDosTemas } from '../dados/temas'
 import type { Tema } from '../dados/tipos'
-import { Abre, avisar, Botao, BotaoIcone, Campo, CampoData, dizer, EscolherFicheiro, Janela } from '../ui/base'
+import { Abre, avisar, Botao, BotaoIcone, Campo, CampoData, dizer, EscolherFicheiro, Janela, logo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
 const SUGESTOES = 6
@@ -68,8 +68,7 @@ export function Temas({ fechar }: { fechar: () => void }) {
   const l = useMemo(() => { const x = procurarTemas(e, procura); return ordem === 'numero' ? x : [...x].sort((a, b) => { const q = (t: Tema) => m.get(t.id)?.proxima ?? m.get(t.id)?.ultima ?? ''; return q(a).localeCompare(q(b)) || Number(a.id) - Number(b.id) }) }, [e, procura, ordem, m])
   const ouvidos = e.temas.filter((t) => m.get(t.id)?.ultima).length
   return (
-    <Janela titulo="Temas dos discursos" sub={`${e.temas.length} temas${ouvidos ? `, ${ouvidos} com a data em que se ouviram` : ''}`} fechar={fechar} rodape={<TrazerTemas>Trazer outra lista</TrazerTemas>}>
-      <div className="caixa-procura"><input className="procura" type="search" value={procura} placeholder="Número ou palavra do título" aria-label="Procurar tema" onChange={(ev) => setProcura(ev.target.value)} /></div>
+    <Janela titulo="Temas dos discursos" procurar={<input className="procura" type="search" autoCorrect="off" autoComplete="off" spellCheck={false} {...logo()} value={procura} placeholder="Número ou palavra do título" aria-label="Procurar tema" onChange={(ev) => setProcura(ev.target.value)} />} sub={`${e.temas.length} temas${ouvidos ? `, ${ouvidos} com a data em que se ouviram` : ''}`} fechar={fechar} rodape={<TrazerTemas>Trazer outra lista</TrazerTemas>}>
       <div className="opcoes vista" role="group" aria-label="Ordem"><button type="button" aria-pressed={ordem === 'numero'} onClick={() => setOrdem('numero')}>Por número</button><button type="button" aria-pressed={ordem === 'tempo'} onClick={() => setOrdem('tempo')}>Há mais tempo sem se ouvir</button></div>
       {l.length > 0 ? <ul className="todos-temas">{l.map((t) => { const quem = e.oradores.filter((o) => o.temas.some((y) => numeroDoTema(y) === t.id)), este = aberto === t.id; return (
         <li key={t.id}>

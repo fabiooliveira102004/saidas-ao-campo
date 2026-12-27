@@ -20,14 +20,16 @@ internal static partial class Meu
     /// As reuniões publicadas, da semana passada para a frente. Vai o que se põe no quadro de anúncios. Quem recusou, quem
     /// é suplente e quem se pediu para evitar nunca saem daqui.
     /// </summary>
-    private static UmEncontro[] Encontros(IEnumerable<(string Id, JsonNode Dados)> todos, TimeProvider relogio)
+    private static UmEncontro[] Encontros(IEnumerable<(string Id, JsonNode Dados)> todos, TimeProvider relogio, string? soDe)
     {
+        // Quem não vê o programa das reuniões recebe só as partes em que está, com o nome de quem a faz com ele.
+        IEnumerable<JsonObject> DeQuemVe(JsonNode x) => AsPartes(x).Where(p => soDe is null || E(p["quem"], soDe) || E(p["com"], soDe));
         var desde = relogio.GetUtcNow().AddDays(-8).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         return [.. todos.Where(x => string.CompareOrdinal(Texto(x.Dados["publicado"]?["data"]) ?? "", desde) >= 0).Select(x => new UmEncontro(
-            x.Id, Texto(x.Dados["semana"]) ?? "", Texto(x.Dados["tipo"]) ?? "", Texto(x.Dados["leitura"]),
-            [.. (x.Dados["canticos"] as JsonArray ?? []).Select(Texto).OfType<string>()],
+            x.Id, Texto(x.Dados["semana"]) ?? "", Texto(x.Dados["tipo"]) ?? "", soDe is null ? Texto(x.Dados["leitura"]) : null,
+            [.. (soDe is null ? x.Dados["canticos"] as JsonArray ?? [] : []).Select(Texto).OfType<string>()],
             Texto(x.Dados["publicado"]!["data"])!, Texto(x.Dados["publicado"]!["hora"]) ?? "", Texto(x.Dados["publicado"]!["local"]) ?? "",
-            [.. AsPartes(x.Dados).Select(p => new UmaParte(Texto(p["id"]) ?? "", Texto(p["papel"]) ?? "", Texto(p["titulo"]), p["minutos"] is JsonValue v && v.TryGetValue<int>(out var m) ? m : null, Texto(p["nota"]), Texto(p["onde"]), QuemE(p["quem"]), QuemE(p["com"])))])).OrderBy(x => x.Data, StringComparer.Ordinal)];
+            [.. DeQuemVe(x.Dados).Select(p => new UmaParte(Texto(p["id"]) ?? "", Texto(p["papel"]) ?? "", Texto(p["titulo"]), p["minutos"] is JsonValue v && v.TryGetValue<int>(out var m) ? m : null, Texto(p["nota"]), Texto(p["onde"]), QuemE(p["quem"]), QuemE(p["com"])))])).Where(x => soDe is null || x.Partes.Length > 0).OrderBy(x => x.Data, StringComparer.Ordinal)];
     }
     private static UmNome? QuemE(JsonNode? n) => n is JsonObject o ? new(Texto(o["d"]), Texto(o["t"])) : null;
     private static IEnumerable<JsonObject> AsPartes(JsonNode encontro) => (encontro["partes"] as JsonArray ?? []).OfType<JsonObject>();

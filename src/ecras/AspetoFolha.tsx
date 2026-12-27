@@ -96,7 +96,6 @@ export function AspetoFolha({ chave }: { chave: string }) {
             <Grupo rotulo="Papel"><Opcoes rotulo="Papel" opcoes={[{ v: 'a4', t: 'A4' }, { v: 'letter', t: 'Carta' }]} ativas={[f.papel]} escolher={(v) => por('papel', v as ConfigFolha['papel'])} /></Grupo>
             {classico && <Campo rotulo="Altura das linhas"><input type="range" min={14} max={26} step={0.24} value={f.alturaLinha} onChange={(ev) => por('alturaLinha', Number(ev.target.value), true)} /></Campo>}
             {classico && <Campo rotulo="Grossura dos traços"><input type="range" min={0.4} max={2.4} step={0.1} value={f.linhas} onChange={(ev) => por('linhas', Number(ev.target.value), true)} /></Campo>}
-            {classico && <Interruptor rotulo="Faixa cinzenta entre semanas" valor={f.faixas} mudar={(v) => por('faixas', v)} />}
             {classico && <Interruptor rotulo="Linha vazia por baixo do cabeçalho" valor={f.linhaVazia} mudar={(v) => por('linhaVazia', v)} />}
             </Bloco>
             <Bloco titulo="O que aparece">

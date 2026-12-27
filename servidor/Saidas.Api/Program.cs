@@ -64,7 +64,9 @@ servicos.AddRateLimiter(o =>
     o.AddPolicy("entrar", c => RateLimitPartition.GetFixedWindowLimiter(Quem(c), _ => new() { PermitLimit = limite, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("meu", c => RateLimitPartition.GetFixedWindowLimiter(c.User.Identity?.Name ?? Quem(c), _ => new() { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("designar", c => RateLimitPartition.GetFixedWindowLimiter(c.User.Identity?.Name ?? Quem(c), _ => new() { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
-    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c => RateLimitPartition.GetFixedWindowLimiter(Quem(c), _ => new() { PermitLimit = 600, Window = TimeSpan.FromMinutes(1) }));
+    // No salão toda a gente sai pela mesma ligação, e por isso conta como um só.
+    var tudo = definicoes.GetValue("Limites:Tudo", 1500);
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(c => RateLimitPartition.GetFixedWindowLimiter(Quem(c), _ => new() { PermitLimit = tudo, Window = TimeSpan.FromMinutes(1) }));
 });
 if (atrasDeProxy)
     servicos.Configure<ForwardedHeadersOptions>(o =>
@@ -122,6 +124,7 @@ app.Use(async (c, seguinte) =>
 Entradas.Mapear(api);
 Sincronizar.Mapear(api);
 Meu.Mapear(api);
+Vistas.Mapear(api);
 api.MapFallback(() => Results.Json(new { erro = "Não existe." }, statusCode: (int)HttpStatusCode.NotFound));
 // O Render pergunta aqui se a app está viva. Não toca na base de dados, para o Neon poder adormecer.
 app.MapGet("/saude", () => "bem");

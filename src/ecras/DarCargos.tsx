@@ -29,7 +29,7 @@ export function TocarEmQuem({ titulo, cor, tem, tocar, info, so, nota }: { /** S
     <div className="dar-a" data-cor={cor}>
       <h3 aria-live="polite">{titulo}<small>{n === 1 ? '1 pessoa' : `${n} pessoas`}</small></h3>
       {nota && <p className="nada">{nota}</p>}
-      {gente.length > 20 && <input type="search" value={procura} placeholder="Procurar" aria-label="Procurar pessoa" onChange={(ev) => setProcura(ev.target.value)} />}
+      {gente.length > 20 && <input type="search" autoCorrect="off" autoComplete="off" spellCheck={false} value={procura} placeholder="Procurar" aria-label="Procurar pessoa" onChange={(ev) => setProcura(ev.target.value)} />}
       <ul>
         {gente.filter((p) => simples(p.nome).includes(simples(procura))).map((p) => (
           <li key={p.id}><button type="button" aria-pressed={tem(p)} onClick={() => tocar(p.id)}><span className="visto"><Icone n="certo" t={18} /></span><span>{p.nome}<small>{info(p)}</small></span></button></li>

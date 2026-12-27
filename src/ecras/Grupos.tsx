@@ -70,7 +70,7 @@ export function Grupos() {
         </div>
       ) : (
         <>
-          {e.pessoas.length > 20 && <input className="procurar-pessoa" type="search" value={procura} placeholder="Procurar em que grupo está alguém" aria-label="Procurar em que grupo está uma pessoa" onChange={(ev) => setProcura(ev.target.value)} />}
+          {e.pessoas.length > 20 && <input className="procurar-pessoa" type="search" autoCorrect="off" autoComplete="off" spellCheck={false} value={procura} placeholder="Procurar em que grupo está alguém" aria-label="Procurar em que grupo está uma pessoa" onChange={(ev) => setProcura(ev.target.value)} />}
           {!achados && podePessoas && soltas.length > 0 && (
             <div className="faixa aviso-leve"><Icone n="pessoas" t={20} /><span>{soltas.length === 1 ? `${soltas[0].nome} ainda não tem grupo.` : `${pessoas(soltas.length)} ainda não têm grupo. Escolhes o grupo e tocas em quem é dele.`}</span><Botao tipo="forte" onClick={() => setPor(true)}>Pôr nos grupos</Botao></div>
           )}

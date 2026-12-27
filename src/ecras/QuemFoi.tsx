@@ -7,7 +7,7 @@ import { mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
 import { dirige } from '../dados/participa'
 import type { Estado, Ida, Nome } from '../dados/tipos'
-import { Botao, dizer, Janela, useLargo } from '../ui/base'
+import { Botao, dizer, Janela, logo, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import type { Lugar } from '../dados/previa'
 
@@ -58,7 +58,7 @@ export function QuemFoi({ chave, lugar, fechar, emendar, naoFoi }: { chave: stri
       {!aEscolher ? <p className="nota-ida">{ida?.foi ? 'Está confirmado. Toca outra vez em Foi para voltar a deixar por confirmar.' : 'Se não foi, dizes a seguir quem foi no lugar.'} Isto não aparece na folha nem a quem só vê o programa.</p> : (
         <section className="no-lugar">
           <h3>Quem foi no lugar?</h3>
-          <input className="procura" type="search" autoFocus={comTeclado} value={procura} placeholder="Procurar ou escrever outro nome" aria-label="Procurar ou escrever quem foi no lugar" onChange={(ev) => setProcura(ev.target.value)}
+          <input className="procura" type="search" autoCorrect="off" autoComplete="off" spellCheck={false} {...logo(comTeclado)} value={procura} placeholder="Procurar ou escrever outro nome" aria-label="Procurar ou escrever quem foi no lugar" onChange={(ev) => setProcura(ev.target.value)}
             onKeyDown={(ev) => { if (ev.key === 'Enter' && procura.trim()) { ev.preventDefault(); foi(lista[0] ? { d: lista[0].p.id } : { t: procura.trim() }) } }} />
           {!q && <button type="button" className="ninguem" aria-pressed={!!ida?.ninguem} onClick={() => por({ foi: false, ninguem: true }, `Fica dito que não foi ninguém no dia ${dizDia(dia.data)}.`)}><Icone n="evitar" t={20} />Não foi ninguém{ida?.ninguem && <Icone n="certo" t={20} />}</button>}
           <ul className="candidatos">

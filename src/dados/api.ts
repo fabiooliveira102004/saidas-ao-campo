@@ -36,14 +36,16 @@ export interface Sessao {
   google?: string | null
   pedeCodigo?: boolean
   congregacao?: string
-  eu?: { pessoa: string; email: string; pode: (Acesso | Nomeado)[]; temSenha: boolean }
+  eu?: { pessoa: string; email: string; pode: (Acesso | Nomeado)[]; /** O que o cargo dela deixa ver, além do que é seu. */ ve?: string[] | null; temSenha: boolean }
 }
 export interface Conta { pessoa: string; email: string; pode: Acesso[]; convite: boolean; ultimaEntrada: string | null }
-export interface OMeuGrupo { nome: string; ordem: number; superintendente?: string | null; ajudante?: string | null; sou: boolean; /** Só para quem cuida do grupo e para os anciãos. */ pessoas?: string[] | null }
+export interface OMeuGrupo { nome: string; ordem: number; superintendente?: string | null; ajudante?: string | null; sou: boolean; /** Só para quem o pode ver. */ pessoas?: string[] | null }
 /** Quem vai à manutenção do salão. Um grupo diz-se pelo lugar que tem na lista. */
 interface ManutencaoDoMeu { semana?: string | number | null; nao?: boolean | null; dia?: number | null; hora?: string | null; todos?: boolean | null; grupos: number[]; nota?: string | null }
 export interface OMeu {
   pessoa: string
+  /** O que o cargo desta pessoa deixa ver. O resto nem vem. */
+  ve?: string[] | null
   folha?: unknown
   meses: { chave: string; quando: string; desde?: string | null; dias: Dia[] }[]
   pessoas: { id: string; nome: string; curto?: string | null }[]
@@ -63,13 +65,13 @@ export interface OMeu {
   locais?: { id: string; nome: string; mapa?: string | null; /** Quantas. Pedem-se uma a uma e ficam guardadas no aparelho. */ fotos?: number; versao?: number }[]
   /** O grupo desta pessoa e quem o superintende. A ordem dá a cor. */
   grupo?: OMeuGrupo | null
-  /** Todos os grupos, com quem lá está. Só chega aos anciãos. */
+  /** Todos os grupos, com quem lá está. Só chega a quem os pode ver. */
   grupos?: OMeuGrupo[] | null
-  /** Quantos estiveram em cada reunião. Só chega aos anciãos. */
+  /** Quantos estiveram em cada reunião. Só chega a quem a pode ver. */
   assistencia?: Contada[] | null
   /** Com quem se fala sobre cada coisa. */
   falar?: { sobre: string; nomes: string[] }[]
-  /** O que a congregação tem marcado. É de todos, por isso toda a gente vê. */
+  /** O que a congregação tem marcado. */
   eventos?: unknown[]
   /** Que grupo limpa o salão em cada semana. Um grupo diz-se pelo lugar que tem na lista. */
   limpeza?: { como: ComoLimpa; fazer?: string[] | null; grupos: string[]; meu?: number | null; semanas: Record<string, (number | null)[]>; gerais: { id: string; data: string; hora?: string | null; nota?: string | null; grupos: number[] }[]; manutencao?: (ManutencaoDoMeu & { meses: Record<string, ManutencaoDoMeu> }) | null } | null

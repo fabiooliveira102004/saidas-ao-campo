@@ -51,7 +51,7 @@ export function Territorios() {
           <div className="filtros">
             <div className="opcoes vista estados" role="group" aria-label="Mostrar">{FILTROS.map((f) => <button type="button" key={f.v} aria-pressed={filtro === f.v} onClick={() => setFiltro(f.v)}>{f.t}<small>{e.territorios.filter((t) => passa(t, f.v)).length}</small></button>)}</div>
             {etiquetas.length > 0 && <div className="opcoes miudas numa-linha" role="group" aria-label="Só com esta etiqueta">{etiquetas.map((x) => <button type="button" key={x.t} data-cor={corDaEtiqueta(x.t)} aria-pressed={x.t === so} onClick={() => setEtiqueta(x.t === so ? undefined : x.t)}>{x.t}<small>{x.n}</small></button>)}</div>}
-            {e.territorios.length > 8 && <input type="search" value={procura} placeholder="Procurar" aria-label="Procurar território ou pessoa" onChange={(ev) => setProcura(ev.target.value)} />}
+            {e.territorios.length > 8 && <input type="search" autoCorrect="off" autoComplete="off" spellCheck={false} value={procura} placeholder="Procurar" aria-label="Procurar território ou pessoa" onChange={(ev) => setProcura(ev.target.value)} />}
           </div>
           <ul className="lista">
             {lista.map((t) => {

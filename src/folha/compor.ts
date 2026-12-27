@@ -158,7 +158,6 @@ function classico(c: Contexto) {
 
   c.semanas.forEach((semana, iS) => {
     if (iS > 0) {
-      if (cfg.faixas) p.ret(x0 - e / 2, y + e / 2, LARGURA_TABELA + e, vao - e, '#F2F2F2')
       y += vao
       hor(x0, xf, y)
     }

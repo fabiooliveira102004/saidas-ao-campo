@@ -13,7 +13,7 @@ export const FOLHA_PADRAO: ConfigFolha = {
   modelo: 'classico', papel: 'a4', letra: 'serif',
   titulo: 'SAÍDAS AO CAMPO - {MÊS} {ANO}', cabDia: 'DIA', cabLocal: 'LOCAL/DIRIGENTE',
   cor: '#215C98', corDia: '#104861', maiusculas: true, tamanho: 12, alturaLinha: 18.24, linhas: 1.2,
-  faixas: true, linhaVazia: true, icone: 'conversa', rodape: '', mostrarAnulados: true, mostrarEventos: true, destacarFeriados: true, textoPorAtribuir: '',
+  linhaVazia: true, icone: 'conversa', rodape: '', mostrarAnulados: true, mostrarEventos: true, destacarFeriados: true, textoPorAtribuir: '',
   destacarDia: true, coresHora: true, corManha: '#FFE29A', corTarde: '#C3D5FA', corZoom: '#AEE3DA',
 }
 

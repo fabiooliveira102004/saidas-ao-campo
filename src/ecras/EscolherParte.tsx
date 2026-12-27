@@ -12,7 +12,7 @@ import { recadosDaReuniao } from '../dados/recados'
 import { dizerLado, nomeEm, porNome, respostaEm, tituloDaParte } from '../dados/reunioes'
 import type { Designacao, Encontro, Estado, Nome } from '../dados/tipos'
 import { usePode } from '../rotas'
-import { Abre, avisar, Botao, Campo, dizer, Interruptor, Janela, useLargo } from '../ui/base'
+import { Abre, avisar, Botao, Campo, dizer, Interruptor, Janela, logo, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { Avisar } from './AvisarReuniao'
 import { Opcao, useExperimentar } from './Opcao'
@@ -90,8 +90,12 @@ export function EscolherParte({ x, lugar, sub, ver, alterar, mudou, abrir, link,
     dizer(`${nova.nome} ficou na lista de pessoas.`, true)
     mudou([lugar]); fechar()
   }
+  const caixa = (
+    <input className="procura" type="search" autoCorrect="off" autoComplete="off" spellCheck={false} {...logo(comTeclado)} value={procura} placeholder="Procurar ou escrever outro nome" aria-label="Procurar ou escrever outro nome" onChange={(ev) => { setProcura(ev.target.value); largar() }}
+      onKeyDown={(ev) => { if (ev.key === 'Enter' && p) { ev.preventDefault(); por(outros[0] ? { d: outros[0].pessoa.id } : { t: procura.trim() }) } }} />
+  )
   return (
-    <Janela titulo={dizerLado(parte, lado)} sub={sub} fechar={fechar} rodape={!vazio(atual) && <Botao tipo="leve" onClick={() => por({})}>Deixar por escolher</Botao>}>
+    <Janela titulo={dizerLado(parte, lado)} procurar={caixa} sub={sub} fechar={fechar} rodape={!vazio(atual) && <Botao tipo="leve" onClick={() => por({})}>Deixar por escolher</Botao>}>
       {parte.com && <div className="opcoes vista lados" role="group" aria-label="Lugar">{([0, 1] as const).map((l) => <button type="button" key={l} aria-pressed={l === lado} onClick={() => abrir({ parte: parte.id, lado: l })}>{l ? papel.par : 'Quem faz'}<small>{textoNome(nomeEm(parte, l), e.pessoas) || 'Por escolher'}</small></button>)}</div>}
       {esta && !procura && (
         <div className="porque-este">
@@ -108,8 +112,6 @@ export function EscolherParte({ x, lugar, sub, ver, alterar, mudou, abrir, link,
           {eu && veIndicacoes() && !eu.impedido && <Botao tipo="leve" icone="evitar" onClick={deixou}>Já não faz designações</Botao>}
         </div>
       )}
-      <div className="caixa-procura"><input className="procura" type="search" autoFocus={comTeclado} value={procura} placeholder="Procurar ou escrever outro nome" aria-label="Procurar ou escrever outro nome" onChange={(ev) => { setProcura(ev.target.value); largar() }}
-        onKeyDown={(ev) => { if (ev.key === 'Enter' && p) { ev.preventDefault(); por(outros[0] ? { d: outros[0].pessoa.id } : { t: procura.trim() }) } }} /></div>
       {!procura && sugeridas.length > 0 && <section className="trocar"><h3>{esta ? 'Pôr outra pessoa' : 'Sugestões'}</h3><ul>{sugeridas.map((q) => linha(q, true))}</ul></section>}
       {!procura && !livres.length && (papel.cargo && !esta && podeCriar
         ? <div className="faixa falta"><Icone n="pessoas" t={22} /><span>Ninguém está livre. Aqui só entra quem estiver marcado para isto.</span><Botao onClick={verEquipa}>Marcar quem faz</Botao></div>

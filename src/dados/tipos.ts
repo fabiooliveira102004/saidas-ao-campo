@@ -347,7 +347,6 @@ export interface ConfigFolha {
   tamanho: number
   alturaLinha: number
   linhas: number
-  faixas: boolean
   linhaVazia: boolean
   icone: 'conversa' | 'proprio' | 'nenhum'
   imagem?: string

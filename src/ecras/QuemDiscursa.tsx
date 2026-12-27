@@ -11,7 +11,7 @@ import { diaDaReuniao } from '../dados/recados'
 import { DISCURSO, encontroDe, encontroNovo } from '../dados/reunioes'
 import { paraWhatsApp, temWhatsApp } from '../dados/telefone'
 import type { Encontro, Estado, Nome } from '../dados/tipos'
-import { avisar, Botao, dizer, Janela, useLargo } from '../ui/base'
+import { avisar, Botao, dizer, Janela, logo, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 import { copiar } from './AvisarReuniao'
 import { FichaOrador } from './FichaOrador'
@@ -70,8 +70,11 @@ export function QuemDiscursa({ semana, ver, mudou, fechar, children }: { semana:
     const nome = nomeDoOrador(q.orador), [primeira, ...mais] = q.razoes, de = q.orador.congregacao
     return <Opcao key={q.orador.id} nome={nome} sub={[de, de ? minuscula(q.impedido ?? primeira) : q.impedido ?? primeira].filter(Boolean).join(', ')} mais={comRazoes ? mais : undefined} contra={!q.impedido && q.reparo ? [q.reparo] : undefined} fraco={!!q.impedido} atual={q.orador.id === m.orador?.id} acao="Pôr" fazer={() => por({ orador: q.orador.id }, nome)} {...aVer(q.orador.id, nome)} />
   }
+  const caixa = (
+    <input className="procura" type="search" autoCorrect="off" autoComplete="off" spellCheck={false} {...logo(comTeclado && !m.nome)} value={procura} placeholder="Procurar ou escrever outro nome" aria-label="Procurar ou escrever outro nome" onChange={(ev) => { setProcura(ev.target.value); largar() }} onKeyDown={(ev) => { if (ev.key !== 'Enter' || !p) return; ev.preventDefault(); if (outros[0]) por({ orador: outros[0].orador.id }, nomeDoOrador(outros[0].orador)); else if (daCasa[0]) por({ d: daCasa[0].pessoa.id }, daCasa[0].pessoa.nome); else juntar() }} />
+  )
   return (
-    <Janela titulo="Discurso público" sub={maiuscula(diaDaReuniao(m.data))} fechar={fechar} rodape={m.nome && <Botao tipo="leve" onClick={() => por(undefined)}>Deixar por convidar</Botao>}>
+    <Janela titulo="Discurso público" procurar={caixa} sub={maiuscula(diaDaReuniao(m.data))} fechar={fechar} rodape={m.nome && <Botao tipo="leve" onClick={() => por(undefined)}>Deixar por convidar</Botao>}>
       {m.evento && <p className="faixa aviso-leve"><Icone n="evento" t={20} /><span>É a semana da {m.evento.charAt(0).toLocaleLowerCase('pt') + m.evento.slice(1)}. O discurso costuma ser dele.</span></p>}
       {m.nome && !p && (
         <div className="porque-este">
@@ -87,7 +90,6 @@ export function QuemDiscursa({ semana, ver, mudou, fechar, children }: { semana:
           <Tema m={m} mudar={(v) => alterar((est) => porTema(est, semana, v), `tema${semana}`)} />
         </div>
       )}
-      <div className="caixa-procura"><input className="procura" type="search" autoFocus={comTeclado && !m.nome} value={procura} placeholder="Procurar ou escrever outro nome" aria-label="Procurar ou escrever outro nome" onChange={(ev) => { setProcura(ev.target.value); largar() }} onKeyDown={(ev) => { if (ev.key !== 'Enter' || !p) return; ev.preventDefault(); if (outros[0]) por({ orador: outros[0].orador.id }, nomeDoOrador(outros[0].orador)); else if (daCasa[0]) por({ d: daCasa[0].pessoa.id }, daCasa[0].pessoa.nome); else juntar() }} /></div>
       {!l.length && !p && !m.nome && <p className="nada">Ainda não há oradores na lista. Escreve o nome de quem vais convidar e junta-o.</p>}
       {sugeridos.length > 0 && <section className="trocar"><h3>{m.nome ? 'Convidar outro' : 'Quem convidar'}</h3><ul>{sugeridos.map((q) => linha(q, true))}</ul></section>}
       {outros.length > 0 && <><h3 className="os-outros">{p ? 'Oradores' : 'Os outros'}</h3><ul className="candidatos escolher">{outros.map((q) => linha(q, false))}</ul></>}

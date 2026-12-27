@@ -17,7 +17,8 @@ public sealed record PedidoDesignacao(string? Encontro, string? Parte, int Lado,
 /// <summary>
 /// O que qualquer pessoa com conta vê. Só os programas já publicados, com os nomes que lá estão, e as coisas dela.
 /// Ausências, emails, telefones e cargos dos outros nunca saem daqui. De um cargo só se sabe com quem falar sobre cada coisa.
-/// Quem cuida de um grupo vê também quem lá está, e os anciãos veem os grupos todos e a assistência às reuniões.
+/// O que não é dela depende do cargo, como quem administra tiver escolhido em Vistas. O que está fechado nem sai do servidor.
+/// Quem cuida de um grupo vê sempre quem lá está.
 /// </summary>
 internal static partial class Meu
 {
@@ -35,7 +36,7 @@ internal static partial class Meu
         api.MapGroup("/designacoes").AddEndpointFilter<ComSessao>().MapPost("/saltar", Saltar).RequireRateLimiting("designar");
     }
 
-    private static Task<object> Ver(HttpContext c, BaseDados bd, TimeProvider relogio) => OQueVe(c.Eu(), c.Eu().Conta.PessoaId, bd, relogio);
+    private static Task<object> Ver(HttpContext c, BaseDados bd, TimeProvider relogio) => OQueVe(c.Eu(), c.Eu().Conta.PessoaId, bd, relogio, c.Eu().Pode.Contains(Acessos.Contas));
 
     /// <summary>Quem administra e já vê tudo pode ver a app como a vê outra pessoa. Serve para confirmar que ninguém vê de mais.</summary>
     private static async Task<object> VerComo(string pessoa, HttpContext c, BaseDados bd, TimeProvider relogio)
@@ -43,19 +44,30 @@ internal static partial class Meu
         var eu = c.Eu();
         foreach (var a in Acessos.Todos) eu.Exigir(a);
         if (!Sincronizar.IdValido(pessoa) || !await bd.Registos.AnyAsync(r => r.CongregacaoId == eu.Congregacao && r.Tipo == "pessoa" && r.Id == pessoa && r.Dados != null)) throw new Recusa(404, "Essa pessoa já não está na lista.");
-        return await OQueVe(eu, pessoa, bd, relogio);
+        return await OQueVe(eu, pessoa, bd, relogio, tudo: false);
     }
 
-    private static async Task<object> OQueVe(Eu eu, string eMeu, BaseDados bd, TimeProvider relogio)
+    /// <summary>O que esta pessoa pode ver além do que é dela. Quem administra as contas vê tudo.</summary>
+    public static async Task<string[]> QueVe(BaseDados bd, Guid congregacao, string pessoa, bool tudo)
     {
+        if (tudo) return Acessos.Vistas;
+        var ficha = await bd.Registos.AsNoTracking().Where(r => r.CongregacaoId == congregacao && r.Tipo == "pessoa" && r.Id == pessoa && r.Dados != null).Select(r => r.Dados).SingleOrDefaultAsync();
+        var ve = Vistas.De(Cargos(ficha is null ? null : JsonNode.Parse(ficha)), await Vistas.Mudadas(bd, congregacao));
+        return [.. Acessos.Vistas.Where(ve.Contains)];
+    }
+
+    private static async Task<object> OQueVe(Eu eu, string eMeu, BaseDados bd, TimeProvider relogio, bool tudo)
+    {
+        var ve = await QueVe(bd, eu.Congregacao, eMeu, tudo);
+        bool Ve(string v) => ve.Contains(v);
         var registos = await bd.Registos.AsNoTracking().Where(r => r.CongregacaoId == eu.Congregacao && r.Dados != null && (r.Tipo == "mes" || r.Tipo == "pessoa" || (r.Tipo == "geral" && (r.Id == "folha" || r.Id == "opcoes")) || r.Tipo == "ausencia" || r.Tipo == "resposta" || r.Tipo == "escala" || r.Tipo == "limpeza" || r.Tipo == "turno" || r.Tipo == "local" || r.Tipo == "tarefa" || r.Tipo == "territorio" || r.Tipo == "grupo" || r.Tipo == "evento" || r.Tipo == "encontro" || r.Tipo == "cargo" || (r.Tipo == "aceite" && r.Id.EndsWith("-" + eMeu)))).ToListAsync();
         var lidos = registos.ToLookup(r => r.Tipo, r => (r.Id, r.Versao, Dados: JsonNode.Parse(r.Dados!)!));
         var recente = Recente(relogio);
-        var meses = lidos["mes"].Where(m => string.CompareOrdinal(m.Id, recente) >= 0 && m.Dados["publicado"]?["dias"] is JsonArray).Select(m => new { chave = m.Id, quando = Texto(m.Dados["publicado"]!["quando"]), desde = Texto(m.Dados["publicado"]!["desde"]), dias = m.Dados["publicado"]!["dias"] }).OrderBy(m => m.chave, StringComparer.Ordinal).ToList();
+        var meses = lidos["mes"].Where(m => string.CompareOrdinal(m.Id, recente) >= 0 && m.Dados["publicado"]?["dias"] is JsonArray).Select(m => new { chave = m.Id, quando = Texto(m.Dados["publicado"]!["quando"]), desde = Texto(m.Dados["publicado"]!["desde"]), dias = Ve("saidas") ? m.Dados["publicado"]!["dias"] : SoMeus(m.Dados["publicado"]!["dias"]!, eMeu) }).OrderBy(m => m.chave, StringComparer.Ordinal).ToList();
         var usados = new HashSet<string> { eMeu };
         foreach (var m in meses)
             foreach (var n in Nomes(m.dias!)) if (Texto(n["d"]) is { } d) usados.Add(d);
-        var encontros = Encontros(lidos["encontro"].Select(x => (x.Id, x.Dados)), relogio);
+        var encontros = Encontros(lidos["encontro"].Select(x => (x.Id, x.Dados)), relogio, Ve("reunioes") ? null : eMeu);
         foreach (var n in encontros.SelectMany(x => x.Partes).SelectMany(p => new[] { p.Quem, p.Com })) if (n?.D is { } d) usados.Add(d);
         // Só os sítios que estão num programa publicado. Alguns são casas de pessoas.
         var sitios = Sitios(meses.Select(m => m.dias));
@@ -63,15 +75,15 @@ internal static partial class Meu
         var fichas = lidos["pessoa"].ToLookup(p => p.Id, p => p.Dados);
         var grupos = PorOrdem([.. lidos["grupo"].Select(g => (g.Id, g.Dados))]);
         var qual = QualGrupo(grupos, eMeu, fichas);
-        var anciao = osMeusCargos.Contains(Acessos.Anciao);
         // Um dia de folga, porque o relógio do servidor pode estar noutro fuso.
         var desde = relogio.GetUtcNow().AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         return new
         {
             pessoa = eMeu,
+            ve,
             folha = lidos["geral"].Where(x => x.Id == "folha").Select(x => x.Dados).FirstOrDefault(),
-            // O que a congregação tem marcado é de todos. O que falta preparar é só de quem organiza.
-            eventos = lidos["evento"].Where(v => string.CompareOrdinal(Texto(v.Dados["ate"]) ?? "", recente) >= 0).Select(v => new { id = v.Id, tipo = Texto(v.Dados["tipo"]), nome = Texto(v.Dados["nome"]), de = Texto(v.Dados["de"]), ate = Texto(v.Dados["ate"]), hora = Texto(v.Dados["hora"]), local = Texto(v.Dados["local"]), nota = Texto(v.Dados["nota"]), semSaida = v.Dados["semSaida"], reunioes = v.Dados["reunioes"] }).OrderBy(v => v.de, StringComparer.Ordinal),
+            // O que falta preparar é só de quem organiza.
+            eventos = lidos["evento"].Where(v => Ve("eventos") && string.CompareOrdinal(Texto(v.Dados["ate"]) ?? "", recente) >= 0).Select(v => new { id = v.Id, tipo = Texto(v.Dados["tipo"]), nome = Texto(v.Dados["nome"]), de = Texto(v.Dados["de"]), ate = Texto(v.Dados["ate"]), hora = Texto(v.Dados["hora"]), local = Texto(v.Dados["local"]), nota = Texto(v.Dados["nota"]), semSaida = v.Dados["semSaida"], reunioes = v.Dados["reunioes"] }).OrderBy(v => v.de, StringComparer.Ordinal),
             concelho = lidos["geral"].Where(x => x.Id == "opcoes").Select(x => Texto(x.Dados["feriado"])).FirstOrDefault(),
             meses,
             pessoas = lidos["pessoa"].Where(p => usados.Contains(p.Id)).Select(p => new { id = p.Id, nome = Texto(p.Dados["nome"]) ?? "", curto = Texto(p.Dados["curto"]) }),
@@ -82,12 +94,11 @@ internal static partial class Meu
             tambem = lidos["escala"].SelectMany(x => DaEscala(x.Dados, eMeu, qual < 0 ? null : grupos[qual].Id)).Concat(lidos["turno"].SelectMany(x => DoTurno(x.Dados, eMeu))).Where(x => string.CompareOrdinal(x.Data, desde) >= 0).OrderBy(x => x.Data, StringComparer.Ordinal).Take(40),
             lembretes = lidos["tarefa"].Where(t => DeQuem(t.Dados, eMeu, osMeusCargos)).Select(t => { t.Dados["id"] = t.Id; return t.Dados; }),
             territorios = lidos["territorio"].Select(t => (t.Dados, Entrega: (t.Dados["entregas"] as JsonArray ?? []).OfType<JsonObject>().Where(x => Texto(x["voltou"]) is null).MaxBy(x => Texto(x["saiu"]), StringComparer.Ordinal))).Where(t => t.Entrega is not null && E(t.Entrega["quem"], eMeu)).Select(t => new { numero = Texto(t.Dados["numero"]) ?? "", nome = Texto(t.Dados["nome"]) ?? "", etiquetas = t.Dados["etiquetas"], saiu = Texto(t.Entrega!["saiu"]) }),
-            grupo = qual < 0 ? null : UmGrupo(grupos, qual, fichas, eMeu, comQuem: Cuida(grupos[qual].Dados, eMeu)),
-            limpeza = lidos["limpeza"].Select(x => DaLimpeza(x.Dados, grupos, qual, desde)).FirstOrDefault(),
-            // É a comissão de serviço que põe cada um no seu grupo, e os anciãos cuidam de todos.
-            grupos = anciao ? grupos.Select((_, i) => UmGrupo(grupos, i, fichas, eMeu, comQuem: true)) : null,
-            assistencia = anciao ? lidos["encontro"].Select(x => new { data = Texto(x.Dados["publicado"]?["data"]) ?? Texto(x.Dados["semana"]), tipo = Texto(x.Dados["tipo"]), quantos = Numero(x.Dados["assistencia"]) }).Where(x => x.quantos > 0 && x.data is not null).OrderBy(x => x.data, StringComparer.Ordinal) : null,
-            falar = ComQuemFalar(lidos["cargo"].Select(x => x.Id).ToHashSet(), lidos["pessoa"].Select(p => p.Dados)),
+            grupo = qual < 0 ? null : UmGrupo(grupos, qual, fichas, eMeu, comQuem: Ve("grupo") || Ve("grupos") || Cuida(grupos[qual].Dados, eMeu)),
+            limpeza = lidos["limpeza"].Select(x => DaLimpeza(x.Dados, grupos, qual, desde, Ve("limpeza"))).FirstOrDefault(),
+            grupos = Ve("grupos") ? grupos.Select((_, i) => UmGrupo(grupos, i, fichas, eMeu, comQuem: true)) : null,
+            assistencia = Ve("assistencia") ? lidos["encontro"].Select(x => new { data = Texto(x.Dados["publicado"]?["data"]) ?? Texto(x.Dados["semana"]), tipo = Texto(x.Dados["tipo"]), quantos = Numero(x.Dados["assistencia"]) }).Where(x => x.quantos > 0 && x.data is not null).OrderBy(x => x.data, StringComparer.Ordinal) : null,
+            falar = !Ve("falar") ? [] : ComQuemFalar(lidos["cargo"].Select(x => x.Id).ToHashSet(), lidos["pessoa"].Select(p => p.Dados)),
             locais = lidos["local"].Where(l => sitios.Contains(Nome(l.Dados["nome"]))).Select(l => new { id = l.Id, nome = Texto(l.Dados["nome"]), mapa = Texto(l.Dados["mapa"]), fotos = (l.Dados["fotos"] as JsonArray)?.Count ?? 0, versao = l.Versao }),
         };
     }
@@ -103,7 +114,7 @@ internal static partial class Meu
         var i = Array.FindIndex(grupos, g => Cuida(g.Dados, pessoa));
         return i < 0 && Texto(fichas[pessoa].FirstOrDefault()?["grupo"]) is { } id ? Array.FindIndex(grupos, g => g.Id == id) : i;
     }
-    /// <summary>Um grupo e quem o superintende. Os nomes de quem lá está só vão para quem cuida dele e para os anciãos.</summary>
+    /// <summary>Um grupo e quem o superintende. Os nomes de quem lá está só vão para quem os pode ver.</summary>
     private static OMeuGrupo UmGrupo((string Id, JsonNode Dados)[] grupos, int i, ILookup<string, JsonNode> fichas, string eu, bool comQuem)
     {
         var g = grupos[i].Dados;
@@ -144,13 +155,39 @@ internal static partial class Meu
         if (tipo is null) throw new Recusa(404, "Não existe.");
         var recente = Recente(relogio);
         var meses = await bd.Registos.AsNoTracking().Where(r => r.CongregacaoId == eu.Congregacao && r.Tipo == "mes" && r.Id.CompareTo(recente) >= 0 && r.Dados != null).Select(r => r.Dados!).ToListAsync();
-        if (!Sitios(meses.Select(m => JsonNode.Parse(m)?["publicado"]?["dias"])).Contains(Nome(local!["nome"]))) throw new Recusa(404, "Não existe.");
+        var todas = (await QueVe(bd, eu.Congregacao, eu.Conta.PessoaId, eu.Pode.Contains(Acessos.Contas))).Contains("saidas");
+        if (!Sitios(meses.Select(m => JsonNode.Parse(m)?["publicado"]?["dias"]).Select(d => todas || d is null ? d : SoMeus(d, eu.Conta.PessoaId))).Contains(Nome(local!["nome"]))) throw new Recusa(404, "Não existe.");
         var bytes = new byte[foto!.Length];
         if (!Convert.TryFromBase64String(foto[(foto.IndexOf(',') + 1)..], bytes, out var n)) throw new Recusa(404, "Não existe.");
         c.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         return Results.Bytes(bytes[..n], tipo);
     }
     private static readonly string[] TiposDeFoto = ["image/jpeg", "image/png", "image/webp"];
+
+    /// <summary>
+    /// Só os dias em que a pessoa dirige, para quem não vê o programa das saídas. Do dia fica o lugar dela e o sítio, e onde
+    /// estava outro nome fica vazio, porque é pela posição que se sabe qual é o sítio de cada um.
+    /// </summary>
+    private static JsonArray SoMeus(JsonNode dias, string pessoa)
+    {
+        var l = new JsonArray();
+        foreach (var d in dias.AsArray().OfType<JsonObject>())
+        {
+            var saidas = (d["saidas"] as JsonArray ?? []).OfType<JsonObject>().Where(s => (s["nomes"] as JsonArray ?? []).Any(n => E(n, pessoa))).Select(s => s.DeepClone().AsObject()).ToArray();
+            if (saidas.Length == 0) continue;
+            var lugares = new HashSet<int>();
+            foreach (var s in saidas)
+            {
+                var nomes = s["nomes"]!.AsArray();
+                for (var i = 0; i < nomes.Count; i++) if (E(nomes[i], pessoa)) lugares.Add(i); else nomes[i] = new JsonObject();
+            }
+            var dia = d.DeepClone().AsObject();
+            dia["saidas"] = new JsonArray([.. saidas]);
+            if (dia["locais"] is JsonArray { Count: > 1 } locais) for (var i = 0; i < locais.Count; i++) if (!lugares.Contains(i)) locais[i] = "";
+            l.Add(dia);
+        }
+        return l;
+    }
 
     /// <summary>Outra coisa em que a pessoa está marcada. Nunca diz quem mais lá está.</summary>
     private sealed record Marcada(string Data, string Nome, string Onde);
@@ -173,16 +210,16 @@ internal static partial class Meu
     private sealed record AManutencao(int Semana, int? Dia, string? Hora, bool Todos, int[] Grupos, string? Nota, Dictionary<string, UmMes> Meses);
     private sealed record AGeral(string Id, string Data, string? Hora, string? Nota, int[] Grupos);
     /// <summary>
-    /// A limpeza do salão é de todos, por isso toda a gente vê que grupo limpa em cada semana. Vão os nomes dos grupos e
-    /// mais nenhum. Um grupo diz-se pelo lugar que tem na lista, que é também o que lhe dá a cor.
+    /// Que grupo limpa em cada semana. Vão os nomes dos grupos e mais nenhum. Um grupo diz-se pelo lugar que tem na lista, que é
+    /// também o que lhe dá a cor. Quem não vê a limpeza sabe na mesma quando é a vez do seu grupo.
     /// </summary>
-    private static ALimpeza DaLimpeza(JsonNode limpeza, (string Id, JsonNode Dados)[] grupos, int meu, string desde)
+    private static ALimpeza DaLimpeza(JsonNode limpeza, (string Id, JsonNode Dados)[] grupos, int meu, string desde, bool toda)
     {
-        int? Lugar(string? id) => Array.FindIndex(grupos, g => g.Id == id) is >= 0 and var i ? i : null;
+        int? Lugar(string? id) => Array.FindIndex(grupos, g => g.Id == id) is >= 0 and var i && (toda || i == meu) ? i : null;
         var semana = DateOnly.ParseExact(desde, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(-6).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        return new(Texto(limpeza["como"]) ?? "semana", limpeza["fazer"]?.DeepClone(), [.. grupos.Select(g => Texto(g.Dados["nome"]) ?? "")], meu < 0 ? null : meu,
-            (limpeza["semanas"] as JsonObject ?? []).Where(x => string.CompareOrdinal(x.Key, semana) >= 0 && x.Value is JsonArray).ToDictionary(x => x.Key, x => x.Value!.AsArray().Select(n => Lugar(n is JsonObject o ? Texto(o["d"]) : null)).ToArray()),
-            (limpeza["gerais"] as JsonArray ?? []).OfType<JsonObject>().Where(g => string.CompareOrdinal(Texto(g["data"]) ?? "", desde) >= 0).Select(g => new AGeral(Texto(g["id"]) ?? "", Texto(g["data"])!, Texto(g["hora"]), Texto(g["nota"]), Lugares(g))), Manutencao());
+        return new(Texto(limpeza["como"]) ?? "semana", limpeza["fazer"]?.DeepClone(), [.. grupos.Select((g, i) => toda || i == meu ? Texto(g.Dados["nome"]) ?? "" : "")], meu < 0 ? null : meu,
+            (limpeza["semanas"] as JsonObject ?? []).Where(x => string.CompareOrdinal(x.Key, semana) >= 0 && x.Value is JsonArray).ToDictionary(x => x.Key, x => x.Value!.AsArray().Select(n => Lugar(n is JsonObject o ? Texto(o["d"]) : null)).ToArray()).Where(x => toda || x.Value.Any(i => i is not null)).ToDictionary(),
+            (limpeza["gerais"] as JsonArray ?? []).OfType<JsonObject>().Where(g => string.CompareOrdinal(Texto(g["data"]) ?? "", desde) >= 0).Select(g => new AGeral(Texto(g["id"]) ?? "", Texto(g["data"])!, Texto(g["hora"]), Texto(g["nota"]), Lugares(g))).Where(g => toda || g.Grupos.Length > 0), Manutencao());
         int[] Lugares(JsonNode x) => [.. (x["grupos"] as JsonArray ?? []).Select(y => Lugar(Texto(y))).OfType<int>()];
         // A regra vai inteira, e dos meses que são diferentes só os que ainda não passaram.
         AManutencao? Manutencao() => limpeza["manutencao"] is not JsonObject m ? null : new(Numero(m["semana"]), Inteiro(m["dia"]), Texto(m["hora"]), Sim(m["todos"]), Lugares(m), Texto(m["nota"]),
@@ -273,7 +310,7 @@ internal static partial class Meu
         return new { bem = true };
     }
 
-    private static async Task Escrever(BaseDados bd, Eu eu, TimeProvider relogio, Func<Action<Registo, JsonObject?>, Task> f)
+    internal static async Task Escrever(BaseDados bd, Eu eu, TimeProvider relogio, Func<Action<Registo, JsonObject?>, Task> f)
     {
         await using var tudo = await bd.Database.BeginTransactionAsync();
         var congregacao = await bd.Congregacoes.FromSql($"""select * from "Congregacoes" where "Id" = {eu.Congregacao} for update""").SingleAsync();

@@ -26,8 +26,14 @@ let janelas: HTMLDialogElement[] = []
 const aoAbrir = new Set<() => void>()
 const porJanelas = (l: HTMLDialogElement[]) => { janelas = l; aoAbrir.forEach((f) => f()) }
 
+/** Para o campo onde se começa logo a escrever quando a janela abre. Com o dedo não, porque o teclado tapava o resto antes de se ler. */
+export const logo = (sim = true) => (sim ? { 'data-logo': '', autoFocus: true } : {})
+const comecar = (d: HTMLElement) => {
+  const c = matchMedia('(pointer: fine)').matches ? d.querySelector<HTMLInputElement>('input[data-logo]') : null
+  if (c) { c.focus({ preventScroll: true }); c.select() } else d.focus({ preventScroll: true })
+}
 /** Abre por cima de tudo. O foco fica na janela e não no X, que no iPhone aparecia com uma moldura, como se estivesse escolhido. */
-export function abrirPorCima(d: HTMLDialogElement) { if (!d.open) d.showModal(); d.focus() }
+export function abrirPorCima(d: HTMLDialogElement) { if (!d.open) d.showModal(); comecar(d) }
 
 /** Onde se abrem as janelas quando há espaço ao lado do que se está a ver. Sem isto abrem por cima. */
 export const AoLado = createContext<HTMLElement | null>(null)
@@ -47,7 +53,7 @@ let fechou = 0
 const noTelemovel = () => matchMedia('(max-width: 719px)').matches
 
 /** Janela. No telemóvel sobe de baixo, no computador aparece ao centro ou, no programa, ao lado da folha. */
-export function Janela({ titulo, sub, fechar, children, rodape, larga, fim, antes, vista }: { titulo: string; sub?: string; fechar: () => void; children: ReactNode; rodape?: ReactNode; larga?: boolean; /** null tira o botão Concluído. */ fim?: null; /** Corre antes de fechar. Se devolver false a janela fica aberta. */ antes?: () => Promise<boolean> | boolean; /** O que fica sempre à vista enquanto se percorre o resto. */ vista?: ReactNode }) {
+export function Janela({ titulo, sub, fechar, children, rodape, larga, fim, antes, vista, procurar }: { titulo: string; sub?: string; fechar: () => void; children: ReactNode; rodape?: ReactNode; larga?: boolean; /** null tira o botão Concluído. */ fim?: null; /** Corre antes de fechar. Se devolver false a janela fica aberta. */ antes?: () => Promise<boolean> | boolean; /** O que fica sempre à vista enquanto se percorre o resto. */ vista?: ReactNode; /** O campo de procurar. Fica sempre no mesmo sítio, por cima do que muda enquanto se escreve. */ procurar?: ReactNode }) {
   const lado = useContext(AoLado)
   const ref = useRef<HTMLElement>(null)
   const premiuFora = useRef(false)
@@ -74,7 +80,7 @@ export function Janela({ titulo, sub, fechar, children, rodape, larga, fim, ante
       void agora.current()
     }
     if (d instanceof HTMLDialogElement) { abrirPorCima(d); porJanelas([...janelas, d]) }
-    else { d.focus({ preventScroll: true }); porPaineis([...paineis, { el: d, sair: (logo) => agora.current(logo) }]); document.addEventListener('keydown', tecla) }
+    else { comecar(d); porPaineis([...paineis, { el: d, sair: (logo) => agora.current(logo) }]); document.addEventListener('keydown', tecla) }
     return () => {
       fechou = performance.now()
       if (d instanceof HTMLDialogElement) porJanelas(janelas.filter((x) => x !== d))
@@ -107,6 +113,7 @@ export function Janela({ titulo, sub, fechar, children, rodape, larga, fim, ante
         </div>
         <BotaoIcone icone="fechar" rotulo="Fechar" onClick={() => void sair()} />
       </header>
+      {procurar && <div className="caixa-procura" onInput={(ev) => { const c = ev.currentTarget.parentElement?.querySelector('.janela-corpo'); if (c) c.scrollTop = 0 }}>{procurar}</div>}
       {vista}
       <div className="janela-corpo">{children}</div>
       {(rodape || fim !== null) && <footer>{rodape}{fim !== null && <Botao tipo="forte" onClick={() => void sair()}>Concluído</Botao>}</footer>}
@@ -117,6 +124,8 @@ export function Janela({ titulo, sub, fechar, children, rodape, larga, fim, ante
     <dialog
       ref={ref as React.RefObject<HTMLDialogElement>} className={`janela ${larga ? 'larga' : ''} ${vista ? 'com-vista' : ''}`} aria-label={titulo} tabIndex={-1}
       onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); void sair() }}
+      // Ao procurar, a lista fica mais curta. A janela não encolhe com ela, senão o campo fugia enquanto se escreve.
+      onFocus={(e) => { if (e.target instanceof HTMLInputElement && e.target.type === 'search') e.currentTarget.style.minHeight = `${e.currentTarget.offsetHeight}px` }}
       onPointerDown={(e) => { premiuFora.current = e.target === e.currentTarget }}
       onClick={(e) => { if (e.target === e.currentTarget && premiuFora.current) void sair() }}
     >
@@ -181,11 +190,11 @@ export function Bloco({ titulo, ajuda, children }: { titulo: string; ajuda?: str
   return <div className="assunto" role="group" aria-label={titulo}><div className="cabeca-bloco"><span><strong>{titulo}</strong>{ajuda && <small>{ajuda}</small>}</span></div><div className="dentro">{children}</div></div>
 }
 
-export function Interruptor({ rotulo, ajuda, valor, mudar }: { rotulo: string; ajuda?: string; valor: boolean; mudar: (v: boolean) => void }) {
+export function Interruptor({ rotulo, ajuda, valor, mudar, preso }: { rotulo: string; ajuda?: string; valor: boolean; /** Não se muda aqui. A ajuda diz porquê. */ preso?: boolean; mudar: (v: boolean) => void }) {
   return (
     <label className="interruptor">
       <span>{rotulo}{ajuda && <small>{ajuda}</small>}</span>
-      <input type="checkbox" role="switch" checked={valor} onChange={(e) => mudar(e.target.checked)} />
+      <input type="checkbox" role="switch" disabled={preso} checked={valor} onChange={(e) => mudar(e.target.checked)} />
     </label>
   )
 }

@@ -4,7 +4,7 @@ import { mudar, useEstado } from '../dados/loja'
 import { simples } from '../dados/nomes'
 import { entra } from '../dados/participa'
 import { novaPessoa } from '../dados/pessoas'
-import { Botao, dizer, Janela, useLargo } from '../ui/base'
+import { Botao, dizer, Janela, logo, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
 interface Props {
@@ -45,10 +45,12 @@ export function EscolherPessoa({ titulo, sub, ativas, varias, escolher, fechar, 
     setProcura('')
     um(n.id)
   }
+  const caixa = (
+    <input className="procura" type="search" autoCorrect="off" autoComplete="off" spellCheck={false} {...logo(comTeclado)} value={procura} placeholder="Procurar pessoa" aria-label="Procurar pessoa" onChange={(ev) => setProcura(ev.target.value)}
+      onKeyDown={(ev) => { if (ev.key === 'Enter' && lista.length && p) { ev.preventDefault(); um(lista[0].id); setProcura('') } }} />
+  )
   return (
-    <Janela titulo={titulo} sub={sub} fechar={fechar} rodape={tirar && <Botao tipo="leve" onClick={() => { tirar.f(); fechar() }}>{tirar.t}</Botao>}>
-      <input className="procura" type="search" autoFocus={comTeclado} value={procura} placeholder="Procurar pessoa" aria-label="Procurar pessoa" onChange={(ev) => setProcura(ev.target.value)}
-        onKeyDown={(ev) => { if (ev.key === 'Enter' && lista.length && p) { ev.preventDefault(); um(lista[0].id); setProcura('') } }} />
+    <Janela titulo={titulo} procurar={caixa} sub={sub} fechar={fechar} rodape={tirar && <Botao tipo="leve" onClick={() => { tirar.f(); fechar() }}>{tirar.t}</Botao>}>
       <ul className="candidatos">
         {lista.map((x) => (
           <li key={x.id}>

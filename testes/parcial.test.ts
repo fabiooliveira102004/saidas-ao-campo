@@ -225,7 +225,6 @@ describe('o que a revisão encontrou', () => {
           "coresHora",
           "destacarDia",
           "destacarFeriados",
-          "faixas",
           "icone",
           "letra",
           "linhaVazia",

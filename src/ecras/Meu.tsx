@@ -11,17 +11,18 @@ import { novaPessoa } from '../dados/pessoas'
 import { localDe } from '../dados/horario'
 import { mudancasDeAusencias } from '../dados/respostas'
 import { DIAS_PARADO, tarefasDoMes } from '../dados/servico'
+import { deixaVer, type Vista } from '../dados/vistas'
 import { deixarDeVer, type VerComo } from '../dados/ver-como'
 import type { Ausencia, Estado } from '../dados/tipos'
 import { guardar, pdfDoMes } from '../folha/exportar'
 import { Folha } from '../folha/Folha'
-import { avisar, Botao, dizer, Recado } from '../ui/base'
+import { avisar, Botao, dizer } from '../ui/base'
+import { Casca, type ZonaMenu } from '../ui/Casca'
 import { eZoom } from '../dados/zoom'
 import { LogoZoom, VerFotos } from '../ui/Fotos'
-import { Icone } from '../ui/Icone'
+import { Icone, type NomeIcone } from '../ui/Icone'
 import { Marca } from '../ui/Marca'
 import { transicao } from '../ui/movimento'
-import { QuemSou } from '../ui/QuemSou'
 import { Congregacao } from './Congregacao'
 import { ContaEu } from './ContaEu'
 import { LinhaEvento } from './Eventos'
@@ -116,6 +117,7 @@ const SemLigacao = () => <p className="faixa falta"><Icone n="semrede" t={20} />
 
 /** O programa das saídas já publicado, mês a mês, com os eventos e onde fica cada sítio. */
 function ProgramaDoMes({ meu }: { meu: OMeu }) {
+  const asSaidas = deixaVer(meu, 'saidas')
   const [chave, setChave] = useState<string>()
   const [verFotos, setVerFotos] = useState<{ nome: string; fotos: string[]; inicio: number }>()
   const este = paraIso(new Date()).slice(0, 7)
@@ -125,7 +127,7 @@ function ProgramaDoMes({ meu }: { meu: OMeu }) {
   const sitios = (k: string) => [...new Set(estado.meses[k].dias.filter((d) => !d.anulado).flatMap((d) => d.locais))].flatMap((nome) => { const l = localDe(locaisDoMeu(meu), nome), com = meu.locais?.find((x) => x.id === l?.id); return l ? [{ nome, mapa: l.mapa, fotos: Array.from({ length: com?.fotos ?? 0 }, (_, i) => `./api/meu/foto/${l.id}/${i}?v=${com!.versao}`) }] : [] })
   return (
     <>
-        <section>
+        {asSaidas && <section>
           <h1>{ver ? `Saídas de ${nomeMes(ver)}` : 'Saídas'}</h1>
           {ver ? (
             <>
@@ -143,41 +145,41 @@ function ProgramaDoMes({ meu }: { meu: OMeu }) {
               <Botao icone="guardar" onClick={() => pdfDoMes({ ...estado, opcoes: { feriado: meu.concelho ?? undefined } }, ver).then(guardar, () => avisar('Não deu para criar o PDF.'))}>Guardar em PDF</Botao>
             </>
           ) : <p className="nada">Ainda não há nenhum programa publicado.</p>}
-        </section>
-        {eventos.length > 0 && <section><h2>Eventos</h2><ul className="linhas-evento">{eventos.map((v) => <LinhaEvento key={v.id} v={v} hoje={paraIso(new Date())} />)}</ul></section>}
+        </section>}
+        {!asSaidas && !eventos.length && <section><h1>Assembleias e eventos</h1><p className="nada">Não há nada marcado para já.</p></section>}
+        {eventos.length > 0 && <section>{asSaidas ? <h2>Eventos</h2> : <h1>Assembleias e eventos</h1>}<ul className="linhas-evento">{eventos.map((v) => <LinhaEvento key={v.id} v={v} hoje={paraIso(new Date())} />)}</ul></section>}
     </>
   )
 }
 
-const SEPARADORES = [{ v: 'designacoes', t: 'Designações', i: 'designacao' }, { v: 'reunioes', t: 'Reuniões', i: 'reuniao' }, { v: 'programa', t: 'Saídas', i: 'programa' }, { v: 'congregacao', t: 'Congregação', i: 'grupos' }] as const
-/** Os quatro separadores de quem não trata de nada. Os endereços são os mesmos dos outros, para um link servir a todos. */
-function useSeparador() {
-  const de = () => SEPARADORES.find((s) => `#${s.v}` === location.hash)?.v ?? 'designacoes', [v, setV] = useState<(typeof SEPARADORES)[number]['v']>(de)
+interface Pagina { v: 'designacoes' | 'reunioes' | 'programa' | 'congregacao' | 'conta'; t: string; i: NomeIcone; mostra?: Vista[] }
+const PAGINAS: Pagina[] = [{ v: 'designacoes', t: 'As minhas designações', i: 'designacao' }, { v: 'reunioes', t: 'Reuniões', i: 'reuniao', mostra: ['reunioes', 'saidas'] }, { v: 'programa', t: 'Saídas ao campo', i: 'programa', mostra: ['saidas', 'eventos'] }, { v: 'congregacao', t: 'O meu grupo', i: 'grupos' }, { v: 'conta', t: 'A minha conta', i: 'conta' }]
+/** Só as que o cargo dela deixa ver. Quem vê os eventos mas não as saídas encontra a mesma página com outro nome. */
+const paginasDe = (meu: OMeu): Pagina[] => PAGINAS.filter((p) => !p.mostra || deixaVer(meu, ...p.mostra)).map((p) => (p.v === 'programa' && !deixaVer(meu, 'saidas') ? { ...p, t: 'Assembleias e eventos', i: 'evento' } : p))
+/** As páginas de quem não trata de nada. Os endereços são os mesmos dos outros, para um link servir a todos. */
+function usePagina() {
+  const de = () => PAGINAS.find((s) => `#${s.v}` === location.hash)?.v ?? 'designacoes', [v, setV] = useState<Pagina['v']>(de)
   useEffect(() => { const f = () => transicao(() => { setV(de()); window.scrollTo({ top: 0 }) }); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [])
   return v
 }
 
-const AEspera = ({ falhou, ler }: { falhou: boolean; ler: () => Promise<void> }) => <main className="entrada"><Marca grande /><p>{falhou ? 'Sem ligação ao servidor. Tenta daqui a pouco.' : 'A abrir.'}</p>{falhou && <Botao onClick={() => void ler()}>Tentar outra vez</Botao>}</main>
+const AEspera = ({ falhou, ler }: { falhou: boolean; ler: () => Promise<void> }) => <main className={`entrada ${falhou ? '' : 'a-abrir'}`}><Marca grande /><p>{falhou ? 'Sem ligação ao servidor. Tenta daqui a pouco.' : 'A abrir.'}</p>{falhou && <Botao onClick={() => void ler()}>Tentar outra vez</Botao>}</main>
 
 /** O que vê quem tem conta mas não trata de nada. O que é dela, o programa das reuniões e o das saídas, e o seu grupo. */
 export function Meu() {
   const { meu, falhou, ler } = useMeu()
-  const [conta, setConta] = useState(false)
   if (!meu) return <AEspera falhou={falhou} ler={ler} />
-  if (conta) return <div className="so-ver"><header><button type="button" className="ligacao" onClick={() => setConta(false)}>Voltar</button></header><main><ContaEu nome={nomeDoMeu(meu)} /></main><Recado /></div>
-  return <OsSeparadores meu={meu} falhou={falhou} ler={ler} abrirConta={() => setConta(true)} />
+  return <AsPaginas meu={meu} falhou={falhou} ler={ler} conta={<ContaEu nome={nomeDoMeu(meu)} />} />
 }
 const nomeDoMeu = (meu: OMeu) => meu.pessoas.find((p) => p.id === meu.pessoa)?.nome
 
-function OsSeparadores({ meu, falhou, ler, abrirConta, aviso }: { meu: OMeu; falhou: boolean; ler: () => Promise<void>; abrirConta: () => void; aviso?: ReactNode }) {
-  const separador = useSeparador()
+function AsPaginas({ meu, falhou, ler, conta, aviso }: { meu: OMeu; falhou: boolean; ler: () => Promise<void>; conta: ReactNode; aviso?: ReactNode }) {
+  const pedida = usePagina(), paginas = paginasDe(meu), pagina = paginas.some((p) => p.v === pedida) ? pedida : 'designacoes', faltam = asMinhas(meu).filter((x) => x.resposta === undefined).length
+  const zonas: ZonaMenu[] = [{ v: 'meu', t: '', itens: paginas.map((p) => ({ ...p, conta: p.v === 'designacoes' ? faltam : 0 })) }]
   return (
-    <div className="so-ver">
-      <header><Marca /><QuemSou nome={nomeDoMeu(meu) || 'A minha conta'} grupo={grupoDoMeu(meu)} abrir={abrirConta} /></header>
-      <nav className="separadores" aria-label="Principal">{SEPARADORES.map((t) => { const faltam = t.v === 'designacoes' ? asMinhas(meu).filter((x) => x.resposta === undefined).length : 0; return <a key={t.v} href={`#${t.v}`} aria-current={t.v === separador ? 'page' : undefined}><Icone n={t.i} /><span>{t.t}</span>{faltam > 0 && <b aria-label={`${faltam} por responder`}>{faltam}</b>}</a> })}</nav>
-      <main key={separador}>{aviso}{falhou && <SemLigacao />}{separador === 'designacoes' ? <ParaMim meu={meu} ler={ler} /> : separador === 'reunioes' ? <VerReunioes meu={meu} /> : separador === 'congregacao' ? <Congregacao meu={meu} /> : <ProgramaDoMes meu={meu} />}</main>
-      <Recado />
-    </div>
+    <Casca zonas={zonas} ecra={pagina} quem={{ nome: nomeDoMeu(meu) || 'A minha conta', grupo: grupoDoMeu(meu), abrir: () => { location.hash = 'conta' } }}>
+      <div className="so-ver"><main key={pagina}>{aviso}{falhou && <SemLigacao />}{pagina === 'designacoes' ? <ParaMim meu={meu} ler={ler} /> : pagina === 'reunioes' ? <VerReunioes meu={meu} /> : pagina === 'congregacao' ? <Congregacao meu={meu} /> : pagina === 'conta' ? conta : <ProgramaDoMes meu={meu} />}</main></div>
+    </Casca>
   )
 }
 
@@ -187,7 +189,7 @@ export function VerComoOutra({ quem }: { quem: VerComo }) {
   const ler = useCallback(() => pedir<OMeu>('GET', `/meu/como/${encodeURIComponent(quem.pessoa)}`).then((m) => { setMeu(m); setFalhou(false) }, () => setFalhou(true)), [quem.pessoa])
   useEffect(() => { void ler() }, [ler])
   const aviso = <div className="faixa a-ver-como" role="status"><Icone n="conta" t={22} /><span><strong>Estás a ver como {quem.nome}.</strong> Podes tocar em tudo, que daqui nada é enviado.{quem.paginas.length > 0 && ` Pela conta abre também ${juntarPalavras(quem.paginas)}.`}</span><Botao onClick={deixarDeVer}>Voltar à minha</Botao></div>
-  return meu ? <OsSeparadores meu={meu} falhou={falhou} ler={ler} aviso={aviso} abrirConta={() => dizer('Aqui abre a conta dessa pessoa, com o email e a palavra-passe. Só ela a vê.')} /> : <main className="entrada"><Marca grande /><p>{falhou ? 'Não deu para abrir. É preciso ter internet.' : 'A abrir.'}</p>{falhou && <Botao onClick={() => void ler()}>Tentar outra vez</Botao>}<Botao onClick={deixarDeVer}>Voltar à minha</Botao></main>
+  return meu ? <AsPaginas meu={meu} falhou={falhou} ler={ler} aviso={aviso} conta={<section><h1>A minha conta</h1><p className="nada">Aqui essa pessoa vê o email e a palavra-passe dela. Só ela os vê.</p></section>} /> : <main className="entrada"><Marca grande /><p>{falhou ? 'Não deu para abrir. É preciso ter internet.' : 'A abrir.'}</p>{falhou && <Botao onClick={() => void ler()}>Tentar outra vez</Botao>}<Botao onClick={deixarDeVer}>Voltar à minha</Botao></main>
 }
 
 /** O mesmo separador, para quem trata de alguma coisa mas não vê a página dos grupos. */
@@ -213,7 +215,7 @@ export function NoInicio({ veOPrograma, veOsLembretes }: { veOPrograma: boolean;
       {!veOsLembretes && <OsTeusLembretes meu={meu} ler={ler} />}
       <TambemEstas meu={meu} />
       <OsTeusTerritorios meu={meu} />
-      {!veOPrograma && <ProgramaDoMes meu={meu} />}
+      {!veOPrograma && deixaVer(meu, 'saidas', 'eventos') && <ProgramaDoMes meu={meu} />}
     </div>
   )
 }

@@ -52,7 +52,7 @@ export function Oradores() {
             <Botao tipo="forte" type="submit" icone="mais" disabled={!novo.trim()}>Juntar</Botao>
             <small>Podes colar uma lista inteira, uma pessoa por linha, com o nome, a congregação e o telefone separados por vírgulas.</small>
           </form>
-          {e.oradores.length > POUCAS && <input className="procura" type="search" value={procura} placeholder="Procurar pelo nome ou pela congregação" aria-label="Procurar orador" onChange={(ev) => setProcura(ev.target.value)} />}
+          {e.oradores.length > POUCAS && <input className="procura" type="search" autoCorrect="off" autoComplete="off" spellCheck={false} value={procura} placeholder="Procurar pelo nome ou pela congregação" aria-label="Procurar orador" onChange={(ev) => setProcura(ev.target.value)} />}
           {lista.length > 0 && <ul className="lista">{lista.map((o) => <li key={o.id}><button type="button" onClick={() => setFicha(o.id)}><span className="do-orador"><strong>{nomeDoOrador(o)}</strong><small>{o.congregacao || 'Falta a congregação'}</small></span><Vezes o={o} /></button></li>)}</ul>}
           {!lista.length && <p className="nada">{procura ? 'Ninguém com esse nome.' : 'Ainda não há ninguém. Junta os irmãos que costumam vir de outras congregações, e a app diz-te quem não vem há mais tempo.'}</p>}
         </section>
