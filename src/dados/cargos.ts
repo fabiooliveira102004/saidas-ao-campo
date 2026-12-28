@@ -33,6 +33,8 @@ export const cargosPadrao = (): Cargo[] => [
  */
 export const PUBLICADOR = 'publicador', NAO_BATIZADO = 'nao-batizado', INATIVO = 'inativo', PIONEIROS = ['pioneiro-auxiliar', 'pioneiro-regular', 'pioneiro-especial']
 const SO_BATIZADOS = ['anciao', 'servo', ...PIONEIROS]
+/** Dizem o que a pessoa é, e uns tiram os outros. Tudo o resto são responsabilidades, que se somam. */
+export const DE_UM_SO = [PUBLICADOR, NAO_BATIZADO, INATIVO, ...SO_BATIZADOS]
 export const eNaoBatizado = (p: Pessoa) => p.cargos.includes(NAO_BATIZADO) && !p.cargos.includes(INATIVO) && !p.cargos.some((c) => SO_BATIZADOS.includes(c))
 export const deTodos = (id: string) => id === PUBLICADOR || id === NAO_BATIZADO
 /**

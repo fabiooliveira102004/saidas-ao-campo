@@ -2,7 +2,7 @@ import { inicioSemana, novoId } from './calendario'
 import { TODOS_ACESSOS } from './cargos'
 import { CORES } from './cores'
 import { SAIDAS } from './participa'
-import type { Aceite, Ausencia, Cargo, ConfigFolha, Designacao, DadosManutencao, Dia, DiaSemana, Discurso, Encontro, Escala, Evento, Grupo, Ida, Indicador, Limite, Limpeza, Local, Manutencao, Mes, Nome, Opcoes, Orador, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita, Tema } from './tipos'
+import type { Aceite, Ausencia, Aviso, Cargo, ConfigFolha, Designacao, DadosManutencao, Dia, DiaSemana, Discurso, Encontro, Escala, Evento, Grupo, Ida, Indicador, Limite, Limpeza, Local, Manutencao, Mes, Nome, Opcoes, Orador, Pausa, Pessoa, Regra, Resposta, Reuniao, SaidaFeriados, Tarefa, Territorio, Turno, Visita, Tema } from './tipos'
 
 /*
  * Tudo o que vem de fora passa por aqui, seja de uma cópia, de um PDF ou do servidor. Cada função aceita qualquer coisa e
@@ -190,7 +190,7 @@ export function lerDiscurso(x: unknown): Discurso | undefined {
   return { id: semana, ...(texto(d.orador) ? { orador: texto(d.orador) } : { quem }), ...(texto(d.tema).trim() && { tema: curto(d.tema, 200) }), confirmado: d.confirmado === true }
 }
 export function lerOpcoes(x: unknown): Opcoes {
-  const f = objeto(x) ? texto(x.feriado) : '', calados = (['visitas', 'territorios', 'idas', 'reunioes'] as const).filter((a) => objeto(x) && lista(x.calados).includes(a))
+  const f = objeto(x) ? texto(x.feriado) : '', calados = [...new Set(objeto(x) ? lista(x.calados) : [])].filter((a): a is Aviso => ['visitas', 'territorios', 'idas', 'reunioes'].includes(a as string))
   const descanso = objeto(x) && typeof x.descanso === 'number' && [0, 1, 2, 3, 4].includes(x.descanso) ? x.descanso : undefined
   return { ...(/^\d{2}-\d{2}$/.test(f) && { feriado: f }), ...(calados.length && { calados }), ...(descanso !== undefined && { descanso }) }
 }

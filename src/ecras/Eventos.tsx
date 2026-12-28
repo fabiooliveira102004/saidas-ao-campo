@@ -130,7 +130,7 @@ export function EditarEvento({ id, tipo, dia, fechar }: { id?: string; tipo?: Ti
         {c.dias === 1 && <Interruptor rotulo="Dura mais do que um dia" valor={varios} mudar={(x) => setV({ ...v, ate: x ? somarDias(v.de, 1) : v.de })} />}
         <div className="dois">
           <Campo rotulo="Hora" ajuda="Se quiseres."><span className="com-limpar"><input type="time" value={v.hora ?? ''} onChange={(ev) => setV({ ...v, hora: ev.target.value || undefined })} />{v.hora && <BotaoIcone icone="fechar" rotulo="Tirar a hora" onClick={() => setV({ ...v, hora: undefined })} />}</span></Campo>
-          <Campo rotulo="Local" ajuda="Se quiseres."><input type="text" list="locais" value={v.local ?? ''} placeholder="Onde é" onChange={(ev) => setV({ ...v, local: ev.target.value })} /></Campo>
+          <Campo rotulo="Local" ajuda="Se quiseres."><input type="text" list="locais" maxLength={120} value={v.local ?? ''} placeholder="Onde é" onChange={(ev) => setV({ ...v, local: ev.target.value })} /></Campo>
         </div>
         <LocaisConhecidos />
       {v.de && <Campo rotulo="Nota" ajuda="Se quiseres. Aparece por baixo do nome e toda a gente a vê."><input type="text" maxLength={120} value={v.nota ?? ''} placeholder="Por exemplo, com o superintendente de circuito" onChange={(ev) => setV({ ...v, nota: ev.target.value })} /></Campo>}

@@ -145,14 +145,14 @@ function EditarEscala({ id, fechar }: { id: string; fechar: () => void }) {
   const dentro = e.pessoas.filter((p) => entra(p, id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
   return (
     <Janela titulo={s.nome || 'Tarefa nova'} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => tirarEscala(x, id)); dizer('Tarefa tirada.', true); fechar() }}>Tirar</Botao>}>
-      <Campo rotulo="Nome"><input type="text" {...logo(!s.nome)} value={s.nome} placeholder="Por exemplo, Jardim" onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
+      <Campo rotulo="Nome"><input type="text" {...logo(!s.nome)} maxLength={60} value={s.nome} placeholder="Por exemplo, Jardim" onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
       {(e.reunioes.length > 0 || s.reunioes) && <Interruptor rotulo="Nos dias das reuniões" ajuda="Se o horário das reuniões mudar, a tarefa muda também." valor={!!s.reunioes} mudar={(v) => alterar((x) => { if (v) x.reunioes = true; else delete x.reunioes })} />}
       {!s.reunioes && <Grupo rotulo="Dias"><Opcoes colunas={7} rotulo="Dias" opcoes={ORDEM_DIAS.map((x) => ({ v: x, t: DIAS_CURTOS[x], nome: DIAS[x] }))} ativas={s.dias} escolher={(v: DiaSemana) => alterar((x) => { x.dias = x.dias.includes(v) ? x.dias.filter((y) => y !== v) : [...x.dias, v] })} /></Grupo>}
       {(e.grupos.length > 0 || s.grupos) && <Interruptor rotulo="Reparte-se pelos grupos" ajuda="Em vez de pessoas, cada dia é de um grupo de serviço." valor={!!s.grupos} mudar={(v) => mudar((x) => porGrupos(x, aDe(x, id), v, paraIso(new Date())))} />}
       <Grupo rotulo="Lugares" ajuda={s.grupos ? 'Um por cada grupo que faz falta nesse dia.' : 'Um por cada pessoa que faz falta.'}>
         {s.lugares.map((l, i) => (
           <div className="linha-campo" key={i}>
-            <input type="text" value={l} placeholder="Por exemplo, Portão da frente" aria-label={`Lugar ${i + 1}`} onChange={(ev) => alterar((x) => { x.lugares[i] = ev.target.value }, `lugar${i}`)} />
+            <input type="text" maxLength={60} value={l} placeholder="Por exemplo, Portão da frente" aria-label={`Lugar ${i + 1}`} onChange={(ev) => alterar((x) => { x.lugares[i] = ev.target.value }, `lugar${i}`)} />
             {s.lugares.length > 1 && <BotaoIcone icone="fechar" rotulo={`Tirar ${l || `o lugar ${i + 1}`}`} onClick={() => alterar((x) => { x.lugares.splice(i, 1); for (const k of Object.keys(x.feita)) x.feita[k].splice(i, 1) })} />}
           </div>
         ))}

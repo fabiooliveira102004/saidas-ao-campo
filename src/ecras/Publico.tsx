@@ -72,7 +72,7 @@ function EditarTurno({ id, fechar }: { id: string; fechar: () => void }) {
         <Campo rotulo="Das"><input type="time" value={t.de} onChange={(ev) => { const v = ev.target.value; if (v) alterar((x) => { x.de = v }, 'de') }} /></Campo>
         <Campo rotulo="Às"><input type="time" value={t.ate} onChange={(ev) => { const v = ev.target.value; if (v) alterar((x) => { x.ate = v }, 'ate') }} /></Campo>
       </div>
-      <Campo rotulo="Local"><input type="text" list="locais-turno" value={t.local} placeholder="Por exemplo, junto à estação" onChange={(ev) => alterar((x) => { x.local = ev.target.value }, 'local')} /></Campo>
+      <Campo rotulo="Local"><input type="text" list="locais-turno" maxLength={120} value={t.local} placeholder="Por exemplo, junto à estação" onChange={(ev) => alterar((x) => { x.local = ev.target.value }, 'local')} /></Campo>
       <datalist id="locais-turno">{locais.map((l) => <option key={l} value={l} />)}</datalist>
       <Grupo rotulo="Quem vai">
         {t.nomes.map((n, i) => { const p = e.pessoas.find((x) => x.id === n.d); return <div className="linha-nome" key={n.d ?? i}><span>{textoNome(n, e.pessoas)}{p && naoPode(p.id) && <small className="fora">{naoPode(p.id)}</small>}</span><BotaoIcone icone="fechar" rotulo={`Tirar ${textoNome(n, e.pessoas)}`} onClick={() => alterar((x) => { x.nomes.splice(i, 1) })} /></div> })}

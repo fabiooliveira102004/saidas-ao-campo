@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { abrirFicheiro, Copias } from './ecras/Copias'
 import { AspetoFolha } from './ecras/AspetoFolha'
 import { PaginaAssistencia } from './ecras/Assistencia'
@@ -134,14 +134,28 @@ function Trabalho() {
   return (
     <Casca zonas={zonas} ecra={ve} quem={quem} ferramentas={ferramentas}>
       <main key={ve}>
+        <Faixas>
         {!ligada && eExemplo(e) && <div className="faixa exemplo" role="status"><Icone n="aviso" t={20} /><span><strong>Isto é um exemplo.</strong> As pessoas são inventadas e nada disto é a sério.</span><Botao onClick={() => { mudar((x) => { Object.assign(x, estadoVazio()) }); dizer('Saíste do exemplo.', true) }}>Sair do exemplo</Botao></div>}
-        {loja.falhaGuardar && <p className="faixa erro" role="alert"><Icone n="aviso" t={20} />O aparelho não deixou guardar a última mudança. Guarda uma cópia já, em Cópias de segurança.</p>}
-        {ligada && n.estado === 'sem-rede' && <p className="faixa falta em-cima" role="status"><Icone n="semrede" t={20} />Sem ligação. Podes continuar, e segue tudo quando voltar a internet.</p>}
+        {loja.falhaGuardar && <p className="faixa erro em-cima" role="alert"><Icone n="aviso" t={20} /><span>O aparelho não deixou guardar a última mudança. Guarda uma cópia já, em Cópias de segurança.</span></p>}
+        {ligada && n.estado === 'sem-rede' && <p className="faixa falta em-cima" role="status"><Icone n="semrede" t={20} /><span>Sem ligação. Podes continuar, e segue tudo quando voltar a internet.</span></p>}
         {ligada && n.estado === 'erro' && <div className="faixa erro em-cima" role="alert"><Icone n="aviso" t={20} /><span>O servidor não aceitou a última mudança. {n.erro}</span><Botao onClick={() => void sincronizar()}>Tentar outra vez</Botao></div>}
+        </Faixas>
         <Ecra chave={chave} setChave={setChave} abrirMes={abrirMes} />
       </main>
     </Casca>
   )
+}
+
+/** Os avisos por cima da página. Diz-se à página a altura que têm, para o que está preso ao ecrã começar por baixo deles e caber inteiro. */
+function Faixas({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const d = ref.current!, medir = () => d.parentElement?.style.setProperty('--faixas', `${d.offsetHeight}px`), r = new ResizeObserver(medir)
+    medir()
+    r.observe(d)
+    return () => r.disconnect()
+  }, [])
+  return <div className="faixas" ref={ref}>{children}</div>
 }
 
 function EstadoNuvem() {

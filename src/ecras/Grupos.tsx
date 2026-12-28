@@ -181,7 +181,7 @@ function EditarGrupo({ id, fechar, por }: { id: string; fechar: () => void; por:
   const acabar = (para?: string) => { const n = gente.length; mudar((x) => acabarGrupo(x, id, para, podePessoas, podeEscalas)); dizer(para && n ? `${g.nome} apagado. ${n === 1 ? 'A pessoa passou' : `As ${n} pessoas passaram`} para ${e.grupos.find((x) => x.id === para)!.nome}.` : `${g.nome} apagado.`, true); fechar() }
   return (
     <Janela titulo={g.nome || 'Grupo'} sub={gente.length ? pessoas(gente.length) : undefined} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => (gente.length && podePessoas && outros.length ? setAAcabar(true) : acabar())}>Apagar grupo</Botao>}>
-      <Campo rotulo="Nome"><input type="text" value={g.nome} onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
+      <Campo rotulo="Nome"><input type="text" maxLength={60} value={g.nome} onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
       <div className="papeis">
         {PAPEIS.map(({ v, t, curto }) => (
           <Caixa key={v} rotulo={t}>

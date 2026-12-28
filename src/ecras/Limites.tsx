@@ -42,7 +42,7 @@ export function LimitesDaPessoa({ id, semTitulo }: { id: string; semTitulo?: boo
       <Grupo rotulo="Partes que não faz" ajuda="Toca nas que não deve fazer. A app deixa de propor esta pessoa para elas.">
         {pessoa && <PartesPorReuniao nao pessoa={pessoa} partes={DA_CONGREGACAO} tem={(v) => papeis.includes(v)} tocar={(v) => { const l = papeis.includes(v) ? papeis.filter((y) => y !== v) : [...papeis, v]; por('papeis', l.length ? { papeis: l } : undefined) }} />}
       </Grupo>
-      <Campo rotulo="Nota" ajuda="Só para não esquecer. A app não a usa para escolher."><input type="text" value={nota} onChange={(ev) => por('nota', ev.target.value ? { nota: ev.target.value } : undefined, 'nota')} /></Campo>
+      <Campo rotulo="Nota" ajuda="Só para não esquecer. A app não a usa para escolher."><input type="text" maxLength={400} value={nota} onChange={(ev) => por('nota', ev.target.value ? { nota: ev.target.value } : undefined, 'nota')} /></Campo>
       {comQuem && <EscolherPessoa titulo={`${eu} não fica na mesma parte com`} podeCriar={false} ativas={pares.map((l) => (l.pessoa === id ? l.com! : l.pessoa))} fechar={() => setComQuem(false)} escolher={(outra) => { if (outra !== id && !pares.some((l) => l.pessoa === outra || l.com === outra)) mudar((x) => { x.limites.push({ id: novoId(), pessoa: id, tipo: 'par', com: outra }) }) }} />}
     </section>
   )

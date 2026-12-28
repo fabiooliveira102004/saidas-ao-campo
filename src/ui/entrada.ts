@@ -47,6 +47,10 @@ async function abrir(v: HTMLElement) {
 
 async function voar(v: HTMLElement) {
   raiz().inert = true
+  try { await aVoar(v) } finally { raiz().inert = false; v.remove() }
+}
+
+async function aVoar(v: HTMLElement) {
   let saltar = () => {}
   const tocou = new Promise<void>((f) => { saltar = f })
   const eventos = ['pointerdown', 'keydown'] as const

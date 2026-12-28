@@ -57,15 +57,15 @@ export function AspetoFolha({ chave }: { chave: string }) {
             </div>
             </Bloco>
             <Bloco titulo="Título e textos">
-            <Campo rotulo="Título" ajuda="{MÊS} e {ANO} mudam sozinhos. Escreve {mês} para sair em minúsculas."><input type="text" value={f.titulo} onChange={(ev) => por('titulo', ev.target.value, true)} /></Campo>
+            <Campo rotulo="Título" ajuda="{MÊS} e {ANO} mudam sozinhos. Escreve {mês} para sair em minúsculas."><input type="text" maxLength={120} value={f.titulo} onChange={(ev) => por('titulo', ev.target.value, true)} /></Campo>
             {classico && (
               <div className="dois">
-                <Campo rotulo="Primeira coluna"><input type="text" value={f.cabDia} onChange={(ev) => por('cabDia', ev.target.value, true)} /></Campo>
-                <Campo rotulo="Segunda coluna"><input type="text" value={f.cabLocal} onChange={(ev) => por('cabLocal', ev.target.value, true)} /></Campo>
+                <Campo rotulo="Primeira coluna"><input type="text" maxLength={40} value={f.cabDia} onChange={(ev) => por('cabDia', ev.target.value, true)} /></Campo>
+                <Campo rotulo="Segunda coluna"><input type="text" maxLength={40} value={f.cabLocal} onChange={(ev) => por('cabLocal', ev.target.value, true)} /></Campo>
               </div>
             )}
-            <Campo rotulo="Texto quando falta o dirigente" ajuda="Vazio deixa a casa em branco."><input type="text" value={f.textoPorAtribuir} placeholder="Por exemplo, a confirmar" onChange={(ev) => por('textoPorAtribuir', ev.target.value, true)} /></Campo>
-            <Campo rotulo="Rodapé"><input type="text" value={f.rodape} placeholder="Por exemplo, o nome da congregação" onChange={(ev) => por('rodape', ev.target.value, true)} /></Campo>
+            <Campo rotulo="Texto quando falta o dirigente" ajuda="Vazio deixa a casa em branco."><input type="text" maxLength={80} value={f.textoPorAtribuir} placeholder="Por exemplo, a confirmar" onChange={(ev) => por('textoPorAtribuir', ev.target.value, true)} /></Campo>
+            <Campo rotulo="Rodapé"><input type="text" maxLength={200} value={f.rodape} placeholder="Por exemplo, o nome da congregação" onChange={(ev) => por('rodape', ev.target.value, true)} /></Campo>
             </Bloco>
             <Bloco titulo="Cores">
             <Grupo rotulo="Cor">

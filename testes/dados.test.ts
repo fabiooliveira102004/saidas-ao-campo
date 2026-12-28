@@ -48,6 +48,16 @@ describe('registos e sincronização', () => {
     expect(juntar({ id: 'a', x: 1 }, { id: 'a', x: 2 }, undefined)).toEqual({ id: 'a', x: 2 })
     expect(juntar([0, 1, 2], [0, 1], [1, 2])).toEqual([0, 1])
   })
+  it('dois aparelhos a dar cargos à mesma pessoa ficam com os dois, e o que ela é nunca fica a meio', () => {
+    const j = (antes: string[], aqui: string[], la: string[]) => (juntar({ cargos: antes }, { cargos: aqui }, { cargos: la }) as { cargos: string[] }).cargos
+    expect(j(['som'], ['som', 'palco'], ['som', 'territorios'])).toEqual(['som', 'palco', 'territorios'])
+    expect(j(['som', 'palco'], ['palco'], ['som', 'palco', 'limpeza'])).toEqual(['palco', 'limpeza'])
+    expect(j(['servo', 'som'], ['servo', 'som', 'palco'], ['anciao', 'som'])).toEqual(['anciao', 'som', 'palco'])
+    expect(j(['servo'], ['anciao'], ['pioneiro-regular'])).toEqual(['anciao'])
+    expect(j(['som'], ['som', 'palco'], ['inativo'])).toEqual(['inativo'])
+    // Nos locais de um dia a posição diz quem lá dirige, por isso não se misturam.
+    expect(juntar({ locais: ['a'] }, { locais: ['a', 'b'] }, { locais: ['a', 'c'] })).toEqual({ locais: ['a', 'b'] })
+  })
   it('a ausência escrita pela própria pessoa entra na pessoa certa', () => {
     const e = cheio(), p = e.pessoas[2]
     const r = aplicar(e, [{ chave: 'ausencia/z', antes: undefined, agora: { id: 'z', pessoa: p.id, de: '2026-12-20', ate: '2026-12-24' } }])

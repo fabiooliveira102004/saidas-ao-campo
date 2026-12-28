@@ -87,8 +87,8 @@ function EditarTerritorio({ id, fechar }: { id: string; fechar: () => void }) {
   return (
     <Janela titulo={`Território ${t.numero}`} sub={t.nome} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => { mudar((x) => { x.territorios = x.territorios.filter((y) => y.id !== id) }); dizer('Território tirado.', true); fechar() }}>Tirar</Botao>}>
       <div className="numero-nome">
-        <Campo rotulo="Número"><input type="text" value={t.numero} onChange={(ev) => alterar((x) => { x.numero = ev.target.value }, 'num')} /></Campo>
-        <Campo rotulo="Zona"><input type="text" value={t.nome} onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
+        <Campo rotulo="Número"><input type="text" maxLength={20} value={t.numero} onChange={(ev) => alterar((x) => { x.numero = ev.target.value }, 'num')} /></Campo>
+        <Campo rotulo="Zona"><input type="text" maxLength={120} value={t.nome} onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
       </div>
       <EscolherEtiquetas t={t} />
       <Grupo rotulo="Entregas">

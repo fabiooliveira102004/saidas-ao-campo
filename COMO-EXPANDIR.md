@@ -71,7 +71,7 @@ Tudo o que vem de fora passa por aqui. Aceita qualquer coisa e devolve só o que
 refeicao: { campo: 'refeicoes', ler: lerRefeicao },
 ```
 
-A partir daqui já se guarda no aparelho, vai nas cópias, sincroniza, junta mudanças de duas pessoas e tem Desfazer.
+A partir daqui já se guarda no aparelho, vai nas cópias, sincroniza, junta mudanças de duas pessoas e tem Desfazer. Se o campo for uma lista em que a ordem não interessa, como a dos cargos, junta-se o nome dele a `SEM_POSICAO`, em `src/dados/registos.ts`, para ficarem as duas coisas quando dois aparelhos a mudam ao mesmo tempo.
 
 ### 5. `src/rotas.ts`, onde aparece
 
@@ -104,6 +104,8 @@ Uma parte de reunião que passe a haver sempre junta-se a `PAPEIS`, em `src/dado
 ## Um campo de procura
 
 A procura de uma janela vai na propriedade `procurar` da `Janela`, que a deixa presa em cima. Se for posta no meio do conteúdo, muda de sítio quando a lista encolhe e perde-se o que se está a escrever.
+
+Um campo de texto leva sempre `maxLength` com o limite que o leitor dele tem em `src/dados/leitores.ts`, senão o que passa a mais desaparece quando a app volta a abrir. Quando uma janela não consegue guardar ao fechar, usa-se `useSairSemGuardar`, que diz porquê e deixa sair à segunda. Um aviso que fique por cima da página toda vai dentro de `Faixas`, no `App.tsx`, para o que está preso ao ecrã lhe dar lugar.
 
 ## A ave
 

@@ -133,10 +133,10 @@ export function EditarParte({ parte, alterar, tirar }: { parte: Designacao; alte
   const papel = papelDe(parte.papel), texto = (k: 'titulo' | 'nota' | 'onde') => (ev: React.ChangeEvent<HTMLInputElement>) => { const v = ev.target.value; alterar((p) => { if (v) p[k] = v; else delete p[k] }, parte.id + k) }
   return (
     <div className="editar-parte">
-      {papel.equipa ? <Campo rotulo="Posto" ajuda="Por exemplo a entrada. Fica igual nas semanas seguintes."><input type="text" value={parte.onde ?? ''} onChange={texto('onde')} /></Campo> : <>
-        {!papel.aMao && <Campo rotulo="Título"><input type="text" value={parte.titulo ?? ''} placeholder={papel.t} onChange={texto('titulo')} /></Campo>}
+      {papel.equipa ? <Campo rotulo="Posto" ajuda="Por exemplo a entrada. Fica igual nas semanas seguintes."><input type="text" maxLength={60} value={parte.onde ?? ''} onChange={texto('onde')} /></Campo> : <>
+        {!papel.aMao && <Campo rotulo="Título"><input type="text" maxLength={200} value={parte.titulo ?? ''} placeholder={papel.t} onChange={texto('titulo')} /></Campo>}
         <Campo rotulo="Minutos"><input type="number" inputMode="numeric" min={1} max={180} value={parte.minutos ?? ''} onChange={(ev) => { const v = Math.min(180, Math.trunc(Number(ev.target.value))); alterar((p) => { if (v > 0) p.minutos = v; else delete p.minutos }, `${parte.id}minutos`) }} /></Campo>
-        <Campo rotulo="Nota" ajuda="Por exemplo a lição da brochura, ou a congregação de quem vem discursar."><input type="text" value={parte.nota ?? ''} onChange={texto('nota')} /></Campo>
+        <Campo rotulo="Nota" ajuda="Por exemplo a lição da brochura, ou a congregação de quem vem discursar."><input type="text" maxLength={400} value={parte.nota ?? ''} onChange={texto('nota')} /></Campo>
         {papel.par && <Interruptor rotulo={`Tem ${papel.par.toLocaleLowerCase('pt')}`} valor={!!parte.com} mudar={(v) => alterar((p) => { if (v) p.com = {}; else delete p.com })} />}
       </>}
       <Botao tipo="perigo" icone="lixo" onClick={tirar}>Tirar esta parte</Botao>

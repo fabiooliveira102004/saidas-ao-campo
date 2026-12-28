@@ -1,3 +1,4 @@
+import { DE_UM_SO, INATIVO } from './cargos'
 import { estadoVazio } from './inicial'
 import { lerAusencia, lerFolha, lerMes, lerOpcoes, lerPessoa, lerRegra } from './leitores'
 import { LISTAS } from './listas'
@@ -68,20 +69,32 @@ export function igual(a: unknown, b: unknown): boolean {
 const simplesObjeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 const comId = (l: unknown[]): l is { id: string }[] => l.every((x) => simplesObjeto(x) && typeof x.id === 'string')
 
+/** Listas em que só conta o que lá está, e não a posição. Se cada aparelho juntou uma coisa, ficam as duas. */
+const SEM_POSICAO = new Set(['cargos', 'entra', 'manhas', 'tardes', 'papeis', 'etiquetas', 'feitas', 'evitar', 'temas', 'semanas', 'calados', 'grupos', 'fora'])
+const soltas = (l: unknown[]) => l.every((x) => typeof x === 'string' || typeof x === 'number')
+const juntarSoltas = (antes: unknown[], aqui: unknown[], la: unknown[]) => [...aqui.filter((x) => la.includes(x) || !antes.includes(x)), ...la.filter((x) => !antes.includes(x) && !aqui.includes(x))]
+/** Ser ancião, pioneiro ou inativo decide-se de uma vez. Nunca se junta metade de um lado com metade do outro. */
+function juntarCargos(antes: unknown[], aqui: unknown[], la: unknown[]) {
+  const deUmSo = (l: unknown[]) => l.filter((c) => DE_UM_SO.includes(c as string)), dos = (l: unknown[]) => l.filter((c) => !DE_UM_SO.includes(c as string))
+  const que = igual(deUmSo(aqui), deUmSo(antes)) ? deUmSo(la) : deUmSo(aqui)
+  return que.includes(INATIVO) ? [INATIVO] : [...que, ...juntarSoltas(dos(antes), dos(aqui), dos(la))]
+}
+
 /**
  * Junta o que se fez aqui com o que se fez noutro lado, a partir do que os dois tinham antes. Onde só um mexeu fica o
  * desse. Onde mexeram os dois no mesmo sítio fica o que está neste aparelho, à frente de quem está a olhar para ele.
  */
-export function juntar(antes: unknown, aqui: unknown, la: unknown): unknown {
+export function juntar(antes: unknown, aqui: unknown, la: unknown, campo = ''): unknown {
   if (igual(aqui, antes)) return la
   if (igual(la, antes) || igual(aqui, la)) return aqui
   if (simplesObjeto(aqui) && simplesObjeto(la)) {
     const a = simplesObjeto(antes) ? antes : {}, r: Record<string, unknown> = {}
-    for (const k of new Set([...Object.keys(la), ...Object.keys(aqui)])) { const v = juntar(a[k], aqui[k], la[k]); if (v !== undefined) r[k] = v }
+    for (const k of new Set([...Object.keys(la), ...Object.keys(aqui)])) { const v = juntar(a[k], aqui[k], la[k], k); if (v !== undefined) r[k] = v }
     return r
   }
   if (Array.isArray(aqui) && Array.isArray(la)) {
     const a = Array.isArray(antes) ? antes : []
+    if (SEM_POSICAO.has(campo) && soltas(a) && soltas(aqui) && soltas(la)) return campo === 'cargos' ? juntarCargos(a, aqui, la) : juntarSoltas(a, aqui, la)
     if (comId(aqui) && comId(la) && comId(a)) {
       const de = (l: { id: string }[]) => new Map(l.map((x) => [x.id, x]))
       const ma = de(a), mq = de(aqui), ml = de(la)

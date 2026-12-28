@@ -10,8 +10,8 @@ import { podePartilharTexto, partilharTexto } from '../folha/exportar'
 import { NOME } from '../nome'
 import { paginasCom } from '../rotas'
 import { VistasDosCargos } from './Vistas'
-import { transicao } from '../ui/movimento'
-import { avisar, Botao, Campo, dizer, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
+import { parado, transicao } from '../ui/movimento'
+import { avisar, Botao, Campo, dizer, Grupo, Interruptor, Janela, Opcoes, useSairSemGuardar } from '../ui/base'
 import { Icone } from '../ui/Icone'
 
 /** As contas pedem-se ao servidor quando são precisas e nunca ficam guardadas no aparelho, porque têm emails. */
@@ -62,6 +62,9 @@ export function ContaDaPessoa({ pessoa, porGuardar }: { pessoa: Pessoa; porGuard
   return <Formulario key={pessoa.id} pessoa={pessoa} conta={contas.find((c) => c.pessoa === pessoa.id)} outras={contas.filter((c) => c.pessoa !== pessoa.id)} porGuardar={porGuardar} />
 }
 
+/** O link nasce por baixo de tudo o resto. Sem correr até lá, parecia que não tinha acontecido nada. */
+const mostrarConvite = (d: HTMLElement | null) => d?.scrollIntoView({ block: 'nearest', behavior: parado() ? 'auto' : 'smooth' })
+
 function Formulario({ pessoa, conta, outras, porGuardar }: { pessoa: Pessoa; conta?: Conta; outras: Conta[]; porGuardar: RefObject<(() => Promise<boolean>) | null> }) {
   const n = useNuvem()
   const cargos = pessoa.cargos.join()
@@ -78,22 +81,29 @@ function Formulario({ pessoa, conta, outras, porGuardar }: { pessoa: Pessoa; con
   const semPrograma = !!conta?.pode.includes('programa') && !pode.includes('programa') && !outras.some((c) => c.pode.includes('programa') && c.ultimaEntrada)
   const mudou = !conta || email.trim().toLowerCase() !== conta.email || [...pode].sort().join() !== [...conta.pode].sort().join()
 
-  const fazer = async (f: () => Promise<void>) => {
+  const semGuardar = useSairSemGuardar()
+  const fazer = async (f: () => Promise<void>, falhou: (porque: string) => boolean = (p) => { avisar(p); return false }) => {
     setAEnviar(true)
-    try { await f(); return true } catch (x) { avisar((x as Error).message); return false } finally { setAEnviar(false) }
+    try { await f(); return true } catch (x) { return falhou((x as Error).message) } finally { setAEnviar(false) }
   }
-  const guardar = () => fazer(async () => {
+  const guardar = (falhou?: (porque: string) => boolean) => fazer(async () => {
     await sincronizar()
     const r = await pedir<{ convite: string | null }>('PUT', `/contas/${pessoa.id}`, { email: email.trim(), pode })
     if (r.convite) setConvite(r.convite)
     else dizer('Conta atualizada.')
     await lerContas()
     if (souEu) await sincronizar()
-  })
+  }, falhou)
   // Ao fechar a ficha guarda-se o que ficou por guardar. Se nasceu um convite, a janela fica aberta para o mostrar.
   const pendente = mudou && !!email.trim()
   useEffect(() => {
-    porGuardar.current = pendente ? async () => { const nova = !conta, bem = await guardar(); if (bem && nova) dizer('Conta criada. Falta enviar o convite.'); return bem && !nova } : null
+    porGuardar.current = pendente ? async () => {
+      const nova = !conta
+      let desistiu = false
+      const bem = await guardar((p) => (desistiu = semGuardar(`${email.trim()} ${[...pode].sort().join()}`, p)))
+      if (bem && nova && !desistiu) dizer('Conta criada. Falta enviar o convite.')
+      return desistiu || (bem && !nova)
+    } : null
     return () => { porGuardar.current = null }
   })
   const texto = convite && `Olá ${pessoa.nome.split(' ')[0]}. Já tens conta na ${NOME}, a app da congregação. Abre este link, escolhe uma palavra-passe e ficas a ver o programa.\n\n${enderecoConvite(convite)}\n\nO link é só teu e vale 14 dias.`
@@ -105,10 +115,10 @@ function Formulario({ pessoa, conta, outras, porGuardar }: { pessoa: Pessoa; con
       </Campo>
       {(conta || email.trim()) && <EscolherAcesso pode={pode} mudar={(p) => { setPode(p); setMexeu(true) }} />}
       {semPrograma && <p className="faixa falta"><Icone n="aviso" t={20} />Assim ninguém fica a fazer o programa. Dá primeiro esse acesso a outra pessoa, e espera que ela entre.</p>}
-      {(conta || email.trim()) && mudou && <Botao tipo="forte" disabled={aEnviar || !email.trim()} onClick={guardar}>{aEnviar ? 'A guardar' : conta ? 'Guardar a conta' : 'Criar a conta'}</Botao>}
+      {(conta || email.trim()) && mudou && <Botao tipo="forte" disabled={aEnviar || !email.trim()} onClick={() => void guardar()}>{aEnviar ? 'A guardar' : conta ? 'Guardar a conta' : 'Criar a conta'}</Botao>}
       {podeTudo(n) && !souEu && !pendente && <Botao tipo="leve" icone="conta" onClick={() => verComo({ pessoa: pessoa.id, nome: pessoa.nome, paginas: paginasCom(conta?.pode ?? []) })}>Ver a app como esta pessoa</Botao>}
       {convite && texto && (
-        <div className="convite-feito" role="status">
+        <div className="convite-feito" role="status" ref={mostrarConvite}>
           <strong>{conta?.ultimaEntrada ? 'Link novo pronto' : 'Conta criada'}</strong>
           <p>Envia este link a {pessoa.nome.split(' ')[0]}. Só vale uma vez.</p>
           <div className="botoes">

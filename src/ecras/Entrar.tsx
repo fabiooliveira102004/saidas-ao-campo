@@ -102,8 +102,8 @@ export function CriarCongregacao({ voltar, temDados }: { voltar: () => void; tem
         await pedir('POST', '/criar', { ...f, pessoa: eu.id })
         await entrou({ levar: trazer, eu: tinha ? undefined : eu })
       }) }}>
-        <Campo rotulo="Nome da congregação"><input type="text" value={f.congregacao} required onChange={por('congregacao')} /></Campo>
-        <Campo rotulo="O teu nome"><input type="text" value={f.pessoa} required autoComplete="name" onChange={por('pessoa')} /></Campo>
+        <Campo rotulo="Nome da congregação"><input type="text" maxLength={120} value={f.congregacao} required onChange={por('congregacao')} /></Campo>
+        <Campo rotulo="O teu nome"><input type="text" maxLength={120} value={f.pessoa} required autoComplete="name" onChange={por('pessoa')} /></Campo>
         <Campo rotulo="Email"><input type="email" value={f.email} required autoComplete="username" onChange={por('email')} /></Campo>
         <Senha nova valor={f.senha} por={(senha) => setF({ ...f, senha })} ajuda="Pelo menos 8 letras ou números. Uma frase curta serve bem." />
         {n.sessao?.pedeCodigo && <Campo rotulo="Código para criar" ajuda="Só quem instalou a app o tem."><input type="text" value={f.codigo} required autoComplete="off" onChange={por('codigo')} /></Campo>}

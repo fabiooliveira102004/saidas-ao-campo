@@ -88,7 +88,7 @@ export function oQueFaz(v: Evento): string[] {
   return [
     ...(v.semSaida ? ['Sem saída'] : []),
     ...(nao.length === REUNIOES.length ? ['Sem reuniões'] : nao.map((q) => `Sem a reunião ${q.v === 'meio' ? 'do meio da semana' : 'do fim de semana'}`)),
-    ...REUNIOES.flatMap((q) => (r[q.v] && r[q.v] !== 'nao' ? [`Reunião ${eFimDeSemana(r[q.v]!) ? 'no' : 'na'} ${diaInteiro(r[q.v]!)}`] : [])),
+    ...new Set(REUNIOES.flatMap((q) => (r[q.v] && r[q.v] !== 'nao' ? [`Reunião ${eFimDeSemana(r[q.v]!) ? 'no' : 'na'} ${diaInteiro(r[q.v]!)}`] : []))),
   ]
 }
 

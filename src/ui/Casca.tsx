@@ -60,7 +60,10 @@ export function Casca({ zonas, ecra, quem, ferramentas, children }: { zonas: Zon
     m.querySelector<HTMLElement>('.hamburguer')?.focus({ preventScroll: true })
     const tecla = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { ev.preventDefault(); setGaveta(false) } }
     document.addEventListener('keydown', tecla)
-    return () => { document.removeEventListener('keydown', tecla); if (m.contains(document.activeElement) || document.activeElement === document.body) voltar?.querySelector<HTMLElement>('.hamburguer')?.focus({ preventScroll: true }) }
+    // No Android o botão de voltar fecha o menu, em vez de sair da página que está por baixo.
+    const Vigia = (window as { CloseWatcher?: new () => EventTarget & { destroy: () => void } }).CloseWatcher, vigia = Vigia && new Vigia()
+    vigia?.addEventListener('close', () => setGaveta(false))
+    return () => { vigia?.destroy(); document.removeEventListener('keydown', tecla); if (m.contains(document.activeElement) || document.activeElement === document.body) voltar?.querySelector<HTMLElement>('.hamburguer')?.focus({ preventScroll: true }) }
   }, [gaveta])
 
   /** Com o dedo, o menu empurra-se para fora pelo lado de onde veio. */

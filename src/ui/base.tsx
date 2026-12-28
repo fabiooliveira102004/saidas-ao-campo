@@ -48,6 +48,17 @@ export async function largarPaineis() {
   return true
 }
 
+/** Quando não dá para guardar o que lá está, diz-se porquê e a janela fica. Quem fechar outra vez sem mudar nada sai na mesma, para ninguém ficar lá preso. */
+export function useSairSemGuardar() {
+  const ultima = useRef<string>(undefined)
+  return (como: string, porque: string) => {
+    if (ultima.current === como) { tirarRecado(); return true }
+    ultima.current = como
+    avisar(`${porque} Fecha outra vez para saíres sem guardar isto.`)
+    return false
+  }
+}
+
 /** Quando se fechou a última. Uma janela que vem logo a seguir a outra toma o lugar dela, sem o fundo piscar. */
 let fechou = 0
 const noTelemovel = () => matchMedia('(max-width: 719px)').matches
@@ -57,17 +68,26 @@ export function Janela({ titulo, sub, fechar, children, rodape, larga, fim, ante
   const lado = useContext(AoLado)
   const ref = useRef<HTMLElement>(null)
   const premiuFora = useRef(false)
+  /** O que falta para fechar. Dois toques seguidos em Concluído guardavam tudo duas vezes. */
+  const saida = useRef<'a-ver' | ReturnType<typeof setTimeout>>(undefined)
   const sair = async (logo = false) => {
+    if (saida.current === 'a-ver') return false
+    if (saida.current !== undefined) { if (logo) { clearTimeout(saida.current); saida.current = undefined; fechar() } return true }
+    saida.current = 'a-ver'
     // Há campos que só gravam quando se sai deles. Com a tecla Escape a janela fechava antes disso.
     if (ref.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
-    if (antes && !(await antes())) { if (ref.current) ref.current.style.transform = ''; return false }
+    const pode = await Promise.resolve(antes?.() ?? true).catch(() => false)
+    saida.current = undefined
+    if (!pode) { if (ref.current) ref.current.style.transform = ''; return false }
     const d = ref.current
     if (!d || logo || parado()) { fechar(); return true }
     d.classList.add('a-sair')
     d.style.transform = ''
-    setTimeout(fechar, !lado && noTelemovel() ? 210 : 150)
+    saida.current = setTimeout(() => { saida.current = undefined; fechar() }, !lado && noTelemovel() ? 210 : 150)
     return true
   }
+  // Se entretanto se abriu outra coisa no lugar desta, já não há nada para fechar.
+  useEffect(() => () => { if (typeof saida.current !== 'string') clearTimeout(saida.current) }, [])
   const agora = useRef(sair)
   agora.current = sair
   useEffect(() => {
@@ -241,8 +261,10 @@ aoMudar(() => { if (mensagem?.desfaz) tirarRecado() })
 export function Recado() {
   const m = useSyncExternalStore((f) => { ouvintes.add(f); return () => ouvintes.delete(f) }, () => mensagem)
   const dentro = useSyncExternalStore((f) => { aoAbrir.add(f); return () => aoAbrir.delete(f) }, () => janelas.at(-1))
+  // Com uma janela ao lado, fica por cima dos botões do fundo dela.
+  const rodape = useHaPainel() && !dentro ? paineis.at(-1)?.el.querySelector('footer')?.offsetHeight ?? 0 : 0
   const zona = (
-    <div className={`recado-zona ${dentro ? 'em-janela' : ''}`} role="status" aria-live="polite">
+    <div className={`recado-zona ${dentro ? 'em-janela' : ''}`} role="status" aria-live="polite" style={rodape ? { '--rodape': `${rodape}px` } as React.CSSProperties : undefined}>
       {m && (
         <div className={`recado ${m.mal ? 'mal' : ''} ${m.parada ? 'parado' : ''} ${m.aSair ? 'a-sair' : ''}`} key={m.id} role={m.mal ? 'alert' : undefined}
           onPointerEnter={(ev) => ev.pointerType === 'mouse' && parar(true)} onPointerLeave={(ev) => ev.pointerType === 'mouse' && parar(false)} onFocus={() => parar(true)} onBlur={() => parar(false)}>

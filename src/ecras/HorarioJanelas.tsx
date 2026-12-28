@@ -9,7 +9,7 @@ import { simples } from '../dados/nomes'
 import { igual } from '../dados/registos'
 import type { Estado, Pausa, Reuniao, SaidaFeriados, TipoReuniao } from '../dados/tipos'
 import { ir, usePode } from '../rotas'
-import { avisar, Botao, BotaoIcone, Campo, dizer, EscolherFicheiro, Grupo, Interruptor, Janela, Opcoes } from '../ui/base'
+import { avisar, Botao, BotaoIcone, Campo, dizer, EscolherFicheiro, Grupo, Interruptor, Janela, Opcoes, useSairSemGuardar } from '../ui/base'
 import { eZoom } from '../dados/zoom'
 import { VerFotos } from '../ui/Fotos'
 import { lerFoto } from '../ui/foto'
@@ -42,7 +42,7 @@ export function EditarReuniao({ tipo, reuniao, quando, fechar }: { tipo: TipoReu
     <Janela titulo={qual.t} antes={guardar} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => (reuniao ? setPergunta('tirar') : fechar())}>{reuniao ? 'Tirar' : 'Não juntar'}</Botao>}>
       <Grupo rotulo="Dia da semana"><Opcoes colunas={7} rotulo="Dia da semana" opcoes={ORDEM_DIAS.map((d) => ({ v: d, t: DIAS_CURTOS[d], nome: DIAS[d] }))} ativas={[r.dia]} escolher={(v) => setR({ ...r, dia: v })} /></Grupo>
       <Campo rotulo="Hora"><input type="time" value={r.hora} onChange={(ev) => { if (ev.target.value) setR({ ...r, hora: ev.target.value }) }} /></Campo>
-      <Campo rotulo="Local"><input type="text" list="locais" value={r.local} placeholder="Nome do local" onChange={(ev) => setR({ ...r, local: ev.target.value })} /></Campo>
+      <Campo rotulo="Local"><input type="text" list="locais" maxLength={120} value={r.local} placeholder="Nome do local" onChange={(ev) => setR({ ...r, local: ev.target.value })} /></Campo>
       <LocaisConhecidos />
       {pergunta && (
         <PerguntarPrazo titulo={pergunta === 'tirar' ? 'Deixa de haver' : 'Mudar a reunião'} sub={pergunta === 'tirar' ? qual.t : `${maiuscula(DIAS[r.dia])} às ${r.hora}`} acao={pergunta === 'tirar' ? 'Tirar' : 'Mudar'} acaba={pergunta === 'tirar'}
@@ -67,7 +67,7 @@ export function EditarFeriados({ como, quando, fechar }: { como?: SaidaFeriados;
   return (
     <Janela titulo="Saída nos feriados" sub="É de toda a congregação, e não de grupos." antes={guardar} fechar={fechar} rodape={<Botao tipo="perigo" icone="lixo" onClick={() => (como ? setPergunta('tirar') : fechar())}>{como ? 'Deixar de haver' : 'Não juntar'}</Botao>}>
       <Grupo rotulo="Horas"><ListaHoras horas={f.horas} por={(i, v) => setF({ ...f, horas: f.horas.map((h, k) => (k === i ? v : h)) })} tirar={(i) => setF({ ...f, horas: f.horas.filter((_, k) => k !== i) })} juntar={() => setF({ ...f, horas: [...f.horas, '14:30'] })} /></Grupo>
-      <Campo rotulo="Local"><input type="text" list="locais" value={f.local} placeholder="Nome do local" onChange={(ev) => setF({ ...f, local: ev.target.value })} /></Campo>
+      <Campo rotulo="Local"><input type="text" list="locais" maxLength={120} value={f.local} placeholder="Nome do local" onChange={(ev) => setF({ ...f, local: ev.target.value })} /></Campo>
       <LocaisConhecidos />
       <Interruptor rotulo="Nos feriados só há esta" ajuda="Desligado, as saídas do costume a outras horas continuam. À mesma hora há sempre só esta." valor={f.so} mudar={(v) => setF({ ...f, so: v })} />
       {!como && <p className="nada">Natal, Páscoa e Ano Novo ficam sem saída. Depois ligas e desligas cada feriado na lista.</p>}
@@ -117,6 +117,7 @@ export function EditarLocal({ nome, onde, usado, quando, fechar }: { nome: strin
   const zoom = eZoom(nome)
   const certo = endereco(texto), mau = !!texto.trim() && !certo
   const [chama, setChama] = useState(nome), novo = chama.trim()
+  const semGuardar = useSairSemGuardar()
   const repetido = novo !== nome && locaisEmUso(e, '').some((x) => x.nome !== nome && simples(x.nome) === simples(novo))
   const guardar = () => {
     if (mau) return false
@@ -129,7 +130,8 @@ export function EditarLocal({ nome, onde, usado, quando, fechar }: { nome: strin
   }
   /** O nome só muda ao fechar, para não ficar meio escrito nas folhas. */
   const fecharCerto = () => {
-    if (!guardar() || repetido) return false
+    if (mau || repetido) return semGuardar(`${texto} ${novo}`, mau ? 'O link não está certo.' : 'Já há um local com esse nome.')
+    guardar()
     if (novo && novo !== nome) { mudar((x) => mudarNomeDoLocal(x, nome, novo, paraIso(new Date()))); dizer(`Passou a chamar-se ${novo} em todo o lado.`, true) }
     return true
   }
@@ -177,7 +179,7 @@ function MudarLocal({ nome, onde, quando, voltar, feito }: { nome: string; onde:
   return (
     <PerguntarPrazo titulo={nome} sub={onde} inicio={quando.inicio} aplicar={aplicar} feito={feito} voltar={voltar} acaba={como === 'acaba'} pronto={como === 'acaba' || (!!para && para !== nome)}>
       <Grupo rotulo="O que mudou"><Opcoes rotulo="O que mudou" opcoes={[{ v: 'outro', t: 'Passa a ser noutro sítio' }, { v: 'acaba', t: 'Deixa de haver aqui' }]} ativas={[como]} escolher={(v) => setComo(v)} /></Grupo>
-      {como === 'outro' && <Campo rotulo="Novo local" ajuda="Pode ser a casa de outra pessoa, ou um sítio que já usam. Os grupos vão com ela."><input type="text" list="locais" autoFocus value={novo} placeholder="Por exemplo, Casa dos Moura" onChange={(ev) => setNovo(ev.target.value)} /></Campo>}
+      {como === 'outro' && <Campo rotulo="Novo local" ajuda="Pode ser a casa de outra pessoa, ou um sítio que já usam. Os grupos vão com ela."><input type="text" list="locais" autoFocus maxLength={60} value={novo} placeholder="Por exemplo, Casa dos Moura" onChange={(ev) => setNovo(ev.target.value)} /></Campo>}
       <LocaisConhecidos />
     </PerguntarPrazo>
   )

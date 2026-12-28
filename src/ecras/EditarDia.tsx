@@ -25,7 +25,7 @@ export function ListaLocais({ locais, por, tirar, juntar }: { locais: string[]; 
       <LocaisConhecidos />
       {locais.map((l, i) => (
         <div className="linha-campo" key={i}>
-          <input type="text" list="locais" value={l} placeholder="Nome do local" aria-label={`Local ${i + 1}`} onChange={(ev) => por(i, ev.target.value)} />
+          <input type="text" list="locais" maxLength={120} value={l} placeholder="Nome do local" aria-label={`Local ${i + 1}`} onChange={(ev) => por(i, ev.target.value)} />
           {locais.length > 1 && <BotaoIcone icone="fechar" rotulo={`Tirar o local ${l || i + 1}`} onClick={() => tirar(i)} />}
         </div>
       ))}
@@ -79,7 +79,7 @@ export function EditarDia({ chave, diaId, fechar }: { chave: string; diaId: stri
       ) : dia.anulado ? (
         <>
           <Campo rotulo="Motivo">
-            <input type="text" value={dia.anulado.motivo} placeholder="Por exemplo, Assembleia de circuito" onChange={(ev) => alterar((d) => { d.anulado = { motivo: ev.target.value } }, 'motivo')} />
+            <input type="text" maxLength={200} value={dia.anulado.motivo} placeholder="Por exemplo, Assembleia de circuito" onChange={(ev) => alterar((d) => { d.anulado = { motivo: ev.target.value } }, 'motivo')} />
           </Campo>
           <div className="atalhos">{MOTIVOS.map((m) => <button type="button" key={m} onClick={() => alterar((d) => { d.anulado = { motivo: m } })}>{m}</button>)}</div>
           <Botao tipo="leve" icone="evento" onClick={() => setOEvento({})}>Criar um evento para este dia</Botao>
@@ -110,7 +110,7 @@ export function EditarDia({ chave, diaId, fechar }: { chave: string; diaId: stri
         </>
       )}
       <Campo rotulo="Nota para a folha" ajuda="Aparece por baixo deste dia. Podes deixar vazio.">
-        <input type="text" value={dia.nota ?? ''} placeholder="Por exemplo, levar convites" onChange={(ev) => alterar((d) => { d.nota = ev.target.value || undefined }, 'nota')} />
+        <input type="text" maxLength={300} value={dia.nota ?? ''} placeholder="Por exemplo, levar convites" onChange={(ev) => alterar((d) => { d.nota = ev.target.value || undefined }, 'nota')} />
       </Campo>
       {oEvento && <EditarEvento id={oEvento.id} tipo={oEvento.id ? undefined : tipoPeloNome(dia.anulado?.motivo)} dia={dia.data} fechar={() => setOEvento(undefined)} />}
       {seguintes && (

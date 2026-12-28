@@ -192,7 +192,7 @@ function CriarPessoas({ nome, grupo, criou, abrir }: { nome: string; grupo?: str
   }
   return (
     <form className="juntar criar-pessoa" onSubmit={(ev) => { ev.preventDefault(); juntar(partir(novo)) }}>
-      <input type="text" value={novo} autoFocus={e.pessoas.length > 0} placeholder="Nome da pessoa nova" aria-label="Nome da pessoa nova" autoComplete="off" onChange={(ev) => { setNovo(ev.target.value); setDuvida(undefined) }}
+      <input type="text" maxLength={120} value={novo} autoFocus={e.pessoas.length > 0} placeholder="Nome da pessoa nova" aria-label="Nome da pessoa nova" autoComplete="off" onChange={(ev) => { setNovo(ev.target.value); setDuvida(undefined) }}
         onPaste={(ev) => { const t = ev.clipboardData.getData('text'); if (/\n/.test(t.trim())) { ev.preventDefault(); juntar(partir(t)) } }} />
       <select value={cargo} aria-label="Cargo" onChange={(ev) => setCargo(ev.target.value)}>{escolhiveis.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>
       {e.grupos.length > 0 && <select value={noGrupo} aria-label="Grupo" onChange={(ev) => setNoGrupo(ev.target.value)}><option value="">Sem grupo</option>{gruposPorOrdem(e).map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}</select>}
@@ -264,7 +264,7 @@ function EscolherCargos({ pessoa }: { pessoa: Pessoa }) {
       </Grupo>
       {novo && (
         <form className="criar-cargo" onSubmit={(ev) => { ev.preventDefault(); criar() }}>
-          <Campo rotulo="Nome do cargo novo"><input type="text" autoFocus value={novo.nome} placeholder="Por exemplo, Limpeza do salão" onChange={(ev) => setNovo({ ...novo, nome: ev.target.value })} /></Campo>
+          <Campo rotulo="Nome do cargo novo"><input type="text" autoFocus maxLength={60} value={novo.nome} placeholder="Por exemplo, Limpeza do salão" onChange={(ev) => setNovo({ ...novo, nome: ev.target.value })} /></Campo>
           <Opcoes rotulo="Tipo" opcoes={TIPOS_CARGO.map((t) => ({ v: t.v, t: t.t }))} ativas={[novo.tipo]} escolher={(v) => setNovo({ ...novo, tipo: v })} />
           <div className="botoes"><Botao tipo="forte" type="submit">{novo.nome.trim() ? 'Criar e dar' : 'Fechar'}</Botao></div>
         </form>
@@ -310,9 +310,11 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
   const souEu = n.ligacao === 'dentro' && n.sessao?.eu?.pessoa === id, temConta = n.ligacao === 'dentro' && n.comConta.includes(id)
   /** O email e os acessos só seguem para o servidor quando se fecha a ficha, ou no botão deles. */
   const porGuardar = useRef<(() => Promise<boolean>) | null>(null)
-  const d = e.pessoas.find((x) => x.id === id)
+  const d = e.pessoas.find((x) => x.id === id), [eraNome] = useState(d?.nome ?? '')
   if (!d) return null
   const alterar = (f: (d: Pessoa) => void, fusao = '') => mudar((x) => f(x.pessoas.find((y) => y.id === id)!), fusao && id + fusao)
+  /** Um nome apagado sem querer volta ao que era. Sem nome, ninguém sabia de quem falam os avisos e a folha. */
+  const comNome = () => { if (d.nome.trim()) return; const nome = eraNome.trim() || 'Sem nome'; alterar((x) => { x.nome = nome }, 'nome'); if (eraNome.trim()) avisar(`O nome estava vazio e voltou a ser ${nome}.`) }
   const completo = podeTudo(n)
   /** Outra pessoa pode ter criado uma conta há pouco. Pergunta-se ao servidor antes de mexer. */
   const confirmar = async () => {
@@ -358,9 +360,9 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
     </Janela>
   )
   return (
-    <Janela titulo={d.nome || 'Pessoa'} sub={sub} fechar={fechar} antes={async () => (porGuardar.current ? porGuardar.current() : true)}
+    <Janela titulo={d.nome || 'Pessoa'} sub={sub} fechar={fechar} antes={async () => { comNome(); return porGuardar.current ? porGuardar.current() : true }}
       rodape={!souEu && (!temConta || geraContas) && <Botao tipo="perigo" icone="lixo" onClick={() => void tirar()}>{certeza ? 'Tirar a pessoa e a conta' : 'Tirar da lista'}</Botao>}>
-      <Campo rotulo="Nome"><input type="text" value={d.nome} onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
+      <Campo rotulo="Nome"><input type="text" maxLength={120} value={d.nome} onChange={(ev) => alterar((x) => { x.nome = ev.target.value }, 'nome')} /></Campo>
       <Telefone valor={d.telefone} guardar={(v) => alterar((x) => { x.telefone = v })} />
       {!nomeado && <Grupo rotulo="Irmão ou irmã"><div className="opcoes" role="group" aria-label="Irmão ou irmã">{SEXOS.map((s) => <button type="button" key={s.v} aria-pressed={sexoDe(d) === s.v} onClick={() => alterar((p) => { if (p.sexo === s.v) delete p.sexo; else p.sexo = s.v })}>{s.t}</button>)}</div></Grupo>}
       <Casamento key={id} pessoa={d} />
@@ -390,7 +392,7 @@ export function EditarPessoa({ id, fechar, trocar }: { id: string; fechar: () =>
                 <Grupo rotulo="Máximo por mês">
                   <Opcoes rotulo="Máximo por mês" opcoes={[{ v: 0, t: 'Sem limite' }, { v: 1, t: '1' }, { v: 2, t: '2' }, { v: 3, t: '3' }, { v: 4, t: '4' }]} ativas={[d.maxMes]} escolher={(v) => alterar((x) => { x.maxMes = v })} />
                 </Grupo>
-                <Campo rotulo="Como aparece na folha" ajuda="Deixa vazio para usar o nome inteiro."><input type="text" value={d.curto ?? ''} placeholder={d.nome} onChange={(ev) => alterar((x) => { x.curto = ev.target.value || undefined }, 'curto')} /></Campo>
+                <Campo rotulo="Como aparece na folha" ajuda="Deixa vazio para usar o nome inteiro."><input type="text" maxLength={120} value={d.curto ?? ''} placeholder={d.nome} onChange={(ev) => alterar((x) => { x.curto = ev.target.value || undefined }, 'curto')} /></Campo>
               </div>
             )}
           </Secao>
