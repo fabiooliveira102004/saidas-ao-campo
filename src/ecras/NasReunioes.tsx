@@ -1,6 +1,6 @@
 import { corDoCargo } from '../dados/cargos'
 import { mudar, useEstado } from '../dados/loja'
-import { DA_CONGREGACAO, haDirigente, podeFazer, porFaz, sexoDe } from '../dados/papeis'
+import { costumaFazer, DA_CONGREGACAO, haDirigente, podeFazer, porFaz, sexoDe } from '../dados/papeis'
 import { cargosDosPostos, porPostos, POSTOS } from '../dados/postos'
 import type { Pessoa } from '../dados/tipos'
 import { Grupo } from '../ui/base'
@@ -26,7 +26,7 @@ export function NasReunioes({ pessoa, alterar }: { pessoa: Pessoa; alterar: (f: 
         </Grupo>
       )}
       <Grupo rotulo="Partes" ajuda="Vêm do cargo. Toca para mudar só nesta pessoa.">
-        <PartesPorReuniao pessoa={pessoa} partes={PARTES} tem={(v) => podeFazer(pessoa, v, dirigente)} tocar={(v) => alterar((q) => porFaz(q, v, !podeFazer(q, v, dirigente), dirigente))} nota={(v) => (pessoa.faz?.[v] === undefined ? undefined : 'Mudado aqui')} />
+        <PartesPorReuniao pessoa={pessoa} partes={PARTES} cabe={(v) => costumaFazer(pessoa, v, dirigente)} tem={(v) => podeFazer(pessoa, v, dirigente)} tocar={(v) => alterar((q) => porFaz(q, v, !podeFazer(q, v, dirigente), dirigente))} nota={(v) => (pessoa.faz?.[v] === undefined ? undefined : 'Mudado aqui')} />
       </Grupo>
     </>
   )

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { novoId, paraIso } from '../dados/calendario'
 import { valeLimite } from '../dados/designar'
 import { mudar, useEstado } from '../dados/loja'
-import { DA_CONGREGACAO, papelDe } from '../dados/papeis'
+import { DA_CONGREGACAO, haDirigente, papelDe, podeFazer } from '../dados/papeis'
 import type { Estado, Limite } from '../dados/tipos'
 import { Abre, Botao, BotaoIcone, Campo, CampoData, Grupo, Interruptor, Janela } from '../ui/base'
 import { Icone } from '../ui/Icone'
@@ -39,8 +39,8 @@ export function LimitesDaPessoa({ id, semTitulo }: { id: string; semTitulo?: boo
           <li className="mais"><Botao tipo="leve" icone="mais" onClick={() => setComQuem(true)}>Escolher pessoa</Botao></li>
         </ul>
       </Grupo>
-      <Grupo rotulo="Partes que não faz" ajuda="Toca nas que não deve fazer. A app deixa de propor esta pessoa para elas.">
-        {pessoa && <PartesPorReuniao nao pessoa={pessoa} partes={DA_CONGREGACAO} tem={(v) => papeis.includes(v)} tocar={(v) => { const l = papeis.includes(v) ? papeis.filter((y) => y !== v) : [...papeis, v]; por('papeis', l.length ? { papeis: l } : undefined) }} />}
+      <Grupo rotulo="Partes que não faz" ajuda="Só aparecem as que a app lhe pode dar. Toca nas que não deve fazer.">
+        {pessoa && <PartesPorReuniao nao pessoa={pessoa} partes={DA_CONGREGACAO} cabe={(v) => podeFazer(pessoa, v, haDirigente(e.pessoas))} tem={(v) => papeis.includes(v)} tocar={(v) => { const l = papeis.includes(v) ? papeis.filter((y) => y !== v) : [...papeis, v]; por('papeis', l.length ? { papeis: l } : undefined) }} />}
       </Grupo>
       <Campo rotulo="Nota" ajuda="Só para não esquecer. A app não a usa para escolher."><input type="text" maxLength={400} value={nota} onChange={(ev) => por('nota', ev.target.value ? { nota: ev.target.value } : undefined, 'nota')} /></Campo>
       {comQuem && <EscolherPessoa titulo={`${eu} não fica na mesma parte com`} podeCriar={false} ativas={pares.map((l) => (l.pessoa === id ? l.com! : l.pessoa))} fechar={() => setComQuem(false)} escolher={(outra) => { if (outra !== id && !pares.some((l) => l.pessoa === outra || l.com === outra)) mudar((x) => { x.limites.push({ id: novoId(), pessoa: id, tipo: 'par', com: outra }) }) }} />}

@@ -3,7 +3,7 @@ import { estadoVazio } from '../src/dados/inicial'
 import { lerAceite } from '../src/dados/leitores'
 import { lerManual, porManual } from '../src/dados/manual'
 import { contexto, deixarDeFazer, largarPropostos, possiveis, propor, porSuplentes, razoes, verificarReuniao } from '../src/dados/designar'
-import { costumaFazer, podeFazer, porFaz } from '../src/dados/papeis'
+import { costumaFazer, DA_CONGREGACAO, podeFazer, porFaz } from '../src/dados/papeis'
 import { juntarPessoas, novaPessoa, tirarPessoa } from '../src/dados/pessoas'
 import { acertarVisita, apagarReuniao, contasDe, encontroDe, encontroNovo, estadoDaSemana, juntarParte, postosDe, quandoReune, recusasDe, respostaEm } from '../src/dados/reunioes'
 import { aplicar, juntar } from '../src/dados/registos'
@@ -38,6 +38,15 @@ describe('quem pode fazer cada parte', () => {
     expect(podeFazer(semSaber, 'demonstracao')).toBe(false)
     porFaz(servo, 'presidente-meio', true); expect(podeFazer(servo, 'presidente-meio')).toBe(true); expect(costumaFazer(servo, 'presidente-meio')).toBe(false)
     porFaz(servo, 'presidente-meio', false); expect(servo.faz).toBeUndefined()
+  })
+  it('a ficha de cada um mostra só as partes que o cargo dá', () => {
+    const de = (p: ReturnType<typeof P>) => DA_CONGREGACAO.filter((x) => podeFazer(p, x.v)).map((x) => x.v)
+    expect(de(P('a', ['nao-batizado'], { sexo: 'h' }))).toEqual(['leitura', 'discurso-ministerio'])
+    expect(de(P('b', ['publicador', 'indicador'], { sexo: 'h' }))).toEqual(['leitura', 'discurso-ministerio', 'indicador'])
+    expect(de(P('c', ['publicador'], { sexo: 'm' }))).toEqual(['demonstracao'])
+    expect(de(P('d', ['servo']))).toEqual(['tesouros', 'perolas', 'debate', 'leitor-estudo', 'discurso-publico', 'leitor-sentinela'])
+    expect(de(P('e', ['anciao']))).not.toContain('leitura')
+    expect(de(P('f', ['publicador']))).toEqual([])
   })
   it('A Sentinela é de quem tem essa responsabilidade, se houver', () => {
     const e = congregacao(); e.pessoas[2].cargos.push('sentinela')
