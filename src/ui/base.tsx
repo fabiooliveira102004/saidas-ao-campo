@@ -261,8 +261,9 @@ aoMudar(() => { if (mensagem?.desfaz) tirarRecado() })
 export function Recado() {
   const m = useSyncExternalStore((f) => { ouvintes.add(f); return () => ouvintes.delete(f) }, () => mensagem)
   const dentro = useSyncExternalStore((f) => { aoAbrir.add(f); return () => aoAbrir.delete(f) }, () => janelas.at(-1))
-  // Com uma janela ao lado, fica por cima dos botões do fundo dela.
-  const rodape = useHaPainel() && !dentro ? paineis.at(-1)?.el.querySelector('footer')?.offsetHeight ?? 0 : 0
+  // Com uma janela ao lado, fica por cima dos botões do fundo dela. Com uma no meio do ecrã só sobe se lhe fosse cair em cima.
+  const painel = useHaPainel() && !dentro ? paineis.at(-1)?.el : undefined, livre = dentro ? innerHeight - dentro.offsetTop - dentro.offsetHeight : 0
+  const rodape = livre > 90 ? 0 : Math.max(0, livre) + ((dentro ?? painel)?.querySelector<HTMLElement>('footer')?.offsetHeight ?? 0)
   const zona = (
     <div className={`recado-zona ${dentro ? 'em-janela' : ''}`} role="status" aria-live="polite" style={rodape ? { '--rodape': `${rodape}px` } as React.CSSProperties : undefined}>
       {m && (

@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom'
 
 /** Quem pediu ao aparelho menos movimento vê tudo mudar logo. */
 export const parado = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+/** Espera que o toque apareça no ecrã. Antes de contas demoradas, senão o botão só mostrava que foi tocado depois de estarem feitas. */
+export const mostrarToque = () => new Promise<void>((r) => { if (document.visibilityState === 'visible') requestAnimationFrame(() => setTimeout(r)); else r() })
 export const SUAVE = 'cubic-bezier(.2, .8, .2, 1)'
 
 let atual: ViewTransition | undefined
@@ -10,7 +12,7 @@ let atual: ViewTransition | undefined
  * Muda de ecrã, de mês ou de vista com o que estava a desaparecer enquanto o novo aparece. Sem isto o ecrã ficava em branco
  * por um instante. Onde o navegador não souber, muda logo.
  */
-export function transicao(f: () => void, passo: 'ecra' | 'frente' | 'tras' = 'ecra') {
+export function transicao(f: () => void, passo: 'ecra' | 'frente' | 'tras' | 'aba' = 'ecra') {
   if (!document.startViewTransition || document.visibilityState !== 'visible' || parado()) return f()
   const raiz = document.documentElement
   raiz.dataset.passo = passo

@@ -2,7 +2,7 @@ import { DE_UM_SO, INATIVO } from './cargos'
 import { estadoVazio } from './inicial'
 import { lerAusencia, lerFolha, lerMes, lerOpcoes, lerPessoa, lerRegra } from './leitores'
 import { LISTAS } from './listas'
-import type { Estado, Pessoa } from './tipos'
+import type { Encontro, Estado, Nome, Pessoa } from './tipos'
 
 /**
  * O estado partido em registos pequenos, cada um com a sua chave "tipo/id". É assim que vai para a base de dados. Dois
@@ -67,6 +67,8 @@ export function igual(a: unknown, b: unknown): boolean {
 }
 
 const simplesObjeto = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
+/** Quem lá está escreve-se de uma vez, e nunca se junta metade de um nome com metade do outro. */
+const eNome = (x: unknown): x is Nome => simplesObjeto(x) && Object.keys(x).every((k) => k === 'd' || k === 't' || k === 'a')
 const comId = (l: unknown[]): l is { id: string }[] => l.every((x) => simplesObjeto(x) && typeof x.id === 'string')
 
 /** Listas em que só conta o que lá está, e não a posição. Se cada aparelho juntou uma coisa, ficam as duas. */
@@ -87,6 +89,7 @@ function juntarCargos(antes: unknown[], aqui: unknown[], la: unknown[]) {
 export function juntar(antes: unknown, aqui: unknown, la: unknown, campo = ''): unknown {
   if (igual(aqui, antes)) return la
   if (igual(la, antes) || igual(aqui, la)) return aqui
+  if (eNome(aqui) && eNome(la)) return antes === undefined && igual(aqui, {}) ? la : aqui
   if (simplesObjeto(aqui) && simplesObjeto(la)) {
     const a = simplesObjeto(antes) ? antes : {}, r: Record<string, unknown> = {}
     for (const k of new Set([...Object.keys(la), ...Object.keys(aqui)])) { const v = juntar(a[k], aqui[k], la[k], k); if (v !== undefined) r[k] = v }
@@ -106,13 +109,26 @@ export function juntar(antes: unknown, aqui: unknown, la: unknown, campo = ''): 
   return aqui
 }
 
+const lugares = (x: Encontro) => x.partes.flatMap((p) => [{ p, campo: 'quem' as const, nome: p.quem }, ...(p.com ? [{ p, campo: 'com' as const, nome: p.com }] : [])])
+/**
+ * Duas pessoas propuseram a mesma reunião ao mesmo tempo. Fica a que já foi publicada, porque as pessoas já sabem, ou a deste
+ * aparelho. Da outra só vem o que faltava, e nunca para dar um segundo lugar a quem já tem um.
+ */
+function juntarReuniao(antes: unknown, aqui: Encontro, la: Encontro): unknown {
+  const [forte, fraca] = la.publicado && !aqui.publicado ? [la, aqui] : [aqui, la], r = structuredClone(juntar(antes, forte, fraca)) as Encontro
+  if (igual(r, forte) || igual(r, fraca)) return r
+  const era = new Map(lugares(forte).map((l) => [`${l.p.id} ${l.campo}`, l.nome.d]))
+  for (const l of lugares(r)) if (l.nome.a && era.get(`${l.p.id} ${l.campo}`) !== l.nome.d && lugares(r).some((o) => o.nome.d === l.nome.d && !(o.p === l.p && o.campo === l.campo))) l.p[l.campo] = {}
+  return r
+}
+
 export interface Chegada { chave: string; antes: unknown; agora: unknown }
 /** Põe no estado o que chegou, sem perder o que entretanto se mudou aqui. */
 export function aplicar(e: Estado, chegadas: Chegada[]): Estado {
   const r = registos(e)
   let mudou = false
   for (const { chave, antes, agora } of chegadas) {
-    const tinha = r.get(chave), fica = juntar(antes, tinha, agora)
+    const tinha = r.get(chave), fica = tinha && agora && chave.startsWith('encontro/') ? juntarReuniao(antes, tinha as Encontro, agora as Encontro) : juntar(antes, tinha, agora)
     if (igual(tinha, fica)) continue
     mudou = true
     if (fica === undefined) r.delete(chave)

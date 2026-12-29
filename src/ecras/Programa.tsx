@@ -8,14 +8,14 @@ import { distribuir, dizSemanas, largarDaApp, semanasDescanso, textoNome, vazio,
 import { costumeDe, eventosDoMes, eventosEm, linhaDoEvento } from '../dados/eventos'
 import { pausaEm, tirarPausa } from '../dados/horario'
 import { agoraMesmo, aindaSePergunta, idaDe, jaFoi, type Momento } from '../dados/idas'
-import { desfazer, mudar, useEstado, useLoja } from '../dados/loja'
+import { desfazer, estadoAtual, mudar, useEstado, useLoja } from '../dados/loja'
 import { comPrevia, outrasVezes, type Lugar, type Previa } from '../dados/previa'
 import type { Dia, Estado, Mes, Pessoa } from '../dados/tipos'
 import { tomDaSaida } from '../folha/compor'
 import { Folha } from '../folha/Folha'
 import { Abre, AoLado, avisar, Botao, BotaoIcone, dizer, Interruptor, Janela, largarPaineis, useHaPainel, useLargo } from '../ui/base'
 import { Icone } from '../ui/Icone'
-import { transicao } from '../ui/movimento'
+import { mostrarToque, transicao } from '../ui/movimento'
 import { EditarDia } from './EditarDia'
 import { EditarEvento } from './Eventos'
 import { EscolherNome } from './EscolherNome'
@@ -70,8 +70,13 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
   const [evitar, setEvitar] = useState<{ chave: string; l: string[] }>()
   const evitados = mes ? mes.evitar ?? [] : evitar?.chave === chave ? evitar.l : []
 
-  const outraProposta = () => {
-    const r = distribuir(e, chave, 1 + (Date.now() % 99991))
+  const aPropor = useRef(false)
+  const outraProposta = async () => {
+    if (aPropor.current) return
+    aPropor.current = true
+    await mostrarToque()
+    aPropor.current = false
+    const r = distribuir(estadoAtual(), chave, 1 + (Date.now() % 99991))
     mudar((x) => { x.meses[chave] = r.mes })
     comecar(undefined, r.mes, () => dizer('Outra proposta. O que escolheste à mão ficou.', true))
   }
@@ -159,9 +164,9 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
           </div>
         </header>
         {!largo && (
-          <div className="opcoes vista" role="group" aria-label="Como ver o mês">
-            <button type="button" aria-pressed={vista === 'dias'} onClick={() => transicao(() => setVista('dias'))}>Dias</button>
-            <button type="button" aria-pressed={vista === 'folha'} onClick={() => transicao(() => setVista('folha'))}>Folha</button>
+          <div className="opcoes vista desliza" role="group" aria-label="Como ver o mês">
+            <button type="button" aria-pressed={vista === 'dias'} onClick={() => transicao(() => setVista('dias'), 'aba')}>Dias</button>
+            <button type="button" aria-pressed={vista === 'folha'} onClick={() => transicao(() => setVista('folha'), 'aba')}>Folha</button>
           </div>
         )}
         {sorteio ? (
@@ -185,7 +190,7 @@ export function Programa({ chave, setChave }: { chave: string; setChave: (c: str
               <span>A proposta de nomes</span>
               <div className="da-proposta">
                 {daApp && <button type="button" aria-label="Porquê estes nomes" onClick={() => setAberto({ t: 'porque' })}><Icone n="porque" t={18} />Porquê</button>}
-                {daApp && <button type="button" onClick={outraProposta}><Icone n="distribuir" t={18} />Outra proposta</button>}
+                {daApp && <button type="button" onClick={() => void outraProposta()}><Icone n="distribuir" t={18} />Outra proposta</button>}
                 <button type="button" aria-pressed={evitados.length > 0} aria-label={evitados.length ? `${dizEvitados(e, evitados)}. Mudar` : 'Evitar alguém na proposta'} title={dizEvitados(e, evitados) || undefined} onClick={() => setAberto({ t: 'evitar' })}><Icone n="evitar" t={18} />{evitados.length ? `${evitados.length} de fora` : 'Evitar'}</button>
               </div>
             </div>

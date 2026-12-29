@@ -7,8 +7,8 @@ export const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 export const ORDEM_DIAS: DiaSemana[] = [1, 2, 3, 4, 5, 6, 0]
 
 export const novoId = () => Math.random().toString(36).slice(2, 10)
-/** O mesmo texto dá sempre o mesmo número. Assim dois aparelhos que criem o mesmo mês criam os mesmos dias, e não o dobro. */
-const idDe = (texto: string) => {
+/** O mesmo texto dá sempre o mesmo número. Assim dois aparelhos que criem o mesmo mês ou a mesma reunião criam os mesmos dias e as mesmas partes, e não o dobro. */
+export const idDe = (texto: string) => {
   let a = 0x811c9dc5, b = 0x1b873593
   for (let i = 0; i < texto.length; i++) { const c = texto.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x85ebca6b) ^ (b >>> 13) }
   return `h${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`
@@ -36,7 +36,10 @@ export const deIso = (iso: string) => {
   const [a, m, d] = iso.split('-').map(Number)
   return new Date(a, m - 1, d, 12)
 }
-export const diaSemana = (iso: string) => deIso(iso).getDay() as DiaSemana
+/** Que dia é, a contar de 1970. Uma proposta faz milhares destas contas, e assim não cria uma data para cada uma. */
+const contado = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000
+/** O primeiro dia de 1970 foi uma quinta-feira. */
+export const diaSemana = (iso: string) => ((((contado(iso) + 4) % 7) + 7) % 7) as DiaSemana
 export const numeroDia = (iso: string) => Number(iso.slice(8))
 export const somarDias = (iso: string, n: number) => {
   const d = deIso(iso)
@@ -46,7 +49,7 @@ export const somarDias = (iso: string, n: number) => {
 export const parteDoDia = (hora: string): Parte => (hora < '13:00' ? 'manhas' : 'tardes')
 /** Se este dia está entre as duas datas. */
 export const valeEm = (x: Pick<Datado, 'de' | 'ate'>, iso: string) => (!x.de || iso >= x.de) && (!x.ate || iso <= x.ate)
-export const diasEntre = (a: string, b: string) => Math.round((deIso(b).getTime() - deIso(a).getTime()) / 86400000)
+export const diasEntre = (a: string, b: string) => contado(b) - contado(a)
 
 export const chaveMes = (d: Date) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}`
 export const partesMes = (chave: string) => {

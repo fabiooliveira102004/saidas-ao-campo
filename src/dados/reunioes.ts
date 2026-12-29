@@ -1,4 +1,4 @@
-import { deIso, DIAS, inicioSemana, MESES, novoId, somarDias } from './calendario'
+import { deIso, DIAS, idDe, inicioSemana, MESES, novoId, somarDias } from './calendario'
 import { textoNome, vazio } from './distribuir'
 import { eventoNaReuniao, reunioesEm } from './horario'
 import { papelDe, SECCOES, type Seccao } from './papeis'
@@ -48,6 +48,8 @@ const PARTES: Record<TipoReuniao, () => Designacao[]> = {
 }
 /** Uma parte só com o lugar, sem o que era daquela semana. Os postos da equipa ficam. */
 const soLugar = (d: Designacao): Designacao => ({ ...parte(d.papel), ...(d.onde && { onde: d.onde }), ...(!d.com && { com: undefined }) })
+/** As partes que nascem com a reunião têm sempre o mesmo número, seja em que aparelho for. A segunda do mesmo género tem outro. */
+const comNumeros = (x: Encontro) => { const n = new Map<string, number>(); for (const p of x.partes) { const i = n.get(p.papel) ?? 0; n.set(p.papel, i + 1); p.id = idDe([x.id, p.papel, i].join('|')) } }
 const semVazias = (d: Designacao): Designacao => { if (!d.com) delete d.com; return d }
 
 export const DISCURSO = 'discurso-publico', SERVICO = 'discurso-servico'
@@ -60,10 +62,10 @@ export const porAcertarVisita = (e: Pick<Estado, 'eventos'>, x: Encontro) => !!v
  * público é dele, o estudo de A Sentinela leva meia hora e não se leem os parágrafos, e ele termina com outro discurso.
  */
 export function acertarVisita(x: Encontro) {
-  const dele = () => ({ t: SUPERINTENDENTE }), novo = (papel: string) => ({ ...parte(papel), quem: dele() })
+  const dele = () => ({ t: SUPERINTENDENTE }), novo = (papel: string) => ({ ...parte(papel), id: idDe([x.id, papel, 0].join('|')), quem: dele() })
   if (x.tipo === 'meio') {
     const i = x.partes.findIndex((p) => p.papel === 'estudo')
-    if (i >= 0) x.partes[i] = novo(SERVICO); else juntarParte(x, SERVICO, { quem: dele() })
+    if (i >= 0) x.partes[i] = novo(SERVICO); else juntarParte(x, SERVICO, { id: idDe([x.id, SERVICO, 0].join('|')), quem: dele() })
     return
   }
   const i = x.partes.findIndex((p) => p.papel === 'sentinela'), d = x.partes.find((p) => p.papel === DISCURSO)
@@ -95,7 +97,7 @@ export function sitiosDosIndicadores(e: Pick<Estado, 'indicadores' | 'encontros'
   const escritos = indicadoresEscritos(e)
   if (escritos.length) return escritos
   const x = [...e.encontros].sort((a, b) => b.id.localeCompare(a.id)).find((y) => y.partes.some((p) => p.papel === INDICADOR && p.onde))
-  return (x ? x.partes.flatMap((p) => (p.papel === INDICADOR && p.onde) || []) : ['Entrada', 'Auditório']).map((nome, ordem) => ({ id: novoId(), nome, ordem }))
+  return (x ? x.partes.flatMap((p) => (p.papel === INDICADOR && p.onde) || []) : ['Entrada', 'Auditório']).map((nome, ordem) => ({ id: idDe(`${INDICADOR}|${ordem}`), nome, ordem }))
 }
 /**
  * Muda os sítios, e as reuniões daqui para a frente mudam com eles. Um que mude de nome leva quem lá estava. Numa reunião já
@@ -109,7 +111,7 @@ export function porIndicadores(e: Estado, antes: Indicador[], agora: Pick<Indica
     for (const n of e.indicadores) { const p = de.get(n.id); if (p) p.onde = n.nome }
     if (x.publicado) continue
     const outros = seus.filter((p) => ![...de.values()].includes(p))
-    x.partes = [...x.partes.filter((p) => p.papel !== INDICADOR), ...e.indicadores.map((n) => de.get(n.id) ?? outros.splice(0, outros.length).find((p) => p.onde === n.nome) ?? doIndicador(n.nome)), ...outros]
+    x.partes = [...x.partes.filter((p) => p.papel !== INDICADOR), ...e.indicadores.map((n) => de.get(n.id) ?? outros.splice(0, outros.length).find((p) => p.onde === n.nome) ?? { ...doIndicador(n.nome), id: idDe([x.id, INDICADOR, n.id].join('|')) }), ...outros]
   }
 }
 
@@ -123,6 +125,7 @@ export function encontroNovo(e: Pick<Estado, 'encontros' | 'discursos' | 'orador
   if (d && p) escreverDiscurso(p, d, e.oradores)
   // No fim de semana pergunta-se, porque nem sempre é igual.
   if (tipo === 'meio' && visitaEm(e, semana)) acertarVisita(x)
+  comNumeros(x)
   return x
 }
 

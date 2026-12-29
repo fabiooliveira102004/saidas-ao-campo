@@ -94,7 +94,7 @@ export function Pessoas({ chave }: { chave: string }) {
           {todos.length > 8 && (
             <search className="achar">
               <div className="achar-topo">
-                <label className="caixa-lupa"><Icone n="procurar" t={20} /><input type="search" autoCorrect="off" value={texto} placeholder="Procurar pelo nome" aria-label="Procurar pelo nome" autoComplete="off" onChange={(ev) => setTexto(ev.target.value)} /></label>
+                <label className="caixa-lupa"><Icone n="procurar" t={20} /><input type="search" autoCorrect="off" value={texto} placeholder={largo ? 'Procurar pelo nome' : 'Procurar'} aria-label="Procurar pelo nome" autoComplete="off" onChange={(ev) => setTexto(ev.target.value)} /></label>
                 {escondidas.length > 0 && <Botao icone="escala" className={escolhidas ? 'com-escolhas' : ''} aria-expanded={mais} onClick={() => setMais(!mais)}>{`${largo ? 'Mais filtros' : 'Filtros'}${escolhidas ? `, ${escolhidas}` : ''}`}</Botao>}
               </div>
               {escolhas.filter(aVista).map(linha)}
@@ -112,9 +112,9 @@ export function Pessoas({ chave }: { chave: string }) {
                 const g = grupoDe(e, d), fora = ausencia(d), quando = comContas && disponibilidade(d)
                 const grupo = g && <span className="etiquetas grupo-dela"><i className="de-grupo" data-cor={corDoGrupo(e, g.id)}>{g.nome}</i></span>
                 return (
-                  <li key={d.id} data-letra={letras && letra(d) !== letra(lista[i - 1]) ? letra(d) : undefined}>
+                  <li key={d.id}>
                     <button type="button" className={dirige(d) && !d.ativo ? 'pausa' : ''} onClick={() => setAberto(d.id)}>
-                      <span className="nome-dela"><strong>{d.nome || 'Sem nome'}</strong>{quando && <small>{quando}</small>}{!comContas && dirige(d) && !d.ativo && !eInativo(d) && <small>Em pausa</small>}{fora && <small className="fora">{fora}</small>}</span>
+                      <span className="nome-dela"><strong data-letra={letras && letra(d) !== letra(lista[i - 1]) ? letra(d) : undefined}>{d.nome || 'Sem nome'}</strong>{quando && <small>{quando}</small>}{!comContas && dirige(d) && !d.ativo && !eInativo(d) && <small>Em pausa</small>}{fora && <small className="fora">{fora}</small>}</span>
                       <EtiquetasCargos pessoa={d} semPublicador />
                       {comContas ? (
                         <span className="contas" role="img" aria-label={`${meses.reduce((n, m) => n + conta(d.id, m), 0)} saídas nos últimos ${meses.length} meses`}>

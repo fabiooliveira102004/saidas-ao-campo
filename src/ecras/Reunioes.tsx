@@ -18,7 +18,7 @@ import { Abre, AoLado, avisar, Botao, BotaoIcone, dizer, Janela, largarPaineis, 
 import { limpezaDaReuniao } from '../dados/limpeza'
 import { corDoGrupo } from '../dados/grupos'
 import { Icone } from '../ui/Icone'
-import { parado, transicao } from '../ui/movimento'
+import { mostrarToque, parado, transicao } from '../ui/movimento'
 import { Assistencia } from './Assistencia'
 import { Avisar, AvisarReuniao } from './AvisarReuniao'
 import { EscolherCantico } from './EscolherCantico'
@@ -81,9 +81,9 @@ export function SemanaEAbas({ semana, aba, mudar: ir, quando, so, porPublicar, s
         <BotaoIcone icone="direita" rotulo="Semana seguinte" onClick={() => andar(1)} />
         {semana !== esta && <Botao tipo="leve" onClick={() => transicao(() => ir(esta, aba), semana < esta ? 'frente' : 'tras')}>Esta semana</Botao>}
       </div>
-      {abas.length > 1 && <div className="abas" role="tablist" aria-label="Reunião">
+      {abas.length > 1 && <div className="abas desliza" role="tablist" aria-label="Reunião">
         {abas.map((a) => { const q = a.v === 'saidas' ? undefined : quando(a.v); return (
-          <button type="button" role="tab" key={a.v} aria-selected={a.v === aba} onClick={() => { if (a.v !== aba) transicao(() => ir(semana, a.v)) }}><strong>{a.t}</strong><small>{a.v === 'saidas' ? 'Quem dirige' : q ? `${maiuscula(DIAS_CURTOS[deIso(q.data).getDay()])} ${deIso(q.data).getDate()}, ${q.hora}` : porPublicar ? 'Por publicar' : 'Não há'}</small></button>
+          <button type="button" role="tab" key={a.v} aria-selected={a.v === aba} onClick={() => { if (a.v !== aba) transicao(() => ir(semana, a.v), 'aba') }}><strong>{a.t}</strong><small>{a.v === 'saidas' ? 'Quem dirige' : q ? `${maiuscula(DIAS_CURTOS[deIso(q.data).getDay()])} ${deIso(q.data).getDate()}, ${q.hora}` : porPublicar ? 'Por publicar' : 'Não há'}</small></button>
         ) })}
       </div>}
     </>
@@ -122,6 +122,7 @@ function Fazer() {
   const fazerProposta = async (de: Encontro, semente: number, aviso: string) => {
     if (aPropor) return
     setAPropor(true)
+    await mostrarToque()
     const r = await proporComIndicacoes(e, de, semente).catch(() => undefined)
     setAPropor(false)
     if (!r) { avisar('Para propor é preciso ter internet. Tenta daqui a pouco.'); return }

@@ -183,7 +183,7 @@ export function PaginaContas() {
   return (
     <div className={`pagina pagina-contas ${qual === 'contas' ? 'estreita' : ''}`}>
       <header className="cabeca-pagina"><h1>Contas e acessos</h1><p>{soContas(n) ? 'Dás e tiras acessos, e das outras pessoas só vês o nome.' : 'Quem entra na app e o que pode fazer.'}</p></header>
-      <div className="opcoes vista" role="group" aria-label="O que queres ver">{ABAS.map((a) => <button type="button" key={a.v} aria-pressed={qual === a.v} onClick={() => { if (a.v !== qual) void transicao(() => { aba = a.v; setQual(a.v) }, a.v === 'cargos' ? 'frente' : 'tras') }}>{a.t}</button>)}</div>
+      <div className="opcoes vista desliza" role="group" aria-label="O que queres ver">{ABAS.map((a) => <button type="button" key={a.v} aria-pressed={qual === a.v} onClick={() => { if (a.v !== qual) void transicao(() => { aba = a.v; setQual(a.v) }, 'aba') }}>{a.t}</button>)}</div>
       {qual === 'cargos' ? <OQueCadaCargoVe /> : falhou && !contas ? <p className="faixa falta"><Icone n="semrede" t={20} />Sem ligação ao servidor. As contas aparecem quando houver internet.</p> : !contas ? <p className="nada">A abrir.</p> : (
         <>
           {contas.filter((c) => c.pode.includes('contas') && c.ultimaEntrada).length === 1 && <p className="faixa aviso-leve"><Icone n="chave" t={20} /><span>Só uma pessoa que já entrou gere as contas. Se essa palavra-passe se perder, ninguém consegue fazer uma nova. Dá esse acesso a mais alguém de confiança.</span></p>}

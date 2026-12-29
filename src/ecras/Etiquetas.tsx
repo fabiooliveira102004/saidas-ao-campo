@@ -16,7 +16,7 @@ export function EscolherEtiquetas({ t }: { t: Territorio }) {
     <Grupo rotulo="Etiquetas" ajuda="Ajudam a escolher o território certo. Quem o leva também as vê.">
       <div className="opcoes miudas" role="group" aria-label="Etiquetas">{todas.map((x) => <button type="button" key={x} data-cor={corDaEtiqueta(x)} aria-pressed={!!t.etiquetas?.includes(x)} onClick={() => tocar(x)}>{x}</button>)}</div>
       <form className="linha-campo" onSubmit={(ev) => { ev.preventDefault(); if (nova.trim() && !t.etiquetas?.some((x) => simples(x) === simples(nova))) tocar(nova); setNova('') }}>
-        <input type="text" maxLength={24} value={nova} placeholder="Outra, por exemplo Prédios" aria-label="Outra etiqueta" onChange={(ev) => setNova(ev.target.value)} />
+        <input type="text" maxLength={24} value={nova} placeholder="Outra, como Prédios" aria-label="Outra etiqueta" onChange={(ev) => setNova(ev.target.value)} />
         <Botao type="submit" disabled={!nova.trim()}>Juntar</Botao>
       </form>
     </Grupo>

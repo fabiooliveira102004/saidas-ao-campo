@@ -101,6 +101,10 @@ Se faltar o ecrã ou o campo, o TypeScript diz qual. Se faltar a regra de acesso
 
 Uma parte de reunião que passe a haver sempre junta-se a `PAPEIS`, em `src/dados/papeis.ts`, com a secção, os minutos e quem a costuma fazer. O que pesa na escolha está todo em `avaliar`, em `src/dados/designar.ts`. Se a parte se puder juntar a outra na mesma reunião, ou tiver um leitor, escreve-se também em `partes`, no `acessos.json`, que o servidor lê quando alguém recusa.
 
+Tudo o que nasce sozinho com uma reunião leva um id que sai de `idDe`, em `src/dados/calendario.ts`, e não um id ao acaso. Assim, se duas pessoas propuserem a mesma reunião ao mesmo tempo, as partes são as mesmas e juntam-se, em vez de aparecerem repetidas. Quem decide como se juntam é `juntarReuniao`, em `src/dados/registos.ts`.
+
+Antes de uma conta demorada espera-se por `mostrarToque`, em `src/ui/movimento.ts`, para o botão mostrar logo que foi tocado. Depois da espera lê-se `estadoAtual()`, porque entretanto pode ter chegado alguma coisa de outro aparelho.
+
 ## Um campo de procura
 
 A procura de uma janela vai na propriedade `procurar` da `Janela`, que a deixa presa em cima. Se for posta no meio do conteúdo, muda de sítio quando a lista encolhe e perde-se o que se está a escrever.

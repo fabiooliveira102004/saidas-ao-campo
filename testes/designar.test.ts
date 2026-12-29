@@ -5,7 +5,8 @@ import { lerManual, porManual } from '../src/dados/manual'
 import { contexto, deixarDeFazer, largarPropostos, possiveis, propor, porSuplentes, razoes, verificarReuniao } from '../src/dados/designar'
 import { costumaFazer, podeFazer, porFaz } from '../src/dados/papeis'
 import { juntarPessoas, novaPessoa, tirarPessoa } from '../src/dados/pessoas'
-import { apagarReuniao, contasDe, encontroDe, encontroNovo, estadoDaSemana, juntarParte, postosDe, quandoReune, recusasDe, respostaEm } from '../src/dados/reunioes'
+import { acertarVisita, apagarReuniao, contasDe, encontroDe, encontroNovo, estadoDaSemana, juntarParte, postosDe, quandoReune, recusasDe, respostaEm } from '../src/dados/reunioes'
+import { aplicar, juntar } from '../src/dados/registos'
 import type { Encontro, Estado, Pessoa } from '../src/dados/tipos'
 
 const SEGUNDA = '2027-01-04'
@@ -329,5 +330,55 @@ describe('apagar uma reunião', () => {
     expect(e.discursos).toHaveLength(1)
     expect(quem(encontroNovo(e, SEGUNDA, 'fim'), 'discurso')).toBeUndefined()
     expect(encontroNovo(e, SEGUNDA, 'fim').partes.find((p) => p.quem.t)?.quem.t).toBe('Um irmão de fora')
+  })
+})
+
+describe('duas pessoas a propor a mesma reunião ao mesmo tempo', () => {
+  /** Cada uma parte do mesmo e chega a uma proposta diferente. A segunda recebe a da primeira e devolve o que ficou. */
+  const duas = (tipo: 'meio' | 'fim', i: number, j: number) => {
+    const base = congregacao(), a = structuredClone(base), b = structuredClone(base)
+    a.encontros.push(propor(a, encontroNovo(a, SEGUNDA, tipo), i).encontro); b.encontros.push(propor(b, encontroNovo(b, SEGUNDA, tipo), j).encontro)
+    return { a, b, x: a.encontros[0], y: b.encontros[0], chave: `encontro/${a.encontros[0].id}` }
+  }
+  it('ninguém vê as partes a dobrar, e os dois aparelhos acabam iguais', () => {
+    for (const tipo of ['meio', 'fim'] as const) for (let i = 0; i < 6; i++) {
+      const { a, b, x, y, chave } = duas(tipo, i, i + 3), papeis = x.partes.map((p) => p.papel)
+      expect(y.partes.map((p) => p.id)).toEqual(x.partes.map((p) => p.id))
+      expect(new Set(x.partes.map((p) => p.id)).size).toBe(x.partes.length)
+      const deB = aplicar(b, [{ chave, antes: undefined, agora: x }]), deA = aplicar(a, [{ chave, antes: x, agora: deB.encontros[0] }])
+      expect(deB.encontros).toHaveLength(1)
+      expect(deB.encontros[0].partes.map((p) => p.papel)).toEqual(papeis)
+      expect(deA.encontros).toEqual(deB.encontros)
+      const quem = postosDe(deB.encontros[0]).flatMap((p) => p.nome.d ?? [])
+      expect(new Set(quem).size).toBe(quem.length)
+    }
+  })
+  it('a que já foi publicada não muda por causa de uma proposta feita ao mesmo tempo', () => {
+    const { a, b, x, chave } = duas('meio', 0, 4)
+    publicar(a, x)
+    const nomes = (e: Encontro) => postosDe(e).map((p) => p.nome.d), certo = nomes(x), r = aplicar(b, [{ chave, antes: undefined, agora: x }]).encontros[0]
+    expect(r.publicado).toEqual(x.publicado)
+    expect(nomes(r)).toEqual(certo)
+  })
+  it('de uma proposta só vem o que falta na outra, e não para quem já tem um lugar', () => {
+    const { b, x, y, chave } = duas('meio', 0, 0), vaga = y.partes.find((p) => p.papel === 'tesouros')!, outra = y.partes.find((p) => p.papel === 'perolas')!
+    const eu = vaga.quem.d!; vaga.quem = {}; outra.quem = { d: eu }
+    expect(quem(aplicar(b, [{ chave, antes: undefined, agora: x }]).encontros[0], 'tesouros')).toBeUndefined()
+    outra.quem = { t: 'Alguém de fora' }
+    const r = aplicar(b, [{ chave, antes: undefined, agora: x }]).encontros[0]
+    expect(quem(r, 'tesouros')).toBe(eu)
+    expect(r.partes.find((p) => p.papel === 'perolas')!.quem).toEqual({ t: 'Alguém de fora' })
+  })
+  it('na visita também não ficam a dobrar', () => {
+    const e = congregacao(); e.eventos = [{ id: 'v', nome: 'Visita', tipo: 'visita', de: '2027-01-05', ate: '2027-01-10', semSaida: false }]
+    const um = () => { const x = encontroNovo({ ...e, eventos: [] }, SEGUNDA, 'fim'); acertarVisita(x); return x }
+    expect(um()).toEqual(um())
+    expect(encontroNovo(e, SEGUNDA, 'meio')).toEqual(encontroNovo(e, SEGUNDA, 'meio'))
+  })
+  it('um nome escolhido à mão não passa a parecer escolhido pela app', () => {
+    expect(juntar({}, { d: 'x' }, { d: 'y', a: 1 })).toEqual({ d: 'x' })
+    expect(juntar(undefined, { t: 'Zé de fora' }, { d: 'y', a: 1 })).toEqual({ t: 'Zé de fora' })
+    expect(juntar(undefined, {}, { d: 'y', a: 1 })).toEqual({ d: 'y', a: 1 })
+    expect(juntar({ d: 'x' }, {}, { d: 'y' })).toEqual({})
   })
 })
